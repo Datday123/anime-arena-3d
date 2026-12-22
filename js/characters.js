@@ -427,7 +427,7 @@ window.AnimeArena.CHARACTERS = {
         speedMult: 1.15,
         auraColor: '#ef4444',
         skills: [
-          { slot: 1, key: '1', id: 'gates_37', name: 'Gates of Babylon (37 Cổng!)', shortName: '37 Gates!', desc: 'Mở bức tường 37 Cổng Babylon rợp trời xả bão Bảo Khí hủy diệt!', cooldown: 5.8, energyCost: 22, damage: 14, count: 32, range: 54, type: 'aba_gates_barrage', color: '#fde047', icon: 'barrage' },
+          { slot: 1, key: '1', id: 'gates_37', name: 'Gates of Babylon (37 Cổng!)', shortName: '37 Gates!', desc: 'Mở đồng loạt 37 Cổng Babylon rợp trời xả bão Bảo Khí đa dạng truy đuổi!', cooldown: 5.8, energyCost: 22, damage: 13, count: 37, range: 54, type: 'aba_gates_barrage', color: '#fde047', icon: 'barrage' },
           { slot: 2, key: '2', id: 'enuma_elish_aba', name: 'ENUMA ELISH! (Khai Thiên Lập Địa)', shortName: 'Enuma Elish', desc: 'Bay lên trời xoay 3 tầng kiếm Ea tụ cầu đỏ rồi bắn tia xé rách không gian!', cooldown: 9.5, energyCost: 34, damage: 320, range: 64, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'beam' },
           { slot: 3, key: '3', id: 'heavens_throne', name: 'Heaven\'s Throne (Vimana Oanh Tạc)', shortName: 'Vimana Bay', desc: 'Cưỡi ngai vàng Vimana bay lướt trên không thả mưa kiếm Babylon xuống mặt đất!', cooldown: 7.5, energyCost: 24, damage: 210, range: 56, type: 'aba_heavens_throne', color: '#facc15', icon: 'teleport' },
           { slot: 4, key: '4', id: 'enkidu_aba', name: 'Enkidu: Chains of Heaven', shortName: 'Xiềng Enkidu', desc: 'Trói chặt mục tiêu bất chấp đỡ đòn bằng xích thần vàng và đâm xuyên 8 ngọn giáo!', cooldown: 6.8, energyCost: 20, damage: 175, range: 44, type: 'aba_enkidu_pierce', color: '#fde047', icon: 'gravity' },

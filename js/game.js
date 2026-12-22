@@ -24,8 +24,11 @@ class AnimeArenaGame {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputEncoding = THREE.sRGBEncoding;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.scene = new THREE.Scene();
+    this.scene.environment = this.createStudioEnvironment();
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 600);
 
     this.arena = new window.AnimeArena.ArenaBuilder(this.scene);
@@ -80,6 +83,58 @@ class AnimeArenaGame {
     this.bindNetwork();
     this.bindUI();
     this.animate();
+  }
+
+  // Build Studio-Grade Procedural IBL Environment Map for real glossy reflections on gold armor, hair, water & glass!
+  createStudioEnvironment() {
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      pmrem.compileEquirectangularShader();
+      const envScene = new THREE.Scene();
+
+      // Sunlit Anime Sky Gradient Sphere inside environment dome
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0.0, '#1e4fa8');
+      g.addColorStop(0.32, '#60b6f5');
+      g.addColorStop(0.50, '#fff7dc');
+      g.addColorStop(0.56, '#7c6f5c');
+      g.addColorStop(1.0, '#1e293b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 128);
+      const skyTex = new THREE.CanvasTexture(c);
+      skyTex.encoding = THREE.sRGBEncoding;
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(40, 24, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
+      );
+      envScene.add(dome);
+
+      // High-intensity Studio Softbox Light Panels so metallic gold & hair catch crisp specular sheen!
+      const panels = [
+        { pos: [14, 22, 16], size: [18, 12], col: 0xfffbeb, rot: [0.7, -0.5, 0] },
+        { pos: [-18, 14, 10], size: [16, 10], col: 0xbae6fd, rot: [0.4, 0.9, 0] },
+        { pos: [0, 18, -20], size: [22, 10], col: 0xfef08a, rot: [-0.6, 0, 0] },
+        { pos: [0, -14, 0], size: [26, 26], col: 0x334155, rot: [-Math.PI / 2, 0, 0] }
+      ];
+      panels.forEach((p) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(p.size[0], p.size[1]),
+          new THREE.MeshBasicMaterial({ color: p.col, side: THREE.DoubleSide })
+        );
+        m.position.set(p.pos[0], p.pos[1], p.pos[2]);
+        m.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+        envScene.add(m);
+      });
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      return rt.texture;
+    } catch (_) {
+      return null;
+    }
   }
 
   // ============================================================
