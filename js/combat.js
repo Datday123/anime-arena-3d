@@ -10,6 +10,18 @@ class CombatEngine {
     this.projectiles = [];
     this.effects = [];
     this.summons = [];
+    this.domainZones = [];
+  }
+
+  isInDomain(fighter) {
+    if (!fighter || !this.domainZones.length) return false;
+    for (let i = 0; i < this.domainZones.length; i++) {
+      const z = this.domainZones[i];
+      if (z.owner === fighter && Math.hypot(fighter.pos.x - z.x, fighter.pos.z - z.z) <= z.radius) {
+        return true;
+      }
+    }
+    return false;
   }
 
   clear() {
@@ -19,6 +31,7 @@ class CombatEngine {
     this.projectiles = [];
     this.effects = [];
     this.summons = [];
+    this.domainZones = [];
   }
 
   disposeObj(obj) {
@@ -112,8 +125,20 @@ class CombatEngine {
     });
 
     fighter.invulnerable = Math.max(fighter.invulnerable, 1.0);
+    // ABA Wiki Passive: Jin-Woo "Level Up" heals +175 HP (~15%) on every stage evolution!
+    let healNote = '';
+    if (fighter.charId === 'jinwoo' && fighter.hp < fighter.maxHp) {
+      const gained = Math.min(175, Math.round(fighter.maxHp - fighter.hp));
+      fighter.hp = Math.min(fighter.maxHp, fighter.hp + 175);
+      if (gained > 0) {
+        this.game.spawnDamagePopup(fighter.pos, `+${gained} HP (LEVEL UP!)`, '#4ade80');
+        healNote = ` • +${gained} HP`;
+      }
+    } else if (fighter.charId === 'jinwoo') {
+      this.game.spawnDamagePopup(fighter.pos, 'LEVEL UP!', '#a855f7');
+    }
     this.game.addShake(0.75);
-    this.game.showSkillBanner(`${fighter.config.name}: ${form.name.toUpperCase()} (${form.badge})!`, form.auraColor || '#fde047');
+    this.game.showSkillBanner(`${fighter.config.name}: ${form.name.toUpperCase()} (${form.badge})${healNote}!`, form.auraColor || '#fde047');
 
     // Immediately refresh HUD skill bar & form badge if local player transformed
     if (fighter === this.game.localPlayer) {
@@ -163,7 +188,8 @@ class CombatEngine {
     const fwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
     // Apply +10% cumulative form multiplier (SSJ1-4, Gear 3-5, Kurama!) + temporary buff
     const baseMult = form.powerMult || 1.0;
-    const dmgScale = baseMult * (attacker.buffTimer > 0 ? 1.2 : 1.0);
+    const domainDmg = this.isInDomain(attacker) ? 1.15 : 1.0;
+    const dmgScale = baseMult * (attacker.buffTimer > 0 ? 1.2 : 1.0) * domainDmg;
     const sfx = window.AnimeArena.sound;
 
     // Broadcast skill to remote peer if local player initiated it
@@ -365,6 +391,76 @@ class CombatEngine {
         attacker.animTimer = 0.95;
         this.spawnShadowArmy(attacker, target, skill.damage * dmgScale);
         this.game.addShake(0.85);
+        break;
+      // --- ABA WIKI SUNG JIN-WOO FULL 7-STAGE KIT ---
+      case 'sj_dagger_slash':
+        this.doSjDaggerSlash(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_dodge_roll':
+        this.doSjDodgeRoll(attacker, fwd, skill);
+        break;
+      case 'sj_weak_strike':
+        this.doSjWeakStrike(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_hunters_desperation':
+        this.doSjHuntersDesperation(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_assassins_step':
+        this.doSjAssassinsStep(attacker, target, skill, dmgScale);
+        break;
+      case 'sj_rulers_hand':
+        this.doSjRulersHand(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_void_step':
+        this.doSjVoidStep(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_summon_tank':
+        this.doSjSummonTank(attacker, target, skill, dmgScale);
+        break;
+      case 'sj_shadow_rain':
+        this.doSjShadowRain(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_summon_beru':
+        this.doSjSummonBeru(attacker, target, skill, dmgScale);
+        break;
+      case 'sj_dark_claw':
+        this.doSjDarkClaw(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_rulers_authority':
+        this.doSjRulersAuthority(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_monarch_domain':
+        sfx.play('arise');
+        this.game.showSkillBanner("MONARCH'S DOMAIN (+15% DMG/DEF/SPEED!)", '#a855f7');
+        this.doSjMonarchDomain(attacker, target, skill, dmgScale);
+        break;
+      case 'sj_shadow_surge':
+        this.doSjShadowSurge(attacker, target, skill, dmgScale);
+        break;
+      case 'sj_summon_igris':
+        this.doSjSummonIgris(attacker, target, skill, dmgScale);
+        break;
+      case 'sj_army_small':
+        this.doSjArmy(attacker, target, skill, dmgScale, 3, 'SHADOW SOLDIERS (3)!');
+        break;
+      case 'sj_army_of_shadows':
+        this.doSjArmy(attacker, target, skill, dmgScale, skill.count || 8, 'ARMY OF SHADOWS (8)!');
+        break;
+      case 'sj_arise':
+        this.activateAwakening(attacker, 14);
+        this.doSjArmy(attacker, target, skill, dmgScale, skill.count || 18, '"ARISE!" — 18 SHADOW SOLDIERS!');
+        break;
+      case 'sj_eternal_slash':
+        this.doSjEternalSlash(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_temporal_rift':
+        this.doSjTemporalRift(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_monarch_wrath':
+        this.doSjMonarchWrath(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'sj_endless_eclipse':
+        this.doSjEndlessEclipse(attacker, target, fwd, skill, dmgScale);
         break;
       case 'wind_wave':
         sfx.play('rasengan');
@@ -2781,6 +2877,63 @@ class CombatEngine {
           armGrp.add(claw);
         });
       });
+    } else if (who === 'tank') {
+      // SHADOW BEAR TANK: Massive hunched obsidian grizzly with glowing violet claws, eyes & armored shoulders!
+      rig.scale.setScalar(1.42);
+      const glowFur = new THREE.MeshBasicMaterial({ color: 0xa855f7 });
+      chest.scale.set(1.38, 1.18, 1.38);
+      const hump = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 0.80), obsidian);
+      hump.position.set(0, 1.02, -0.06); torso.add(hump);
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.56), darkArmor);
+      snout.position.set(0, 0.24, 0.46); head.add(snout);
+      const bearHead = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.64, 0.72), obsidian);
+      bearHead.position.y = 0.32; head.add(bearHead);
+      [-1, 1].forEach((s) => {
+        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.14), darkArmor);
+        ear.position.set(s * 0.32, 0.68, -0.02); head.add(ear);
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.05), glowFur);
+        eye.position.set(s * 0.18, 0.36, 0.38); head.add(eye);
+      });
+      [parts.lArm, parts.rArm].forEach((armGrp) => {
+        armGrp.scale.set(1.22, 1.08, 1.22);
+        [-0.12, 0, 0.12].forEach((cx) => {
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.56, 4), glowFur);
+          claw.rotation.x = Math.PI * 0.55; claw.position.set(cx, -0.96, 0.30); armGrp.add(claw);
+        });
+      });
+      footRing.material.color.setHex(0x9333ea);
+    } else if (who === 'mage') {
+      // SHADOW MAGE: Hooded dark robe + glowing cyan-violet floating orb staff (shoots blockable fireballs!)
+      const mageGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const robe = new THREE.Mesh(new THREE.ConeGeometry(0.78, 1.56, 6), obsidian);
+      robe.position.y = -0.30; torso.add(robe);
+      const hood = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.92, 6), darkArmor);
+      hood.position.set(0, 0.44, -0.05); hood.rotation.x = -0.15; head.add(hood);
+      [-1, 1].forEach((s) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.05), mageGlow);
+        eye.position.set(s * 0.14, 0.30, 0.30); head.add(eye);
+      });
+      const staff = new THREE.Group();
+      staff.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.35, 6), darkArmor));
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mageGlow);
+      orb.position.y = 1.28; staff.add(orb);
+      staff.position.set(0.10, -0.42, 0.32);
+      parts.rArm.add(staff);
+      footRing.material.color.setHex(0x38bdf8);
+    } else if (who === 'healer') {
+      // SHADOW HEALER: Floating emerald-cyan support mage spirit following Jin-Woo & healing HP/s!
+      const healGlow = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      const mantle = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.48, 6), obsidian);
+      mantle.position.y = -0.26; torso.add(mantle);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 8, 20), healGlow);
+      halo.position.set(0, 0.95, -0.05); halo.rotation.x = Math.PI / 2; head.add(halo);
+      [-1, 1].forEach((s) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.05), healGlow);
+        eye.position.set(s * 0.14, 0.30, 0.30); head.add(eye);
+      });
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24), healGlow);
+      orb.position.set(0, -0.60, 0.38); parts.rArm.add(orb);
+      footRing.material.color.setHex(0x4ade80);
     } else {
       // ARMORED SHADOW KNIGHT: Horned Helm + Kite Shield + Violet Greatsword!
       const chestV = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.10, 0.52), glowViolet);
@@ -3036,6 +3189,527 @@ class CombatEngine {
         life: 9.5,
         color: entry.color
       });
+    });
+  }
+
+  // =========================================================================
+  // ABA WIKI SUNG JIN-WOO FULL 7-STAGE SKILL HANDLERS
+  // =========================================================================
+  enforceSummonCap(maxCount = 22) {
+    while (this.summons.length > maxCount) {
+      const oldest = this.summons.shift();
+      this.disposeObj(oldest.mesh);
+    }
+  }
+
+  spawnSingleShadowSoldier(attacker, target, who, angleOffset, dist, opts = {}) {
+    const built = this.buildShadowSoldierMesh(who);
+    const grp = built.grp;
+    const sx = attacker.pos.x + Math.sin(attacker.yaw + angleOffset) * dist;
+    const sz = attacker.pos.z + Math.cos(attacker.yaw + angleOffset) * dist;
+    grp.position.set(sx, -2.4, sz);
+    this.scene.add(grp);
+    const colMap = { igris: '#dc2626', beru: '#38bdf8', tank: '#9333ea', mage: '#38bdf8', healer: '#4ade80', knight: '#a855f7' };
+    const hexMap = { igris: 0xdc2626, beru: 0x38bdf8, tank: 0x9333ea, mage: 0x38bdf8, healer: 0x4ade80, knight: 0x8b5cf6 };
+    const fxCol = colMap[who] || '#a855f7';
+    if (!opts.quiet) {
+      this.spawnRingWave(new THREE.Vector3(sx, 0.16, sz), hexMap[who] || 0x8b5cf6, who === 'tank' ? 7.8 : 5.2, 0.55);
+      this.spawnBurst(new THREE.Vector3(sx, 1.4, sz), fxCol, 12);
+    }
+    this.summons.push({
+      mesh: grp,
+      who,
+      parts: built.parts,
+      spawnRise: 1.0,
+      swingTimer: 0,
+      owner: attacker,
+      target,
+      speed: opts.speed || (who === 'beru' ? 25 : (who === 'tank' ? 22 : (who === 'healer' ? 18 : 17))),
+      damage: opts.damage || 60,
+      hitCooldown: 0,
+      healTimer: 0.4,
+      hitsLeft: opts.hitsLeft || (who === 'mage' ? 4 : (who === 'healer' ? 99 : 3)),
+      life: opts.life || 11,
+      color: fxCol,
+      heavyKB: !!opts.heavyKB
+    });
+    this.enforceSummonCap(22);
+  }
+
+  doSjSlashArc(pos, yaw, colorHex, scale = 1.0, tiltZ = 0.2) {
+    const arc = new THREE.Mesh(
+      new THREE.TorusGeometry(2.1 * scale, 0.16 * scale, 6, 20, Math.PI * 1.15),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    arc.position.copy(pos);
+    arc.rotation.set(Math.PI / 2 + 0.12, yaw - Math.PI * 0.55, tiltZ);
+    this.scene.add(arc);
+    this.effects.push({
+      mesh: arc, life: 0.28, maxLife: 0.28,
+      update: (e) => {
+        const t = e.life / e.maxLife;
+        arc.material.opacity = t * 0.94;
+        arc.scale.setScalar(1 + (1 - t) * 0.38);
+      }
+    });
+  }
+
+  // 1. E Rank / Underdog: Dagger Slash
+  doSjDaggerSlash(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('slash');
+    attacker.anim = 'attack';
+    attacker.animTimer = 0.36;
+    attacker.pos.addScaledVector(fwd, 3.2);
+    this.doSjSlashArc(attacker.pos.clone().add(new THREE.Vector3(fwd.x * 1.8, 1.5, fwd.z * 1.8)), attacker.yaw, new THREE.Color(skill.color || '#94a3b8').getHex(), 1.15, 0.35);
+    this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(fwd.x * 2, 1.5, fwd.z * 2)), skill.color || '#cbd5e1', 12);
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
+      this.applyDamage(attacker, target, skill.damage * dmgScale, fwd.clone().multiplyScalar(10).setY(3), 0.38, false);
+    }
+  }
+
+  // 2. E Rank / Underdog: Dodge Roll (i-frames!)
+  doSjDodgeRoll(attacker, fwd, skill) {
+    window.AnimeArena.sound.play('teleport');
+    attacker.invulnerable = Math.max(attacker.invulnerable, 0.72);
+    attacker.anim = 'dash';
+    attacker.animTimer = 0.42;
+    this.spawnAfterimage(attacker, 0x38bdf8);
+    attacker.pos.addScaledVector(fwd, skill.range || 10.5);
+    attacker.pos.x = Math.max(-52, Math.min(52, attacker.pos.x));
+    attacker.pos.z = Math.max(-52, Math.min(52, attacker.pos.z));
+    this.spawnRingWave(new THREE.Vector3(attacker.pos.x, 0.18, attacker.pos.z), 0x38bdf8, 5.5, 0.4);
+    this.game.spawnDamagePopup(attacker.pos, 'DODGE ROLL (I-FRAME)!', '#38bdf8');
+  }
+
+  // 3. E Rank / Underdog: Weak Strike / Piercing Lunge (Guard Break dash stab)
+  doSjWeakStrike(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('slash');
+    attacker.anim = 'attack';
+    attacker.animTimer = 0.44;
+    this.spawnAfterimage(attacker, 0x60a5fa);
+    attacker.pos.addScaledVector(fwd, Math.min(12, skill.range * 0.65));
+    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x60a5fa, 6.2, 0.38);
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 10.5) {
+      const wasBlocking = target.blocking;
+      target.blocking = false; // Guard Break!
+      if (wasBlocking) this.game.spawnDamagePopup(target.pos, 'GUARD BREAK!', '#f87171');
+      this.applyDamage(attacker, target, skill.damage * dmgScale, fwd.clone().multiplyScalar(18).setY(5), 0.62, true);
+    }
+  }
+
+  // 4. E Rank: Hunter's Desperation
+  doSjHuntersDesperation(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('heavy_hit');
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.52;
+    this.game.showSkillBanner("HUNTER'S DESPERATION!", '#f87171');
+    this.spawnAfterimage(attacker, 0xf87171);
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range * 1.2) {
+      const dir = new THREE.Vector3().subVectors(target.pos, attacker.pos).setY(0).normalize();
+      attacker.pos.copy(target.pos).addScaledVector(dir, -2.6);
+      attacker.yaw = Math.atan2(dir.x, dir.z);
+    } else {
+      attacker.pos.addScaledVector(fwd, 9.5);
+    }
+    this.doSjSlashArc(attacker.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), attacker.yaw, 0xf87171, 1.45, -0.45);
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 8.5) {
+      target.blocking = false;
+      this.applyDamage(attacker, target, skill.damage * dmgScale, fwd.clone().multiplyScalar(14).setY(8), 0.72, true);
+      this.game.addShake(0.45);
+    }
+  }
+
+  // 5. Underdog: Assassin's Step (teleport behind enemy & slam down)
+  doSjAssassinsStep(attacker, target, skill, dmgScale) {
+    window.AnimeArena.sound.play('teleport');
+    attacker.anim = 'attack';
+    attacker.animTimer = 0.5;
+    this.spawnAfterimage(attacker, 0x6366f1);
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
+      const bx = target.pos.x - Math.sin(target.yaw) * 3.0;
+      const bz = target.pos.z - Math.cos(target.yaw) * 3.0;
+      attacker.pos.set(bx, target.pos.y, bz);
+      attacker.yaw = Math.atan2(target.pos.x - attacker.pos.x, target.pos.z - attacker.pos.z);
+      this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), 0x6366f1, 7.5, 0.45);
+      this.doSjSlashArc(target.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), attacker.yaw, 0x6366f1, 1.35, 0.8);
+      this.applyDamage(attacker, target, skill.damage * dmgScale, new THREE.Vector3(0, -10, 0), 0.75, true);
+      this.game.addShake(0.5);
+    } else {
+      const fwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw));
+      attacker.pos.addScaledVector(fwd, 12);
+    }
+  }
+
+  // 6. Necromancer / Ant Killer: Ruler's Hand (telekinetic rock throw!)
+  doSjRulersHand(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('slash');
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.42;
+    const origin = attacker.pos.clone().add(new THREE.Vector3(fwd.x * 1.8, 2.2, fwd.z * 1.8));
+    const rock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.95, 0),
+      new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0x3b82f6, emissiveIntensity: 0.45, roughness: 0.8 })
+    );
+    rock.position.copy(origin);
+    this.scene.add(rock);
+    const dir = fwd.clone();
+    if (target && target.hp > 0) dir.subVectors(target.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), origin).normalize();
+    this.projectiles.push({
+      mesh: rock, owner: attacker, target,
+      vel: dir.multiplyScalar(42), homing: 1.8, radius: 1.9,
+      damage: skill.damage * dmgScale, color: '#60a5fa', life: 1.5, kbForce: 14, spinZ: 8
+    });
+  }
+
+  // 7. Necromancer / Ant Killer: Void Step (max speed horizontal slash + explosion!)
+  doSjVoidStep(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('teleport');
+    attacker.anim = 'dash';
+    attacker.animTimer = 0.5;
+    this.game.showSkillBanner('VOID STEP!', '#8b5cf6');
+    const startPos = attacker.pos.clone();
+    for (let k = 0; k < 3; k++) this.spawnAfterimage(attacker, 0x7c3aed);
+    attacker.pos.addScaledVector(fwd, Math.min(18, skill.range * 0.72));
+    attacker.pos.x = Math.max(-52, Math.min(52, attacker.pos.x));
+    attacker.pos.z = Math.max(-52, Math.min(52, attacker.pos.z));
+    this.doSjSlashArc(attacker.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), attacker.yaw, 0x8b5cf6, 1.7, 0.05);
+    this.spawnExplosionDome(attacker.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), '#7c3aed', 5.5);
+    if (target && target.hp > 0) {
+      const seg = new THREE.Line3(startPos, attacker.pos);
+      const closest = new THREE.Vector3();
+      seg.closestPointToPoint(target.pos, true, closest);
+      if (closest.distanceTo(target.pos) < 5.5 || attacker.pos.distanceTo(target.pos) < 7.5) {
+        this.applyDamage(attacker, target, skill.damage * dmgScale, fwd.clone().multiplyScalar(20).setY(6), 0.58, true);
+      }
+    }
+  }
+
+  // 8. Necromancer: Summon: Tank (charging Shadow Bear!)
+  doSjSummonTank(attacker, target, skill, dmgScale) {
+    window.AnimeArena.sound.play('arise');
+    this.game.showSkillBanner('"ARISE!" — SHADOW BEAR TANK!', '#9333ea');
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.45;
+    this.spawnSingleShadowSoldier(attacker, target, 'tank', 0, 3.8, {
+      speed: 24, damage: skill.damage * dmgScale * 0.55, hitsLeft: 2, life: 9, heavyKB: true
+    });
+  }
+
+  // 9. Necromancer: Shadow Rain (5 dark daggers raining forward)
+  doSjShadowRain(attacker, target, fwd, skill, dmgScale) {
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.55;
+    const count = 5;
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        if (attacker.hp <= 0) return;
+        window.AnimeArena.sound.play('slash');
+        const right = new THREE.Vector3(Math.cos(attacker.yaw), 0, -Math.sin(attacker.yaw));
+        const origin = attacker.pos.clone().addScaledVector(right, (i - 2) * 1.1).add(new THREE.Vector3(0, 5.2, 0));
+        const dag = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.2, 4), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xa855f7 : 0x38bdf8 }));
+        dag.rotation.x = Math.PI / 2;
+        dag.position.copy(origin);
+        let dir = fwd.clone().add(new THREE.Vector3(0, -0.25, 0)).normalize();
+        if (target && target.hp > 0) dir = new THREE.Vector3().subVectors(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), origin).normalize();
+        dag.lookAt(origin.clone().add(dir));
+        this.scene.add(dag);
+        this.projectiles.push({
+          mesh: dag, owner: attacker, target,
+          vel: dir.multiplyScalar(48), homing: 2.2, radius: 1.8,
+          damage: (skill.damage / count) * dmgScale, color: '#c084fc', life: 1.4, kbForce: 8
+        });
+      }, i * 75);
+    }
+  }
+
+  // 10. Ant Killer: Summon: Beru (3 rapid slashes + guard break finisher!)
+  doSjSummonBeru(attacker, target, skill, dmgScale) {
+    window.AnimeArena.sound.play('arise');
+    this.game.showSkillBanner('"ARISE!" — ANT KING BERU!', '#38bdf8');
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.45;
+    this.spawnSingleShadowSoldier(attacker, target, 'beru', 0.35, 3.6, {
+      speed: 28, damage: skill.damage * dmgScale / 3, hitsLeft: 3, life: 10, heavyKB: true
+    });
+  }
+
+  // 11. Ant Killer: Dark Claw (guard-breaking downward cleave)
+  doSjDarkClaw(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('heavy_hit');
+    attacker.anim = 'attack';
+    attacker.animTimer = 0.48;
+    attacker.pos.addScaledVector(fwd, 4.0);
+    [-0.25, 0, 0.25].forEach((tz, idx) => {
+      this.doSjSlashArc(attacker.pos.clone().add(new THREE.Vector3(fwd.x * 2.2, 1.8 - idx * 0.3, fwd.z * 2.2)), attacker.yaw, idx === 1 ? 0xa855f7 : 0x38bdf8, 1.55, tz + 0.65);
+    });
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
+      target.blocking = false;
+      this.applyDamage(attacker, target, skill.damage * dmgScale, new THREE.Vector3(0, -12, 0), 0.72, true);
+      this.game.addShake(0.5);
+    }
+  }
+
+  // 12. Giant Killer / King: Ruler's Authority (4 telekinetic guard-breaking daggers!)
+  doSjRulersAuthority(attacker, target, fwd, skill, dmgScale) {
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.58;
+    const count = skill.count || 4;
+    const right = new THREE.Vector3(Math.cos(attacker.yaw), 0, -Math.sin(attacker.yaw));
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        if (attacker.hp <= 0) return;
+        window.AnimeArena.sound.play('slash');
+        const origin = attacker.pos.clone().addScaledVector(right, (i - (count - 1) / 2) * 1.4).add(new THREE.Vector3(0, 2.8 + (i % 2) * 0.8, 0));
+        const blade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.28, 2.8, 4),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xa855f7 })
+        );
+        blade.rotation.x = Math.PI / 2;
+        blade.position.copy(origin);
+        let dir = fwd.clone();
+        if (target && target.hp > 0) dir = new THREE.Vector3().subVectors(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), origin).normalize();
+        blade.lookAt(origin.clone().add(dir));
+        this.scene.add(blade);
+        this.projectiles.push({
+          mesh: blade, owner: attacker, target,
+          vel: dir.multiplyScalar(52), homing: 2.6, radius: 2.1,
+          damage: (skill.damage / count) * dmgScale, color: '#38bdf8', life: 1.5, kbForce: 10
+        });
+      }, i * 80);
+    }
+  }
+
+  // 13. Giant Killer / King: Monarch's Domain (10s high-contrast zone: +15% DMG, +15% DEF, speed boost!)
+  doSjMonarchDomain(attacker, target, skill, dmgScale) {
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.7;
+    const radius = skill.range || 20;
+    const duration = 10.0;
+    const cx = attacker.pos.x, cz = attacker.pos.z;
+
+    const grp = new THREE.Group();
+    grp.position.set(cx, 0.16, cz);
+
+    const mc = document.createElement('canvas'); mc.width = 512; mc.height = 512;
+    const mctx = mc.getContext('2d');
+    const g = mctx.createRadialGradient(256, 256, 16, 256, 256, 252);
+    g.addColorStop(0, 'rgba(18, 6, 42, 0.94)');
+    g.addColorStop(0.6, 'rgba(76, 29, 149, 0.76)');
+    g.addColorStop(0.92, 'rgba(147, 51, 234, 0.42)');
+    g.addColorStop(1, 'rgba(56, 189, 248, 0.05)');
+    mctx.fillStyle = g; mctx.beginPath(); mctx.arc(256, 256, 250, 0, Math.PI * 2); mctx.fill();
+    mctx.strokeStyle = '#f0abfc'; mctx.lineWidth = 10;
+    mctx.beginPath(); mctx.arc(256, 256, 240, 0, Math.PI * 2); mctx.stroke();
+    mctx.strokeStyle = '#e0f2fe'; mctx.lineWidth = 6;
+    mctx.beginPath(); mctx.arc(256, 256, 198, 0, Math.PI * 2); mctx.stroke();
+    mctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2, a2 = ((k + 2) / 6) * Math.PI * 2;
+      mctx.moveTo(256 + Math.cos(a) * 195, 256 + Math.sin(a) * 195);
+      mctx.lineTo(256 + Math.cos(a2) * 195, 256 + Math.sin(a2) * 195);
+    }
+    mctx.stroke();
+    const runeTex = new THREE.CanvasTexture(mc); runeTex.needsUpdate = true;
+
+    const disk = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 48),
+      new THREE.MeshBasicMaterial({ map: runeTex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disk.rotation.x = -Math.PI / 2;
+    grp.add(disk);
+
+    const border = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.65, radius, 48),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.96, side: THREE.DoubleSide })
+    );
+    border.rotation.x = -Math.PI / 2;
+    grp.add(border);
+
+    const spikeMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const r = radius * (0.45 + Math.random() * 0.48);
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.65, 4.8, 5), spikeMat);
+      spike.position.set(Math.cos(ang) * r, 2.2, Math.sin(ang) * r);
+      grp.add(spike);
+    }
+    this.scene.add(grp);
+
+    const zone = { owner: attacker, x: cx, z: cz, radius };
+    this.domainZones.push(zone);
+
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= radius) {
+      this.applyDamage(attacker, target, skill.damage * dmgScale, new THREE.Vector3(0, 10, 0), 0.65, true);
+      this.game.addShake(0.6);
+    }
+
+    this.effects.push({
+      mesh: grp, life: duration, maxLife: duration,
+      update: (e, dt) => {
+        grp.rotation.y += dt * 0.45;
+        const fade = Math.min(1, e.life / 1.5);
+        disk.material.opacity = fade * 0.85;
+        border.material.opacity = fade * 0.95;
+        if (e.life <= dt * 1.5) {
+          const idx = this.domainZones.indexOf(zone);
+          if (idx >= 0) this.domainZones.splice(idx, 1);
+        }
+      }
+    });
+  }
+
+  // 14. Giant Killer: Shadow Surge (ambush behind opponent!)
+  doSjShadowSurge(attacker, target, skill, dmgScale) {
+    window.AnimeArena.sound.play('arise');
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.45;
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
+      this.spawnRingWave(target.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0xa855f7, 7, 0.55);
+      const bx = target.pos.x - Math.sin(target.yaw) * 3.2;
+      const bz = target.pos.z - Math.cos(target.yaw) * 3.2;
+      const savedPos = attacker.pos.clone();
+      attacker.pos.set(bx, 0, bz);
+      this.spawnSingleShadowSoldier(attacker, target, 'knight', 0, 0.5, { speed: 26, damage: skill.damage * dmgScale, hitsLeft: 1, life: 3.5, heavyKB: true });
+      attacker.pos.copy(savedPos);
+    } else {
+      this.spawnSingleShadowSoldier(attacker, target, 'knight', 0, 4.5, { speed: 26, damage: skill.damage * dmgScale, hitsLeft: 1, life: 5 });
+    }
+  }
+
+  // 15. Giant Killer: Summon: Igris (sweeping crimson greatsword + slam!)
+  doSjSummonIgris(attacker, target, skill, dmgScale) {
+    window.AnimeArena.sound.play('arise');
+    this.game.showSkillBanner('"ARISE!" — BLOOD-RED IGRIS!', '#dc2626');
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.45;
+    this.spawnSingleShadowSoldier(attacker, target, 'igris', -0.3, 3.8, {
+      speed: 24, damage: skill.damage * dmgScale * 0.52, hitsLeft: 2, life: 10, heavyKB: true
+    });
+  }
+
+  // 16. E Rank / Underdog / King / Shadow Monarch: Random Army (3, 8, or 18 Knights / Mages / Healers!)
+  doSjArmy(attacker, target, skill, dmgScale, count, bannerText) {
+    window.AnimeArena.sound.play('arise');
+    this.game.showSkillBanner(bannerText, '#a855f7');
+    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0x7c3aed, count >= 12 ? 26 : 16, 0.9);
+    this.game.addShake(count >= 12 ? 0.95 : 0.6);
+    attacker.anim = 'ultimate';
+    attacker.animTimer = 0.72;
+    const pool = ['knight', 'knight', 'mage', 'healer'];
+    const isBig = count >= 12;
+    for (let i = 0; i < count; i++) {
+      const who = i === 0 ? 'knight' : (i === 1 ? 'mage' : (i === 2 ? 'healer' : pool[Math.floor(Math.random() * pool.length)]));
+      const ang = (i / count) * Math.PI * 2;
+      const dist = isBig ? (4.5 + (i % 3) * 2.6) : (3.8 + (i % 2) * 1.4);
+      this.spawnSingleShadowSoldier(attacker, target, who, ang, dist, {
+        quiet: isBig && i > 4,
+        damage: (skill.damage || 60) * dmgScale * (isBig ? 0.52 : 0.85),
+        hitsLeft: who === 'mage' ? 3 : (who === 'healer' ? 99 : 2),
+        life: isBig ? 13 : 11
+      });
+    }
+  }
+
+  // 17. King: Eternal Darkness Slash (Kamish's Wrath massive guard-break crescent!)
+  doSjEternalSlash(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('heavy_hit');
+    this.game.showSkillBanner('ETERNAL DARKNESS SLASH!', '#e11d48');
+    attacker.anim = 'ultimate';
+    attacker.animTimer = 0.65;
+    this.doSjSlashArc(attacker.pos.clone().add(new THREE.Vector3(fwd.x * 3.5, 1.8, fwd.z * 3.5)), attacker.yaw, 0xe11d48, 2.5, 0.12);
+    this.doSjSlashArc(attacker.pos.clone().add(new THREE.Vector3(fwd.x * 3.5, 2.0, fwd.z * 3.5)), attacker.yaw, 0x7c3aed, 2.1, -0.15);
+    this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(fwd.x * 4, 1.8, fwd.z * 4)), '#e11d48', 26);
+    this.game.addShake(0.7);
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
+      target.blocking = false;
+      this.applyDamage(attacker, target, skill.damage * dmgScale, fwd.clone().multiplyScalar(28).setY(8), 0.78, true);
+    }
+  }
+
+  // 18. Shadow Monarch: Temporal Rift (swap/teleport to active shadow soldier or target!)
+  doSjTemporalRift(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('teleport');
+    this.game.showSkillBanner('TEMPORAL RIFT!', '#38bdf8');
+    const mySummons = this.summons.filter((s) => s.owner === attacker && s.life > 0.5);
+    let dest = null;
+    if (mySummons.length > 0) {
+      // Pick the summon closest to the enemy for aggressive swap!
+      let best = mySummons[0];
+      if (target && target.hp > 0) {
+        let bestD = Infinity;
+        mySummons.forEach((s) => {
+          const d = s.mesh.position.distanceTo(target.pos);
+          if (d < bestD) { bestD = d; best = s; }
+        });
+      }
+      dest = new THREE.Vector3(best.mesh.position.x, 0, best.mesh.position.z);
+    } else if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
+      dest = new THREE.Vector3(target.pos.x - Math.sin(target.yaw) * 3.4, 0, target.pos.z - Math.cos(target.yaw) * 3.4);
+    } else {
+      dest = attacker.pos.clone().addScaledVector(fwd, 18);
+    }
+    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x38bdf8, 8, 0.45);
+    attacker.pos.set(Math.max(-52, Math.min(52, dest.x)), 0, Math.max(-52, Math.min(52, dest.z)));
+    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xa855f7, 9, 0.5);
+    if (target && target.hp > 0) {
+      attacker.yaw = Math.atan2(target.pos.x - attacker.pos.x, target.pos.z - attacker.pos.z);
+      if (attacker.pos.distanceTo(target.pos) <= 9) {
+        this.applyDamage(attacker, target, skill.damage * dmgScale, new THREE.Vector3(0, 4, 0), 0.35, false);
+      }
+    }
+  }
+
+  // 19. Shadow Monarch: Monarch's Wrath (long dark beam wave!)
+  doSjMonarchWrath(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('beam');
+    this.game.showSkillBanner("MONARCH'S WRATH!", '#9333ea');
+    attacker.anim = 'cast_beam';
+    attacker.animTimer = 0.78;
+    this.spawnBeam(attacker, target, fwd, '#9333ea', 0x38bdf8, skill.range, 2.1, skill.damage * dmgScale, 0.85);
+    this.game.addShake(0.65);
+  }
+
+  // 20. Shadow Monarch: Endless Eclipse (pulling dark vortex + massive explosion!)
+  doSjEndlessEclipse(attacker, target, fwd, skill, dmgScale) {
+    window.AnimeArena.sound.play('arise');
+    this.game.showSkillBanner('ENDLESS ECLIPSE!!', '#c084fc');
+    attacker.anim = 'ultimate';
+    attacker.animTimer = 0.9;
+    const center = (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range)
+      ? target.pos.clone().add(new THREE.Vector3(0, 2.2, 0))
+      : attacker.pos.clone().addScaledVector(fwd, 12).add(new THREE.Vector3(0, 2.2, 0));
+
+    const vortex = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(2.0, 20, 16), new THREE.MeshBasicMaterial({ color: 0x05020d }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.25, 8, 28), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+    const rim2 = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 8, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    rim2.rotation.x = Math.PI / 2;
+    vortex.add(core, rim, rim2);
+    vortex.position.copy(center);
+    this.scene.add(vortex);
+
+    let detonated = false;
+    this.effects.push({
+      mesh: vortex, life: 1.45, maxLife: 1.45,
+      update: (e, dt) => {
+        rim.rotation.z += dt * 7;
+        rim2.rotation.y += dt * 9;
+        const p = 1 - e.life / e.maxLife;
+        vortex.scale.setScalar(0.6 + p * 1.15);
+        if (target && target.hp > 0 && target.pos.distanceTo(center) < 22 && e.life > 0.35) {
+          const pull = new THREE.Vector3().subVectors(center, target.pos).setY(0).normalize();
+          target.pos.addScaledVector(pull, dt * 16);
+        }
+        if (!detonated && e.life <= 0.32) {
+          detonated = true;
+          this.spawnExplosionDome(center, '#7c3aed', 10.5);
+          if (target && target.hp > 0 && target.pos.distanceTo(center) < 18) {
+            target.blocking = false;
+            const out = new THREE.Vector3().subVectors(target.pos, center).setY(0).normalize();
+            this.applyDamage(attacker, target, skill.damage * dmgScale, out.multiplyScalar(24).setY(12), 0.95, true);
+          }
+        }
+      }
     });
   }
 
@@ -3490,6 +4164,9 @@ class CombatEngine {
     }
 
     let finalDmg = isOneShot ? 9999 : effectiveRaw * (1 - (target.config.stats.defense || 0));
+    if (!isOneShot && this.isInDomain(target)) {
+      finalDmg *= 0.85; // Monarch's Domain +15% DEF!
+    }
     let blocked = false;
     if (target.blocking && !isOneShot) {
       finalDmg *= 0.25;
@@ -3613,14 +4290,73 @@ class CombatEngine {
       }
 
       let isMoving = false;
-      if (s.target && s.target.hp > 0) {
+      if (s.who === 'healer' && s.owner && s.owner.hp > 0) {
+        // SHADOW HEALER: Follows Jin-Woo & heals +14 HP/s when nearby!
+        const toO = new THREE.Vector3().subVectors(s.owner.pos, s.mesh.position);
+        toO.y = 0;
+        const distO = toO.length();
+        if (distO > 0.1) s.mesh.rotation.y = Math.atan2(toO.x, toO.z);
+        if (distO > 4.2 && (!s.spawnRise || s.spawnRise < 0.35)) {
+          toO.normalize();
+          s.mesh.position.addScaledVector(toO, s.speed * dt);
+          isMoving = true;
+        }
+        if (!s.spawnRise || s.spawnRise <= 0) {
+          s.mesh.position.y = 0.55 + Math.sin(s.life * 6.5) * 0.28;
+        }
+        s.healTimer = (s.healTimer || 0) - dt;
+        if (distO <= 9.5 && s.healTimer <= 0 && (!s.spawnRise || s.spawnRise <= 0.1)) {
+          s.healTimer = 1.0;
+          if (s.owner.hp < s.owner.maxHp) {
+            const hAmt = 14;
+            s.owner.hp = Math.min(s.owner.maxHp, s.owner.hp + hAmt);
+            this.spawnBurst(s.owner.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#4ade80', 6);
+            this.game.spawnDamagePopup(s.owner.pos, `+${hAmt} HP`, '#4ade80');
+          }
+        }
+      } else if (s.who === 'mage' && s.target && s.target.hp > 0) {
+        // SHADOW MAGE: Keeps ranged distance (~13-22) & fires blockable cyan-violet fireballs!
         const toT = new THREE.Vector3().subVectors(s.target.pos, s.mesh.position);
         toT.y = 0;
         const dist = toT.length();
+        if (dist > 0.1) s.mesh.rotation.y = Math.atan2(toT.x, toT.z);
+        if (dist > 19 && (!s.spawnRise || s.spawnRise < 0.35)) {
+          toT.normalize();
+          s.mesh.position.addScaledVector(toT, s.speed * 0.72 * dt);
+          isMoving = true;
+        } else if (dist < 10 && (!s.spawnRise || s.spawnRise < 0.35)) {
+          toT.normalize();
+          s.mesh.position.addScaledVector(toT, -s.speed * 0.5 * dt);
+          isMoving = true;
+        }
+        if (dist <= 30 && s.hitCooldown <= 0 && (!s.spawnRise || s.spawnRise <= 0.1)) {
+          s.hitCooldown = 2.0;
+          s.swingTimer = 0.35;
+          s.hitsLeft -= 1;
+          const origin = s.mesh.position.clone().add(new THREE.Vector3(0, 2.1, 0));
+          const dir = new THREE.Vector3().subVectors(s.target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), origin).normalize();
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.46, 10, 8),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+          );
+          orb.position.copy(origin);
+          this.scene.add(orb);
+          this.projectiles.push({
+            mesh: orb, owner: s.owner, target: s.target,
+            vel: dir.multiplyScalar(28), homing: 0.6, radius: 1.4,
+            damage: Math.max(12, s.damage * 0.7), color: '#38bdf8', life: 2.0, kbForce: 6
+          });
+          this.spawnBurst(origin, '#38bdf8', 6);
+        }
+      } else if (s.target && s.target.hp > 0) {
+        const toT = new THREE.Vector3().subVectors(s.target.pos, s.mesh.position);
+        toT.y = 0;
+        const dist = toT.length();
+        const atkDist = s.who === 'tank' ? 3.5 : 2.6;
         if (dist > 0.1) {
           s.mesh.rotation.y = Math.atan2(toT.x, toT.z);
         }
-        if (dist > 2.6 && (!s.spawnRise || s.spawnRise < 0.35)) {
+        if (dist > atkDist && (!s.spawnRise || s.spawnRise < 0.35)) {
           toT.normalize();
           s.mesh.position.addScaledVector(toT, s.speed * dt);
           isMoving = true;
@@ -3629,13 +4365,16 @@ class CombatEngine {
               ? 0.45 + Math.sin(s.life * 10) * 0.25
               : Math.abs(Math.sin(s.life * 14)) * 0.22;
           }
-        } else if (dist <= 2.6 && s.hitCooldown <= 0 && (!s.spawnRise || s.spawnRise <= 0.1)) {
-          s.hitCooldown = 0.85;
-          s.swingTimer = 0.35;
+        } else if (dist <= atkDist && s.hitCooldown <= 0 && (!s.spawnRise || s.spawnRise <= 0.1)) {
+          s.hitCooldown = s.who === 'beru' ? 0.38 : 0.82;
+          s.swingTimer = s.who === 'beru' ? 0.24 : 0.35;
           s.hitsLeft -= 1;
-          const kb = toT.normalize().multiplyScalar(11).setY(4);
-          this.applyDamage(s.owner, s.target, s.damage, kb, 0.35, true);
-          this.spawnBurst(s.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), s.color, 16);
+          const kbDir = dist > 0.05 ? toT.clone().normalize() : new THREE.Vector3(0, 0, 1);
+          const isHeavy = s.heavyKB || s.who === 'tank' || (s.who === 'beru' && s.hitsLeft === 0);
+          if (isHeavy) s.target.blocking = false;
+          const kb = kbDir.multiplyScalar(s.who === 'tank' ? 22 : 11).setY(s.who === 'tank' ? 9 : 4);
+          this.applyDamage(s.owner, s.target, s.damage, kb, s.who === 'tank' ? 0.65 : 0.35, isHeavy);
+          this.spawnBurst(s.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), s.color, 12);
         }
       }
 
