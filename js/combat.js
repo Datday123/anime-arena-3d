@@ -306,6 +306,76 @@ class CombatEngine {
       case 'jinwoo_spatial_m1':
         this.doJinWooSpatialM1(attacker, target, skill, fwd, dmgScale);
         break;
+      case 'aba_rulers_daggers':
+        sfx.play('slash');
+        this.game.showSkillBanner(`${attacker.config.name}: RULER'S AUTHORITY!`, skill.color);
+        this.doABARulersDaggers(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'aba_monarch_domain':
+        sfx.play('arise');
+        this.game.showSkillBanner('LÃNH ĐỊA QUÂN VƯƠNG — MONARCH\'S DOMAIN!', skill.color);
+        this.doABAMonarchDomain(attacker, target, skill, dmgScale);
+        break;
+      case 'aba_summon_commanders': {
+        const nextStep = (attacker.shadowSummonStep || 0) + 1;
+        attacker.shadowSummonStep = nextStep;
+        attacker.anim = 'skill';
+        attacker.animTimer = 0.65;
+        this.summonNamedShadow(attacker, target, nextStep);
+        break;
+      }
+      case 'aba_eternal_darkness':
+        sfx.play('slash');
+        this.game.showSkillBanner('ETERNAL DARKNESS SLASH!', skill.color);
+        this.doABAEternalDarkness(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'aba_army_of_shadows':
+        sfx.play('arise');
+        this.game.showSkillBanner('"ARMY OF SHADOWS!" — 8 BÓNG LÍNH!', skill.color);
+        attacker.anim = 'ultimate';
+        attacker.animTimer = 0.95;
+        this.spawnABAShadowArmy(attacker, target, skill.count || 8, (skill.damage * dmgScale) / 6);
+        this.game.addShake(0.75);
+        break;
+      case 'aba_temporal_rift':
+        sfx.play('teleport');
+        this.game.showSkillBanner('TEMPORAL RIFT!', skill.color);
+        this.doABATemporalRift(attacker, target, skill, dmgScale);
+        break;
+      case 'aba_arise_legion':
+        sfx.play('arise');
+        this.game.showSkillBanner('"TRỖI DẬY!" — ARISE! ĐẠI QUÂN BÓNG TỐI!', skill.color);
+        attacker.anim = 'ultimate';
+        attacker.animTimer = 0.9;
+        this.summonNamedShadow(attacker, target, 3); // Igris + Beru together!
+        this.spawnABAShadowArmy(attacker, target, skill.count || 10, (skill.damage * dmgScale) / 7);
+        this.game.addShake(0.85);
+        break;
+      case 'aba_monarchs_wrath':
+        sfx.play('beam');
+        this.game.showSkillBanner('MONARCH\'S WRATH — THỊNH NỘ QUÂN VƯƠNG!', skill.color);
+        attacker.anim = 'cast_beam';
+        attacker.animTimer = 0.85;
+        this.spawnBeam(attacker, target, fwd, '#7e22ce', 0xf5d0fe, skill.range, 2.2, skill.damage * dmgScale, 1.0);
+        this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xc084fc, 12, 0.55);
+        this.game.addShake(0.65);
+        break;
+      case 'aba_endless_eclipse':
+        sfx.play('arise');
+        this.game.showSkillBanner('ENDLESS ECLIPSE — NHẬT THỰC VÔ TẬN!', skill.color);
+        this.doABAEndlessEclipse(attacker, target, fwd, skill, dmgScale);
+        break;
+      case 'aba_reset_world':
+        sfx.play('arise');
+        this.game.showSkillBanner('KHAI THẾ: RESET THE WORLD — QUÂN VƯƠNG BÓNG TỐI!', '#e879f9');
+        attacker.anim = 'ultimate';
+        attacker.animTimer = 1.1;
+        this.doABAEndlessEclipse(attacker, target, fwd, { ...skill, damage: skill.damage * 0.55 }, dmgScale);
+        this.spawnBeam(attacker, target, fwd, '#9333ea', 0xfdf4ff, skill.range, 2.6, skill.damage * 0.45 * dmgScale, 1.15);
+        this.summonNamedShadow(attacker, target, 3); // Both Igris & Beru!
+        this.spawnABAShadowArmy(attacker, target, 6, 42 * dmgScale);
+        this.game.addShake(0.95);
+        break;
       case 'instant_kamehameha':
         sfx.play('teleport');
         this.game.showSkillBanner(`${attacker.config.name}: ${skill.name.toUpperCase()}!`, skill.color);
@@ -692,10 +762,11 @@ class CombatEngine {
       grp.rotation.y = attacker.yaw;
       grp.rotation.z = tiltZ;
 
-      // 1. Deep void-violet outer spatial arc
+      const isMonarch = (attacker.formIndex || 0) >= 1;
+      // 1. Deep void-violet (or crimson-violet in Form 2 Kamish!) outer spatial arc
       const outerGeo = new THREE.RingGeometry(1.55 * scaleMult, 2.75 * scaleMult, 24, 1, -Math.PI * 0.44, Math.PI * 0.88);
       const outerMat = new THREE.MeshBasicMaterial({
-        color: 0x6d28d9,
+        color: isMonarch ? 0x991b1b : 0x6d28d9,
         transparent: true,
         opacity: 0.92,
         side: THREE.DoubleSide,
@@ -708,10 +779,10 @@ class CombatEngine {
       outerArc.scale.set(1.35, 1.0, 1.0);
       grp.add(outerArc);
 
-      // 2. Electric purple inner energy crescent
+      // 2. Electric purple / magenta inner energy crescent
       const midGeo = new THREE.RingGeometry(1.95 * scaleMult, 2.52 * scaleMult, 22, 1, -Math.PI * 0.40, Math.PI * 0.80);
       const midMat = new THREE.MeshBasicMaterial({
-        color: 0xc084fc,
+        color: isMonarch ? 0xe879f9 : 0xc084fc,
         transparent: true,
         opacity: 0.98,
         side: THREE.DoubleSide,
@@ -824,6 +895,356 @@ class CombatEngine {
       }
     }
     void right;
+  }
+
+  // --- ABA SUNG JIN-WOO [1]: RULER'S AUTHORITY (4 FLYING SHADOW DAGGERS!) ---
+  doABARulersDaggers(attacker, target, fwd, skill, dmgScale) {
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.55;
+    const count = skill.count || 4;
+    const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const domainBonus = (attacker.domainBuffTimer || 0) > 0 ? 1.15 : 1.0;
+
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        if (attacker.hp <= 0) return;
+        window.AnimeArena.sound.play('slash');
+        const dag = new THREE.Group();
+        const blade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.14, 1.55, 4),
+          new THREE.MeshBasicMaterial({ color: 0xc084fc })
+        );
+        blade.rotation.x = Math.PI / 2;
+        const glow = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 1.75, 4),
+          new THREE.MeshBasicMaterial({ color: 0x6d28d9, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
+        );
+        glow.rotation.x = Math.PI / 2;
+        dag.add(glow, blade);
+
+        const fan = (i - (count - 1) / 2) * 1.1;
+        dag.position.copy(attacker.pos)
+          .add(new THREE.Vector3(0, 2.3 + (i % 2) * 0.45, 0))
+          .addScaledVector(right, fan)
+          .addScaledVector(fwd, 1.2);
+
+        const aim = target && target.hp > 0
+          ? target.pos.clone().add(new THREE.Vector3(0, 1.85, 0)).sub(dag.position).normalize()
+          : fwd.clone();
+        dag.rotation.y = Math.atan2(aim.x, aim.z);
+        this.scene.add(dag);
+        this.spawnBurst(dag.position.clone(), '#a855f7', 6);
+
+        this.projectiles.push({
+          mesh: dag,
+          owner: attacker,
+          target,
+          vel: aim.multiplyScalar(42),
+          damage: skill.damage * dmgScale * domainBonus,
+          radius: 1.0,
+          life: 1.6,
+          homing: 7.5,
+          kbForce: 8,
+          explodeOnHit: true,
+          color: '#a855f7'
+        });
+      }, i * 110);
+    }
+  }
+
+  // --- ABA SUNG JIN-WOO [2]: MONARCH'S DOMAIN (10s BUFF: +15% DMG, +15% DR, +SPEED!) ---
+  doABAMonarchDomain(attacker, target, skill, dmgScale) {
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.65;
+    attacker.domainBuffTimer = 10.0;
+    attacker.buffTimer = Math.max(attacker.buffTimer || 0, 10.0);
+
+    const center = attacker.pos.clone();
+    const grp = new THREE.Group();
+    grp.position.set(center.x, 0.14, center.z);
+
+    const disk = new THREE.Mesh(
+      new THREE.CircleGeometry(skill.range, 40),
+      new THREE.MeshBasicMaterial({ color: 0x2e1065, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+    );
+    disk.rotation.x = -Math.PI / 2;
+    grp.add(disk);
+
+    const border = new THREE.Mesh(
+      new THREE.RingGeometry(skill.range - 0.55, skill.range, 48),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+    );
+    border.rotation.x = -Math.PI / 2;
+    grp.add(border);
+
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(skill.range * 0.48, skill.range * 0.51, 36),
+      new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+    );
+    innerRing.rotation.x = -Math.PI / 2;
+    grp.add(innerRing);
+
+    // Erupting shadow spikes around edge
+    const spikeMat = new THREE.MeshBasicMaterial({ color: 0x0f0722, transparent: true, opacity: 0.92 });
+    const spikeRimMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.7 });
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const r = skill.range * (0.55 + Math.random() * 0.42);
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.68, 4.8 + Math.random() * 2.0, 5), i % 3 === 0 ? spikeRimMat : spikeMat);
+      spike.position.set(Math.cos(ang) * r, 2.2, Math.sin(ang) * r);
+      grp.add(spike);
+    }
+    this.scene.add(grp);
+    this.spawnRingWave(center.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xa855f7, skill.range, 0.7);
+    this.game.addShake(0.45);
+
+    if (target && target.hp > 0 && center.distanceTo(target.pos) <= skill.range) {
+      this.applyDamage(attacker, target, skill.damage * dmgScale, new THREE.Vector3(0, 8, 0), 0.45, true);
+    }
+
+    this.effects.push({
+      mesh: grp,
+      life: 10.0,
+      maxLife: 10.0,
+      update: (e, dt) => {
+        innerRing.rotation.z += dt * 0.9;
+        border.rotation.z -= dt * 0.35;
+        const fade = Math.min(1, e.life / 1.5);
+        disk.material.opacity = fade * 0.36;
+        border.material.opacity = fade * 0.88;
+        innerRing.material.opacity = fade * 0.65;
+        // Authentic ABA Domain buff check: +15% DMG / +15% resistance while standing inside!
+        if (e.life > 0.1 && attacker.pos.distanceTo(center) <= skill.range) {
+          attacker.domainBuffTimer = 0.35;
+        } else {
+          attacker.domainBuffTimer = 0;
+        }
+      }
+    });
+  }
+
+  // --- ABA SUNG JIN-WOO [4]: ETERNAL DARKNESS SLASH (HEAVY GUARD-BREAK WAVE!) ---
+  doABAEternalDarkness(attacker, target, fwd, skill, dmgScale) {
+    attacker.anim = 'attack';
+    attacker.animTimer = 0.55;
+    attacker.vel.x = fwd.x * 24;
+    attacker.vel.z = fwd.z * 24;
+    const domainBonus = (attacker.domainBuffTimer || 0) > 0 ? 1.15 : 1.0;
+
+    const grp = new THREE.Group();
+    grp.position.copy(attacker.pos).add(new THREE.Vector3(fwd.x * 2.4, 2.0, fwd.z * 2.4));
+    grp.rotation.y = attacker.yaw;
+
+    const outer = new THREE.Mesh(
+      new THREE.RingGeometry(1.8, 4.6, 28, 1, -Math.PI * 0.55, Math.PI * 1.1),
+      new THREE.MeshBasicMaterial({ color: 0x4c1d95, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+    );
+    outer.rotation.x = Math.PI / 2;
+    outer.rotation.z = Math.PI / 2;
+    const core = new THREE.Mesh(
+      new THREE.RingGeometry(2.6, 4.1, 24, 1, -Math.PI * 0.5, Math.PI * 1.0),
+      new THREE.MeshBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 1.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+    );
+    core.rotation.x = Math.PI / 2;
+    core.rotation.z = Math.PI / 2;
+    grp.add(outer, core);
+    this.scene.add(grp);
+    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0x9333ea, 14, 0.6);
+    this.game.addShake(0.6);
+
+    this.effects.push({
+      mesh: grp,
+      life: 0.52,
+      maxLife: 0.52,
+      update: (e, dt) => {
+        const t = e.life / e.maxLife;
+        grp.position.x += fwd.x * 28 * dt;
+        grp.position.z += fwd.z * 28 * dt;
+        grp.scale.multiplyScalar(1 + dt * 1.4);
+        outer.material.opacity = t * 0.95;
+        core.material.opacity = t;
+      }
+    });
+
+    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
+      const kb = fwd.clone().multiplyScalar(28).setY(10);
+      this.applyDamage(attacker, target, skill.damage * dmgScale * domainBonus, kb, 0.85, true);
+      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), '#c084fc', 24);
+    }
+  }
+
+  // --- ABA SUNG JIN-WOO: ARMY OF SHADOWS / ARISE! (KNIGHT, MAGE, HEALER VARIANTS!) ---
+  spawnABAShadowArmy(attacker, target, count, dmgPerHit) {
+    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), 0x7c3aed, 20, 0.85);
+    const roles = ['knight', 'mage', 'healer'];
+    for (let i = 0; i < count; i++) {
+      // Guarantee balanced mix with random flavor (closer to wiki fun!)
+      const role = i < 3 ? roles[i] : roles[Math.floor(Math.random() * roles.length)];
+      const grp = new THREE.Group();
+      const shadowBlack = new THREE.MeshStandardMaterial({ color: 0x090418, emissive: 0x4c1d95, emissiveIntensity: 0.72 });
+      const glowColorHex = role === 'healer' ? 0x4ade80 : (role === 'mage' ? 0x38bdf8 : 0xc084fc);
+      const glowMat = new THREE.MeshBasicMaterial({ color: glowColorHex });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.56, 2.1, 8), shadowBlack);
+      body.position.y = 1.2;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.8, 6), role === 'mage' ? new THREE.MeshBasicMaterial({ color: 0x1e3a8a }) : shadowBlack);
+      head.position.y = 2.6;
+      grp.add(body, head);
+
+      // Glowing Eyes
+      [-0.12, 0.12].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), glowMat);
+        eye.position.set(ex, 2.28, 0.30);
+        grp.add(eye);
+      });
+
+      if (role === 'knight') {
+        const sword = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.1, 0.08), glowMat);
+        sword.position.set(0.55, 1.6, 0.45);
+        sword.rotation.x = 0.68;
+        grp.add(sword);
+      } else if (role === 'mage') {
+        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), glowMat);
+        staff.position.set(0.52, 1.5, 0.25);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), glowMat);
+        orb.position.set(0.52, 2.75, 0.25);
+        grp.add(staff, orb);
+      } else {
+        // Healer aura halo floating overhead!
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 16), glowMat);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = 2.95;
+        grp.add(halo);
+      }
+
+      const ang = (i / Math.max(1, count)) * Math.PI * 2 + attacker.yaw;
+      const rad = 4.2 + (i % 3) * 1.4;
+      grp.position.set(attacker.pos.x + Math.sin(ang) * rad, 0, attacker.pos.z + Math.cos(ang) * rad);
+      this.scene.add(grp);
+      this.spawnBurst(grp.position.clone().add(new THREE.Vector3(0, 1.2, 0)), role === 'healer' ? '#4ade80' : (role === 'mage' ? '#38bdf8' : '#a855f7'), 8);
+
+      this.summons.push({
+        mesh: grp,
+        owner: attacker,
+        target,
+        role,
+        speed: role === 'healer' ? 16 : (role === 'mage' ? 12 : 18.5),
+        damage: role === 'mage' ? dmgPerHit * 0.72 : dmgPerHit,
+        hitCooldown: role === 'healer' ? 0.6 : Math.random() * 0.4,
+        hitsLeft: role === 'healer' ? 14 : (role === 'mage' ? 5 : 4),
+        life: 18,
+        color: role === 'healer' ? '#4ade80' : (role === 'mage' ? '#38bdf8' : '#a855f7')
+      });
+    }
+  }
+
+  // --- ABA SUNG JIN-WOO AWAKENING [1]: TEMPORAL RIFT (TP TO SHADOW SOLDIER OR ENEMY!) ---
+  doABATemporalRift(attacker, target, skill, dmgScale) {
+    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xc084fc, 9, 0.45);
+    this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#c084fc', 16);
+
+    // Prefer teleporting near an active Shadow Soldier closest to target (authentic ABA mechanic!)
+    const mySoldiers = this.summons.filter((s) => s.owner === attacker && s.mesh);
+    let dest = null;
+    if (mySoldiers.length && target && target.hp > 0) {
+      let best = mySoldiers[0];
+      let bestDist = best.mesh.position.distanceTo(target.pos);
+      mySoldiers.forEach((s) => {
+        const d = s.mesh.position.distanceTo(target.pos);
+        if (d < bestDist) { bestDist = d; best = s; }
+      });
+      dest = best.mesh.position.clone();
+    } else if (target && target.hp > 0) {
+      dest = target.pos.clone().add(new THREE.Vector3(-Math.sin(target.yaw) * 3.8, 0, -Math.cos(target.yaw) * 3.8));
+    }
+
+    if (dest) {
+      attacker.pos.set(dest.x, Math.max(0, dest.y), dest.z);
+      if (target && target.hp > 0) {
+        attacker.yaw = Math.atan2(target.pos.x - attacker.pos.x, target.pos.z - attacker.pos.z);
+      }
+      this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xe879f9, 11, 0.5);
+      this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#f5d0fe', 18);
+      attacker.anim = 'attack';
+      attacker.animTimer = 0.4;
+      if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 10.5) {
+        const kb = new THREE.Vector3(Math.sin(attacker.yaw) * 14, 5, Math.cos(attacker.yaw) * 14);
+        this.applyDamage(attacker, target, skill.damage * dmgScale, kb, 0.5, true);
+      }
+    }
+  }
+
+  // --- ABA SUNG JIN-WOO AWAKENING [4]: ENDLESS ECLIPSE (PULL VORTEX + EXPLOSION!) ---
+  doABAEndlessEclipse(attacker, target, fwd, skill, dmgScale) {
+    attacker.anim = 'skill';
+    attacker.animTimer = 0.85;
+    const center = target && target.hp > 0
+      ? target.pos.clone().setY(0.3)
+      : attacker.pos.clone().add(new THREE.Vector3(fwd.x * 11, 0.3, fwd.z * 11));
+
+    const grp = new THREE.Group();
+    grp.position.copy(center);
+    const coreSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(2.2, 18, 16),
+      new THREE.MeshBasicMaterial({ color: 0x090216, transparent: true, opacity: 0.94 })
+    );
+    coreSphere.position.y = 2.0;
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(3.8, 0.25, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 2.0;
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(5.5, 6.4, 36),
+      new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+    );
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.1;
+    grp.add(coreSphere, halo, outerRing);
+    this.scene.add(grp);
+
+    let exploded = false;
+    this.effects.push({
+      mesh: grp,
+      life: 1.5,
+      maxLife: 1.5,
+      update: (e, dt) => {
+        halo.rotation.z += dt * 9;
+        halo.rotation.x = Math.PI / 2 + Math.sin(e.life * 8) * 0.4;
+        outerRing.rotation.z -= dt * 5;
+        // Pull enemy continuously toward vortex center!
+        if (!exploded && target && target.hp > 0 && e.life > 0.38) {
+          const dist = target.pos.distanceTo(center);
+          if (dist < skill.range) {
+            const pull = new THREE.Vector3().subVectors(center, target.pos);
+            pull.y = 0;
+            if (pull.length() > 1.2) {
+              pull.normalize();
+              target.vel.x = pull.x * 22;
+              target.vel.z = pull.z * 22;
+            }
+          }
+        }
+        // Final catastrophic Eclipse explosion!
+        if (!exploded && e.life <= 0.38) {
+          exploded = true;
+          this.spawnExplosionDome(center.clone().add(new THREE.Vector3(0, 2.0, 0)), '#9333ea', 12);
+          this.spawnRingWave(center.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xe879f9, 18, 0.75);
+          this.game.addShake(0.85);
+          if (target && target.hp > 0 && target.pos.distanceTo(center) <= 13.5) {
+            const kb = new THREE.Vector3().subVectors(target.pos, center).setY(0.6).normalize().multiplyScalar(26);
+            this.applyDamage(attacker, target, skill.damage * dmgScale, kb, 0.95, true);
+          }
+        }
+        if (exploded) {
+          coreSphere.scale.multiplyScalar(1 + dt * 5.0);
+          coreSphere.material.opacity = Math.max(0, (e.life / 0.38) * 0.9);
+          halo.material.opacity = Math.max(0, e.life / 0.38);
+          outerRing.material.opacity = Math.max(0, e.life / 0.38);
+        }
+      }
+    });
   }
 
   // --- SUNG JIN-WOO: DAGGER RUSH (MUTILATE) ---
@@ -3473,6 +3894,7 @@ class CombatEngine {
     }
 
     let finalDmg = isOneShot ? 9999 : effectiveRaw * (1 - (target.config.stats.defense || 0));
+    if (!isOneShot && (target.domainBuffTimer || 0) > 0) finalDmg *= 0.85;
     let blocked = false;
     if (target.blocking && !isOneShot) {
       finalDmg *= 0.25;
@@ -3582,13 +4004,69 @@ class CombatEngine {
       }
     }
 
-    // Update summons (Shadow Army Knights & Naruto Shadow Clones)
+    // Update summons (Shadow Army Knights / Mages / Healers & Naruto Shadow Clones)
     for (let i = this.summons.length - 1; i >= 0; i--) {
       const s = this.summons[i];
       s.life -= dt;
       s.hitCooldown = Math.max(0, s.hitCooldown - dt);
 
-      if (s.target && s.target.hp > 0) {
+      if (s.role === 'healer' && s.owner && s.owner.hp > 0) {
+        const toOwner = new THREE.Vector3().subVectors(s.owner.pos, s.mesh.position);
+        toOwner.y = 0;
+        const dist = toOwner.length();
+        if (dist > 0.1) s.mesh.rotation.y = Math.atan2(toOwner.x, toOwner.z);
+        if (dist > 3.6) {
+          toOwner.normalize();
+          s.mesh.position.addScaledVector(toOwner, s.speed * dt);
+          s.mesh.position.y = Math.abs(Math.sin(s.life * 10)) * 0.28;
+        } else if (s.hitCooldown <= 0) {
+          s.hitCooldown = 1.1;
+          s.hitsLeft -= 1;
+          if (s.owner.hp < s.owner.maxHp) {
+            const healAmt = 18;
+            s.owner.hp = Math.min(s.owner.maxHp, s.owner.hp + healAmt);
+            this.game.spawnDamagePopup(s.owner.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), `+${healAmt} HP`, '#4ade80');
+          }
+          this.spawnBurst(s.owner.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#4ade80', 6);
+        }
+      } else if (s.role === 'mage' && s.target && s.target.hp > 0) {
+        const toT = new THREE.Vector3().subVectors(s.target.pos, s.mesh.position);
+        toT.y = 0;
+        const dist = toT.length();
+        if (dist > 0.1) s.mesh.rotation.y = Math.atan2(toT.x, toT.z);
+        if (dist > 15) {
+          toT.normalize();
+          s.mesh.position.addScaledVector(toT, s.speed * dt);
+        } else if (dist < 8 && dist > 0.1) {
+          toT.normalize();
+          s.mesh.position.addScaledVector(toT, -s.speed * 0.45 * dt);
+        }
+        s.mesh.position.y = 0.25 + Math.sin(s.life * 6) * 0.18;
+        if (s.hitCooldown <= 0) {
+          s.hitCooldown = 1.65;
+          s.hitsLeft -= 1;
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+          );
+          orb.position.copy(s.mesh.position).add(new THREE.Vector3(0, 2.1, 0));
+          const aim = s.target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)).sub(orb.position).normalize();
+          this.scene.add(orb);
+          this.projectiles.push({
+            mesh: orb,
+            owner: s.owner,
+            target: s.target,
+            vel: aim.multiplyScalar(28),
+            damage: s.damage,
+            radius: 0.7,
+            life: 1.8,
+            homing: 3.5,
+            kbForce: 6,
+            explodeOnHit: true,
+            color: '#38bdf8'
+          });
+        }
+      } else if (s.target && s.target.hp > 0) {
         const toT = new THREE.Vector3().subVectors(s.target.pos, s.mesh.position);
         toT.y = 0;
         const dist = toT.length();

@@ -3289,19 +3289,20 @@ class CharacterModelFactory {
   }
 
   // ---- 5. SUNG JIN-WOO — PURE ROBLOX R6 ANIME (Dark Rolled-Sleeve Shirt + Messy Bangs + Violet Eyes + Kasaka Dagger!) ----
-  createJinWooFace() {
+  createJinWooFace(formIndex = 0) {
+    const isMonarch = formIndex >= 1;
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext('2d');
 
     // Fair warm-neutral Solo Leveling skin tone matching reference image
-    ctx.fillStyle = '#e0b795';
+    ctx.fillStyle = isMonarch ? '#d6aa86' : '#e0b795';
     ctx.fillRect(0, 0, 512, 512);
 
     // Subtle soft cool shadow along bottom jawline and upper forehead under messy bangs
     const topShade = ctx.createLinearGradient(0, 0, 0, 250);
-    topShade.addColorStop(0, 'rgba(30, 24, 34, 0.34)');
+    topShade.addColorStop(0, isMonarch ? 'rgba(22, 12, 42, 0.42)' : 'rgba(30, 24, 34, 0.34)');
     topShade.addColorStop(0.75, 'rgba(30, 24, 34, 0.16)');
     topShade.addColorStop(1, 'rgba(30, 24, 34, 0)');
     ctx.fillStyle = topShade;
@@ -3320,6 +3321,17 @@ class CharacterModelFactory {
     [-1, 1].forEach((side) => {
       const ex = cx + side * 48;
 
+      if (isMonarch) {
+        // Subtle electric violet eye aura halo for Shadow Monarch Form 2!
+        const aura = ctx.createRadialGradient(ex, ey + 1, 6, ex, ey + 1, 34);
+        aura.addColorStop(0, 'rgba(192, 132, 252, 0.55)');
+        aura.addColorStop(1, 'rgba(124, 58, 237, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey + 1, 34, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Soft dark ambient lid shadow right under bangs
       ctx.fillStyle = 'rgba(28, 22, 42, 0.22)';
       ctx.beginPath();
@@ -3335,12 +3347,12 @@ class CharacterModelFactory {
       ctx.closePath();
       ctx.fill();
 
-      // Glowing soft violet / lavender Monarch iris (matching reference!)
-      const ig = ctx.createRadialGradient(ex - side * 2, ey + 2, 2, ex - side * 2, ey + 1, 12);
+      // Glowing soft violet / lavender Monarch iris (extra bright in Form 2!)
+      const ig = ctx.createRadialGradient(ex - side * 2, ey + 2, 2, ex - side * 2, ey + 1, isMonarch ? 13.5 : 12);
       ig.addColorStop(0, '#ffffff');
-      ig.addColorStop(0.28, '#e9d5ff');
-      ig.addColorStop(0.62, '#a78bfa');
-      ig.addColorStop(1, '#5b21b6');
+      ig.addColorStop(0.32, isMonarch ? '#f5d0fe' : '#e9d5ff');
+      ig.addColorStop(0.68, isMonarch ? '#c084fc' : '#a78bfa');
+      ig.addColorStop(1, isMonarch ? '#7e22ce' : '#5b21b6');
       ctx.fillStyle = ig;
       ctx.beginPath();
       ctx.ellipse(ex - side * 1.5, ey + 1.5, 10.5, 9.5, 0, 0, Math.PI * 2);
@@ -3859,17 +3871,80 @@ class CharacterModelFactory {
     torso.add(torsoMesh);
     extra.r6TorsoMesh = torsoMesh;
 
-    // Subtle 3D shirt collar rim framing neck V-opening cleanly from high camera angles
+    // 3b. FORM 1 ONLY: Subtle 3D shirt collar rim framing neck V-opening cleanly
+    const f1CollarGrp = new THREE.Group();
     [-1, 1].forEach((side) => {
       const collarWing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.14), shirtTopMat);
       collarWing.position.set(side * 0.21, 1.07, 0.10);
       collarWing.rotation.set(0.18, side * -0.42, side * 0.16);
       this.addInkOutline(collarWing, 1.05);
-      torso.add(collarWing);
+      f1CollarGrp.add(collarWing);
+    });
+    torso.add(f1CollarGrp);
+    extra.jwForm1Collar = f1CollarGrp;
+
+    // 4. Flush R6 Arms with Rolled-Up Sleeves + Bare Forearms + Kasaka Dagger (Form 1) / Dual Kamish's Wrath (Form 2!)
+    const armMats = [armMat, armMat, shirtTopMat, skinBottomMat, armMat, armMat];
+    extra.jwForm1TorsoMats = shirtMats;
+    extra.jwForm1ArmMats = armMats;
+    extra.jwKamishDaggers = [];
+    extra.jwForm2Armor = [];
+
+    // Shared glowing neon-purple & obsidian-black materials for Shadow Monarch Form 2 Armor
+    const monarchVoidMat = new THREE.MeshStandardMaterial({
+      color: 0x070312,
+      emissive: 0x2e1065,
+      emissiveIntensity: 0.48,
+      metalness: 0.52,
+      roughness: 0.28
+    });
+    const monarchGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xd8b4fe
+    });
+    const monarchTrimMat = new THREE.MeshBasicMaterial({
+      color: 0x9333ea
     });
 
-    // 4. Flush R6 Arms with Rolled-Up Sleeves + Bare Forearms + Kasaka's Venom Fang in RIGHT hand (lArm = viewer's LEFT!)
-    const armMats = [armMat, armMat, shirtTopMat, skinBottomMat, armMat, armMat];
+    const addArmorSpike = (parent, pos, rot, radius, height, scaleZ = 0.45) => {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 4), monarchVoidMat);
+      body.scale.set(1.0, 1.0, scaleZ);
+      const glow = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.12, height * 1.06, 4), monarchTrimMat);
+      glow.scale.set(1.0, 1.0, scaleZ * 0.72);
+      glow.position.z = 0.01;
+      const tipCore = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.55, height * 0.85, 4), monarchGlowMat);
+      tipCore.scale.set(1.0, 1.0, scaleZ * 0.5);
+      tipCore.position.set(0, height * 0.14, 0.02);
+      grp.add(glow, body, tipCore);
+      grp.position.set(pos[0], pos[1], pos[2]);
+      grp.rotation.set(rot[0], rot[1], rot[2]);
+      parent.add(grp);
+      return grp;
+    };
+
+    // High Jagged Spiked Collar / Gorget around chin (Form 2 ONLY — exact match to reference!)
+    const f2Collar = new THREE.Group();
+    const gorgetBand = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.46, 0.24, 10), monarchVoidMat);
+    gorgetBand.position.set(0, 1.04, 0.0);
+    const gorgetRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.026, 6, 14), monarchGlowMat);
+    gorgetRim.rotation.x = Math.PI / 2;
+    gorgetRim.position.set(0, 1.10, 0.02);
+    f2Collar.add(gorgetBand, gorgetRim);
+    // Spiked jaw-guard teeth along front/sides framing chin
+    [-0.30, -0.15, 0, 0.15, 0.30].forEach((tx, idx) => {
+      const th = idx === 2 ? 0.14 : 0.18;
+      addArmorSpike(f2Collar, [tx, 1.08, 0.28 - Math.abs(tx) * 0.25], [-0.25, 0, -tx * 0.5], 0.09, th, 0.45);
+    });
+    // Glowing chest T-core crest ridge in 3D for silhouette pop
+    const coreVert = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.72, 0.06), monarchGlowMat);
+    coreVert.position.set(0, 0.62, 0.28);
+    const coreHoriz = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 0.06), monarchGlowMat);
+    coreHoriz.position.set(0, 0.70, 0.28);
+    f2Collar.add(coreVert, coreHoriz);
+    f2Collar.visible = false;
+    torso.add(f2Collar);
+    extra.jwForm2Armor.push(f2Collar);
+
     [lArm, rArm].forEach((arm, idx) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.06, 0.50), armMats);
       m.position.y = -0.51;
@@ -3878,7 +3953,7 @@ class CharacterModelFactory {
       arm.add(m);
       extra.armMeshes.push(m);
 
-      // Attach Kasaka's Venom Fang to anatomical RIGHT hand (idx 0 = lArm = viewer's LEFT, exact match to image!)
+      // Form 1: Attach Kasaka's Venom Fang to anatomical RIGHT hand (idx 0 = lArm = viewer's LEFT!)
       if (idx === 0) {
         const dagger = this.buildKasakaDagger();
         dagger.position.set(-0.02, -0.96, 0.22);
@@ -3886,21 +3961,65 @@ class CharacterModelFactory {
         arm.add(dagger);
         extra.jinwooDagger = dagger;
       }
+
+      // Form 2 ONLY: Giant Jagged Horned Shadow Monarch Shoulder Pauldrons & Forearm Spikes!
+      const sideDir = idx === 0 ? -1 : 1;
+      const f2ArmArmor = new THREE.Group();
+      // Main obsidian curved pauldron cap sitting over shoulder
+      const capBlock = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.62), monarchVoidMat);
+      capBlock.position.set(sideDir * 0.06, 0.06, 0);
+      capBlock.rotation.z = sideDir * -0.18;
+      f2ArmArmor.add(capBlock);
+      // Glowing neon-purple horizontal ribs wrapping pauldron
+      [0.14, 0.0, -0.14].forEach((ry) => {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.036, 0.65), monarchGlowMat);
+        rib.position.set(sideDir * 0.06, ry + 0.04, 0);
+        rib.rotation.z = sideDir * -0.18;
+        f2ArmArmor.add(rib);
+      });
+      // Dramatic towering horned shoulder spikes curving upward (exact match to image!)
+      addArmorSpike(f2ArmArmor, [sideDir * 0.26, 0.48, 0.0], [0, 0, sideDir * -0.22], 0.20, 0.66, 0.55);
+      addArmorSpike(f2ArmArmor, [sideDir * 0.36, 0.14, 0.02], [0, 0, sideDir * -1.05], 0.16, 0.46, 0.48);
+      // Lower jagged elbow & gauntlet claw fins flaring outward
+      addArmorSpike(f2ArmArmor, [sideDir * 0.33, -0.28, 0.02], [0, 0, sideDir * -1.42], 0.14, 0.38, 0.46);
+      addArmorSpike(f2ArmArmor, [sideDir * 0.32, -0.62, 0.0], [0, 0, sideDir * -1.65], 0.14, 0.36, 0.45);
+      addArmorSpike(f2ArmArmor, [sideDir * 0.30, -0.84, 0.0], [0, 0, sideDir * -2.25], 0.11, 0.30, 0.42);
+      f2ArmArmor.visible = false;
+      arm.add(f2ArmArmor);
+      extra.jwForm2Armor.push(f2ArmArmor);
+
+      // Form 2 ONLY: DUAL-WIELD KAMISH'S WRATH (bone-white dragon hilt + glowing crimson serrated blade!)
+      const kamish = this.buildKamishDagger();
+      kamish.position.set(sideDir * 0.06, -0.96, 0.24);
+      kamish.rotation.set(Math.PI * 0.52, sideDir * 0.16, sideDir * -0.26);
+      kamish.visible = false;
+      arm.add(kamish);
+      extra.jwKamishDaggers.push(kamish);
     });
 
-    // 5. Flush R6 Solid Black Slacks & Shoes
+    // 5. Flush R6 Solid Black Slacks & Shoes (Form 1) <-> Obsidian/Neon-Purple Greaves (Form 2!)
     const legMats = [legMat, legMat, shoeMat, shoeMat, legMat, legMat];
-    [lLeg, rLeg].forEach((leg) => {
+    extra.jwForm1LegMats = legMats;
+    [lLeg, rLeg].forEach((leg, idx) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.51, 1.12, 0.51), legMats);
       m.position.y = -0.56;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
       leg.add(m);
       extra.legMeshes.push(m);
+
+      // Form 2 ONLY: Jagged side knee spikes on greaves matching reference!
+      const sideDir = idx === 0 ? -1 : 1;
+      const f2LegArmor = new THREE.Group();
+      addArmorSpike(f2LegArmor, [sideDir * 0.32, -0.34, 0.12], [0.15, 0, sideDir * -1.05], 0.13, 0.36, 0.45);
+      addArmorSpike(f2LegArmor, [0, -0.38, 0.29], [0.45, 0, 0], 0.12, 0.26, 0.42);
+      f2LegArmor.visible = false;
+      leg.add(f2LegArmor);
+      extra.jwForm2Armor.push(f2LegArmor);
     });
 
-    // 6. Subtle Shadow Monarch Purple Flame Aura (shows dynamically when charging [G] or casting!)
-    const flameTex = this.createFlameAuraTexture('rgba(192, 132, 252, 0.85)', 'rgba(88, 28, 135, 0.45)');
+    // 6. Shadow Monarch Purple Flame Aura (flares constantly in Form 2 and when charging [G]!)
+    const flameTex = this.createFlameAuraTexture('rgba(192, 132, 252, 0.88)', 'rgba(88, 28, 135, 0.48)');
     const flameMat = new THREE.MeshBasicMaterial({
       map: flameTex,
       transparent: true,
@@ -3911,7 +4030,7 @@ class CharacterModelFactory {
     });
     const backAura = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.8), flameMat);
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.0), flameMat);
       plane.position.y = 1.6;
       plane.rotation.y = (i / 4) * Math.PI;
       backAura.add(plane);
@@ -3920,6 +4039,196 @@ class CharacterModelFactory {
     torso.add(backAura);
     extra.astdBackAura = backAura;
     extra.flameMat = flameMat;
+  }
+
+  buildKamishDagger() {
+    // Form 2: Kamish's Wrath — Bone-white dragon-tooth hilt + glowing crimson-red curved serrated blade!
+    const grp = new THREE.Group();
+    const boneMat = new THREE.MeshToonMaterial({ color: 0xebe0c9, gradientMap: this.toonGradient });
+    const wrapMat = new THREE.MeshToonMaterial({ color: 0x18181b, gradientMap: this.toonGradient });
+    const bladeMat = new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.72,
+      metalness: 0.45,
+      roughness: 0.24
+    });
+    const edgeGlowMat = new THREE.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.9 });
+
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.38, 8), wrapMat);
+    grip.position.y = -0.02;
+    const bonePommel = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 5), boneMat);
+    bonePommel.rotation.x = Math.PI;
+    bonePommel.position.y = -0.24;
+    grp.add(grip, bonePommel);
+
+    // Swept bone-white dragon jaw crossguard
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.11), boneMat);
+    guard.position.y = 0.18;
+    [-1, 1].forEach((s) => {
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.22, 4), boneMat);
+      tusk.position.set(s * 0.18, 0.26, 0);
+      tusk.rotation.z = s * -0.45;
+      grp.add(tusk);
+    });
+    grp.add(guard);
+
+    // Broad jagged crimson fang blade
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.08, 0.19);
+    shape.lineTo(-0.15, 0.42);
+    shape.lineTo(-0.09, 0.62);
+    shape.lineTo(-0.16, 0.80);
+    shape.quadraticCurveTo(-0.05, 1.06, 0.14, 1.24); // Swept sharp dragon fang tip
+    shape.quadraticCurveTo(0.06, 0.92, 0.09, 0.62);
+    shape.quadraticCurveTo(0.11, 0.38, 0.08, 0.19);
+    shape.closePath();
+
+    const bladeGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.042,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.012,
+      bevelSegments: 2
+    });
+    bladeGeo.translate(0, 0, -0.021);
+    const blade = new THREE.Mesh(bladeGeo, bladeMat);
+    this.addInkOutline(blade, 1.04);
+    grp.add(blade);
+
+    const edgeGeo = new THREE.ShapeGeometry(shape);
+    const glowF = new THREE.Mesh(edgeGeo, edgeGlowMat);
+    glowF.scale.set(0.75, 0.96, 1);
+    glowF.position.set(-0.02, 0.04, 0.036);
+    const glowB = glowF.clone();
+    glowB.position.z = -0.036;
+    grp.add(glowF, glowB);
+
+    return grp;
+  }
+
+  createJinWooMonarchMaterials() {
+    // Form 2: Pitch-black obsidian armor covered in electric glowing neon-purple jagged veins!
+    const drawVeins = (ctx, lines, lineWidth = 11) => {
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Wide electric violet outer glow
+      ctx.strokeStyle = 'rgba(139, 92, 246, 0.65)';
+      ctx.lineWidth = lineWidth * 2.2;
+      lines.forEach((pts) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      });
+      // Vivid bright purple mid glow
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = lineWidth * 1.15;
+      lines.forEach((pts) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      });
+      // Crisp glowing white-lavender core
+      ctx.strokeStyle = '#f5e8ff';
+      ctx.lineWidth = lineWidth * 0.42;
+      lines.forEach((pts) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      });
+    };
+
+    const makePanel = (drawFn) => {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#06030d';
+      ctx.fillRect(0, 0, 512, 512);
+      drawFn(ctx);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return new THREE.MeshBasicMaterial({ map: tex });
+    };
+
+    const frontMat = makePanel((ctx) => {
+      // Exact glowing neon-purple armor pattern matching reference image!
+      drawVeins(ctx, [
+        // Central vertical spine / T-core crest
+        [[256, 36], [256, 474]],
+        // Collar V-ribs
+        [[148, 22], [256, 76], [364, 22]],
+        [[186, 8], [256, 42], [326, 8]],
+        // Upper dramatic horned chest plate sweep
+        [[14, 72], [116, 134], [256, 108], [396, 134], [498, 72]],
+        [[12, 160], [118, 210], [256, 188], [394, 210], [500, 160]],
+        // Iconic sharp glowing winged pectoral outline
+        [[28, 256], [134, 222], [256, 268], [378, 222], [484, 256]],
+        [[84, 296], [164, 274], [256, 314], [348, 274], [428, 296]],
+        // Lower abdominal spiked armor bands
+        [[22, 368], [136, 336], [256, 362], [376, 336], [490, 368]],
+        [[30, 428], [150, 396], [256, 422], [362, 396], [482, 428]],
+        [[14, 492], [148, 466], [256, 494], [364, 466], [498, 492]],
+        // Outer framing border glow
+        [[10, 12], [10, 500]],
+        [[502, 12], [502, 500]]
+      ], 11);
+    });
+
+    const backMat = makePanel((ctx) => {
+      drawVeins(ctx, [
+        [[256, 18], [256, 492]],
+        [[18, 66], [156, 136], [256, 114], [356, 136], [494, 66]],
+        [[22, 194], [140, 240], [256, 212], [372, 240], [490, 194]],
+        [[28, 326], [160, 356], [256, 332], [352, 356], [484, 326]],
+        [[22, 444], [174, 466], [256, 448], [338, 466], [490, 444]]
+      ], 10);
+    });
+
+    const sideMat = makePanel((ctx) => {
+      drawVeins(ctx, [
+        [[14, 92], [256, 138], [498, 92]],
+        [[14, 214], [256, 258], [498, 214]],
+        [[14, 344], [256, 382], [498, 344]],
+        [[14, 462], [256, 488], [498, 462]]
+      ], 9);
+    });
+
+    const armMat = makePanel((ctx) => {
+      drawVeins(ctx, [
+        [[14, 44], [142, 18], [256, 72], [370, 18], [498, 44]],
+        [[18, 136], [148, 104], [256, 154], [364, 104], [494, 136]],
+        [[14, 224], [126, 202], [256, 248], [386, 202], [498, 224]],
+        [[20, 316], [142, 294], [256, 338], [370, 294], [492, 316]],
+        [[16, 404], [156, 388], [256, 424], [356, 388], [496, 404]],
+        [[12, 482], [256, 496], [500, 482]],
+        [[10, 10], [10, 502]],
+        [[502, 10], [502, 502]]
+      ], 11);
+    });
+
+    const legMat = makePanel((ctx) => {
+      drawVeins(ctx, [
+        [[12, 38], [158, 72], [256, 42], [354, 72], [500, 38]],
+        [[14, 132], [146, 168], [256, 126], [366, 168], [498, 132]],
+        [[10, 232], [144, 214], [256, 258], [368, 214], [502, 232]],
+        [[22, 326], [152, 304], [256, 344], [360, 304], [490, 326]],
+        [[16, 426], [154, 402], [256, 444], [358, 402], [496, 426]],
+        [[20, 492], [256, 476], [492, 492]],
+        [[10, 12], [10, 500]],
+        [[502, 12], [502, 500]]
+      ], 11);
+    });
+
+    const darkCap = new THREE.MeshBasicMaterial({ color: 0x06030d });
+    return {
+      torsoMats: [sideMat, sideMat, darkCap, darkCap, frontMat, backMat],
+      armMats: [armMat, armMat, darkCap, darkCap, armMat, armMat],
+      legMats: [legMat, legMat, darkCap, darkCap, legMat, legMat]
+    };
   }
 
   // ---- 6. SABER — ARTORIA PENDRAGON (FATE/GRAND ORDER) ----
@@ -4124,6 +4433,37 @@ class CharacterModelFactory {
       if (ex.gilForm2Collar) ex.gilForm2Collar.visible = awakened;
       if (ex.gilForm2Chains) ex.gilForm2Chains.visible = awakened;
       if (ex.eaWeapon) ex.eaWeapon.visible = awakened;
+      if (ex.astdBackAura) ex.astdBackAura.visible = awakened;
+      visual.auraShell.material.opacity = 0;
+    }
+
+    // --- SUNG JIN-WOO FORM 1 (DARK SHIRT + KASAKA) <-> FORM 2 (SHADOW MONARCH ARMOR + DUAL KAMISH'S WRATH!) ---
+    if (visual.charId === 'jinwoo') {
+      const awakened = formIndex >= 1;
+      if (awakened && !ex.jwForm2Mats) {
+        ex.jwForm2Mats = this.createJinWooMonarchMaterials();
+      }
+      if (ex.r6FaceMesh) {
+        ex.r6FaceMesh.material = new THREE.MeshToonMaterial({
+          map: this.createJinWooFace(awakened ? 1 : 0),
+          gradientMap: this.toonGradient
+        });
+      }
+      if (ex.r6TorsoMesh && ex.jwForm1TorsoMats) {
+        ex.r6TorsoMesh.material = awakened ? ex.jwForm2Mats.torsoMats : ex.jwForm1TorsoMats;
+      }
+      if (ex.armMeshes.length >= 2 && ex.jwForm1ArmMats) {
+        const nextArm = awakened ? ex.jwForm2Mats.armMats : ex.jwForm1ArmMats;
+        ex.armMeshes.forEach((m) => { m.material = nextArm; });
+      }
+      if (ex.legMeshes.length >= 2 && ex.jwForm1LegMats) {
+        const nextLeg = awakened ? ex.jwForm2Mats.legMats : ex.jwForm1LegMats;
+        ex.legMeshes.forEach((m) => { m.material = nextLeg; });
+      }
+      if (ex.jwForm1Collar) ex.jwForm1Collar.visible = !awakened;
+      if (ex.jinwooDagger) ex.jinwooDagger.visible = !awakened;
+      if (ex.jwKamishDaggers) ex.jwKamishDaggers.forEach((d) => { d.visible = awakened; });
+      if (ex.jwForm2Armor) ex.jwForm2Armor.forEach((p) => { p.visible = awakened; });
       if (ex.astdBackAura) ex.astdBackAura.visible = awakened;
       visual.auraShell.material.opacity = 0;
     }

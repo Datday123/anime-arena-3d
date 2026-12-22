@@ -439,39 +439,68 @@ window.AnimeArena.CHARACTERS = {
   },
 
   // ==========================================================
-  // 5. SUNG JIN-WOO — SOLO LEVELING (Nút [F] đủ 50 EN triệu hồi Bóng Tướng IGRIS & BERU!)
+  // 5. SUNG JIN-WOO — SOLO LEVELING / ABA (2 Forms!)
+  //    Form 1: Hunter / King (Ruler's Authority, Monarch's Domain, Igris & Beru, Eternal Darkness Slash, Army of Shadows)
+  //    -> [F] Awakening (50 EN): Shadow Monarch Armor + Dual Kamish's Wrath (Temporal Rift, Arise, Monarch's Wrath, Endless Eclipse)
   // ==========================================================
   jinwoo: {
     id: 'jinwoo',
     name: 'Sung Jin-Woo',
-    title: 'Quân Vương Bóng Tối ([F] Triệu Hồi Igris & Beru!)',
+    title: 'Quân Vương Bóng Tối ([F] Thức Tỉnh Giáp Monarch!)',
     series: 'Solo Leveling',
-    seriesTag: 'SOLO LEVELING',
+    seriesTag: 'SOLO LEVELING / ABA',
     themeColor: '#8b5cf6',
-    accentColor: '#38bdf8',
+    accentColor: '#c084fc',
     glowColor: '#a855f7',
-    fAbility: 'summon_shadow_commander',
     stats: {
-      maxHp: 1150,
+      maxHp: 1180,
       maxEnergy: 100,
       speed: 15.2,
       jumpForce: 15.8,
       baseDamage: 40,
-      defense: 0.11
+      defense: 0.12
     },
-    description: 'Quân Vương Bóng Tối chém song đao siêu tốc. ĐẶC BIỆT: Nhấn [F] khi đủ 50 năng lượng để hô "TRỖI DẬY!" triệu hồi Bóng Tướng IGRIS & BERU tham chiến!',
+    description: 'Bộ chiêu chuẩn ABA! Form 1 (Sơ mi đen + Dao Kasaka): Ruler\'s Authority, Monarch\'s Domain, Igris & Beru, Eternal Darkness Slash, Army of Shadows. Nhấn [F] (50 EN) thức tỉnh GIÁP QUÂN VƯƠNG BÓNG TỐI + Song Đao Kamish (Temporal Rift, Arise, Monarch\'s Wrath, Endless Eclipse)!',
     onlineModelHints: {
       githubRepo: null,
       keywords: ['jinwoo', 'sung_jin_woo', 'solo_leveling'],
       sketchfabSearch: 'https://sketchfab.com/search?q=sung+jin+woo&type=models&features=downloadable'
     },
-    skills: [
-      { slot: 1, key: '1', id: 'mutilate', name: 'Liên Kích Dao Găm (Mutilate)', shortName: 'Liên Trảm', desc: 'Lướt nhanh tung 6 nhát chém chữ X bằng Nanh Độc Kasaka.', cooldown: 4.8, energyCost: 18, damage: 140, range: 19, type: 'dagger_rush', color: '#a855f7', icon: 'slash' },
-      { slot: 2, key: '2', id: 'shadow_step', name: 'Hoán Đổi Bóng Tối (Shadow Exchange)', shortName: 'Ám Ảnh', desc: 'Hòa vào bóng tối trồi lên sau lưng đối thủ đâm chí mạng.', cooldown: 5.0, energyCost: 16, damage: 100, range: 38, type: 'shadow_teleport', color: '#6d28d9', icon: 'teleport' },
-      { slot: 3, key: '3', id: 'rulers_authority', name: 'Quyền Năng Kẻ Thống Trị', shortName: 'Áp Lực', desc: 'Niệm lực trọng trường kéo đối thủ lại và nghiền nát gây choáng.', cooldown: 6.5, energyCost: 20, damage: 125, range: 32, type: 'gravity_pull', color: '#38bdf8', icon: 'gravity' },
-      { slot: 4, key: '4', id: 'monarch_domain', name: 'Lãnh Địa Quân Vương', shortName: 'Lãnh Địa', desc: 'Mở ma trận bóng tối gọi gai hắc ám & cường hóa bóng tướng +25% sát thương.', cooldown: 8.5, energyCost: 24, damage: 150, range: 22, type: 'domain_aoe', color: '#7c3aed', icon: 'domain' },
-      { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Trảm Không Gian (M1)', shortName: 'Trảm (M1)', desc: 'Combo 4 nhát chém không gian màu tím tầm xa (+50% phạm vi đánh).', cooldown: 0.27, energyCost: 0, damage: 40, range: 7.5, type: 'jinwoo_spatial_m1', color: '#a855f7', icon: 'dagger' },
-      { slot: 6, key: '6', id: 'arise_army', name: '"TRỖI DẬY!" — Đại Quân Bóng Tối', shortName: 'ĐẠI QUÂN', desc: 'Triệu hồi đồng loạt cả IGRIS, BERU và Kỵ Sĩ Bóng Tối bao vây kẻ địch!', cooldown: 15, energyCost: 44, damage: 270, range: 44, type: 'ultimate_arise', color: '#9333ea', icon: 'ultimate' }
+    forms: [
+      {
+        level: 0,
+        id: 'base',
+        name: 'Sung Jin-Woo (Thợ Săn Bóng Tối)',
+        badge: 'SHADOW HUNTER',
+        powerMult: 1.0,
+        speedMult: 1.0,
+        auraColor: '#8b5cf6',
+        skills: [
+          { slot: 1, key: '1', id: 'rulers_authority', name: 'Ruler\'s Authority (4 Dao Găm)', shortName: 'Ruler\'s Auth', desc: 'Điều khiển 4 Dao Găm Bóng Tối bay từ kho đồ phóng xuyên mục tiêu (Phá đỡ)!', cooldown: 5.2, energyCost: 18, damage: 34, count: 4, range: 44, type: 'aba_rulers_daggers', color: '#a855f7', icon: 'barrage' },
+          { slot: 2, key: '2', id: 'monarchs_domain', name: 'Monarch\'s Domain (Lãnh Địa)', shortName: 'Lãnh Địa', desc: 'Trải lãnh địa bóng tối 10s: đứng trong vùng tăng +15% Sát thương, +15% Kháng thương & Tốc chạy!', cooldown: 8.5, energyCost: 22, damage: 110, range: 17, type: 'aba_monarch_domain', color: '#7c3aed', icon: 'domain' },
+          { slot: 3, key: '3', id: 'summon_commanders', name: 'Summon: Igris & Beru', shortName: 'Igris / Beru', desc: 'Triệu hồi Bóng Tướng IGRIS (kiếm quét chém gục) hoặc BERU (3 nhát cào thần tốc)!', cooldown: 7.2, energyCost: 24, damage: 155, range: 38, type: 'aba_summon_commanders', color: '#dc2626', icon: 'clones' },
+          { slot: 4, key: '4', id: 'eternal_darkness_slash', name: 'Eternal Darkness Slash', shortName: 'Hắc Ám Trảm', desc: 'Dồn năng lượng bóng tối vào dao găm tung nhát chém hủy diệt hất văng đối thủ (Phá đỡ)!', cooldown: 6.5, energyCost: 22, damage: 165, range: 20, type: 'aba_eternal_darkness', color: '#9333ea', icon: 'slash' },
+          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Trảm Không Gian (M1)', shortName: 'Trảm (M1)', desc: 'Combo 4 nhát chém không gian màu tím tầm xa (+50% phạm vi đánh).', cooldown: 0.27, energyCost: 0, damage: 40, range: 7.5, type: 'jinwoo_spatial_m1', color: '#a855f7', icon: 'dagger' },
+          { slot: 6, key: '6', id: 'army_of_shadows', name: 'Army of Shadows (8 Bóng Lính)', shortName: '8 Bóng Lính', desc: 'Triệu hồi 8 Bóng Lính ngẫu nhiên: Kỵ Sĩ (cận chiến), Pháp Sư (bắn cầu lửa) & Hồi Máu!', cooldown: 14.5, energyCost: 42, damage: 185, count: 8, range: 44, type: 'aba_army_of_shadows', color: '#7c3aed', icon: 'ultimate' }
+        ]
+      },
+      {
+        level: 1,
+        id: 'shadow_monarch',
+        name: 'Shadow Monarch (Reset the World)',
+        badge: 'SHADOW MONARCH (+25%)',
+        powerMult: 1.25,
+        speedMult: 1.15,
+        auraColor: '#c084fc',
+        skills: [
+          { slot: 1, key: '1', id: 'temporal_rift', name: 'Temporal Rift (Khe Nứt Thời Gian)', shortName: 'Khe Nứt TP', desc: 'Tạo khe nứt không gian dịch chuyển tới Bóng Lính đang hoạt động hoặc sau lưng kẻ địch & chém chí mạng!', cooldown: 4.8, energyCost: 16, damage: 120, range: 56, type: 'aba_temporal_rift', color: '#c084fc', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'arise_legion', name: '"ARISE!" — Đại Quân Trỗi Dậy', shortName: 'ARISE!', desc: 'Hô "TRỖI DẬY!" triệu hồi đồng loạt Igris, Beru & 10 Bóng Lính (Kỵ Sĩ / Pháp Sư / Hồi Máu)!', cooldown: 11.0, energyCost: 26, damage: 220, count: 10, range: 48, type: 'aba_arise_legion', color: '#a855f7', icon: 'clones' },
+          { slot: 3, key: '3', id: 'monarchs_wrath', name: 'Monarch\'s Wrath (Thịnh Nộ)', shortName: 'Thịnh Nộ', desc: 'Phẩy tay phóng sóng năng lượng bóng tối tím đen khổng lồ xuyên thẳng đấu trường (Phá đỡ)!', cooldown: 5.8, energyCost: 22, damage: 190, range: 44, type: 'aba_monarchs_wrath', color: '#a855f7', icon: 'beam' },
+          { slot: 4, key: '4', id: 'endless_eclipse', name: 'Endless Eclipse (Nhật Thực Vô Tận)', shortName: 'Nhật Thực', desc: 'Tạo xoáy đen tím hút chặt kẻ địch vào tâm rồi phát nổ tung trời (Phá đỡ)!', cooldown: 8.2, energyCost: 28, damage: 250, range: 26, type: 'aba_endless_eclipse', color: '#9333ea', icon: 'gravity' },
+          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Song Đao Kamish — Trảm Không Gian', shortName: 'Kamish (M1)', desc: 'Combo 4 nhát chém không gian tím-đỏ bằng Song Đao Kamish siêu tốc (tầm xa 8.0)!', cooldown: 0.23, energyCost: 0, damage: 48, range: 8.0, type: 'jinwoo_spatial_m1', color: '#e879f9', icon: 'dagger' },
+          { slot: 6, key: '6', id: 'reset_the_world', name: 'KHAI THẾ: RESET THE WORLD!', shortName: 'Khai Thế', desc: 'Tuyệt kỹ Quân Vương Bóng Tối: kích hoạt đồng loạt Nhật Thực Vô Tận, Thịnh Nộ & Song Tướng Igris/Beru!', cooldown: 14.5, energyCost: 44, damage: 340, range: 54, type: 'aba_reset_world', color: '#c084fc', icon: 'ultimate' }
+        ]
+      }
     ]
   },
 
