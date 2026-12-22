@@ -303,6 +303,9 @@ class CombatEngine {
       case 'aba_chain_m1':
         this.doABAChainM1(attacker, target, skill, fwd, dmgScale);
         break;
+      case 'jinwoo_spatial_m1':
+        this.doJinWooSpatialM1(attacker, target, skill, fwd, dmgScale);
+        break;
       case 'instant_kamehameha':
         sfx.play('teleport');
         this.game.showSkillBanner(`${attacker.config.name}: ${skill.name.toUpperCase()}!`, skill.color);
@@ -666,6 +669,161 @@ class CombatEngine {
         }
       }
     });
+  }
+
+  // --- SUNG JIN-WOO [5 / M1]: PURPLE SPATIAL SLASH (+50% RANGE!) ---
+  doJinWooSpatialM1(attacker, target, skill, fwd, dmgScale) {
+    attacker.comboStep = ((attacker.comboStep || 0) % 4) + 1;
+    attacker.anim = 'attack';
+    attacker.animTimer = 0.30;
+    const isFinisher = attacker.comboStep === 4;
+
+    // Crisp forward lunge matching extended spatial reach
+    attacker.vel.x += fwd.x * (isFinisher ? 12.5 : 7.5);
+    attacker.vel.z += fwd.z * (isFinisher ? 12.5 : 7.5);
+
+    window.AnimeArena.sound.play('slash');
+
+    const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const spawnSpatialRift = (tiltZ, forwardOffset, scaleMult) => {
+      const grp = new THREE.Group();
+      grp.position.copy(attacker.pos)
+        .add(new THREE.Vector3(fwd.x * forwardOffset, 1.95, fwd.z * forwardOffset));
+      grp.rotation.y = attacker.yaw;
+      grp.rotation.z = tiltZ;
+
+      // 1. Deep void-violet outer spatial arc
+      const outerGeo = new THREE.RingGeometry(1.55 * scaleMult, 2.75 * scaleMult, 24, 1, -Math.PI * 0.44, Math.PI * 0.88);
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0x6d28d9,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const outerArc = new THREE.Mesh(outerGeo, outerMat);
+      outerArc.rotation.x = Math.PI / 2;
+      outerArc.rotation.z = Math.PI / 2;
+      outerArc.scale.set(1.35, 1.0, 1.0);
+      grp.add(outerArc);
+
+      // 2. Electric purple inner energy crescent
+      const midGeo = new THREE.RingGeometry(1.95 * scaleMult, 2.52 * scaleMult, 22, 1, -Math.PI * 0.40, Math.PI * 0.80);
+      const midMat = new THREE.MeshBasicMaterial({
+        color: 0xc084fc,
+        transparent: true,
+        opacity: 0.98,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const midArc = new THREE.Mesh(midGeo, midMat);
+      midArc.rotation.x = Math.PI / 2;
+      midArc.rotation.z = Math.PI / 2;
+      midArc.scale.set(1.35, 1.0, 1.0);
+      grp.add(midArc);
+
+      // 3. Sharp white-lavender spatial tear core ribbon stretching across the slash line
+      const coreGeo = new THREE.PlaneGeometry(4.6 * scaleMult, (isFinisher ? 0.26 : 0.17) * scaleMult);
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xf5f3ff,
+        transparent: true,
+        opacity: 1.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const coreRibbon = new THREE.Mesh(coreGeo, coreMat);
+      coreRibbon.position.z = 1.65 * scaleMult;
+      grp.add(coreRibbon);
+
+      // 4. Thin dark abyssal void seam right behind the white rift for high-contrast anime pop
+      const seamGeo = new THREE.PlaneGeometry(5.1 * scaleMult, (isFinisher ? 0.56 : 0.36) * scaleMult);
+      const seamMat = new THREE.MeshBasicMaterial({
+        color: 0x1e0638,
+        transparent: true,
+        opacity: 0.82,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const seam = new THREE.Mesh(seamGeo, seamMat);
+      seam.position.z = 1.56 * scaleMult;
+      grp.add(seam);
+
+      // 5. Flying dimensional spark shards along the extended slash trajectory
+      const shardMats = [outerMat, midMat, coreMat];
+      const shards = [];
+      const shardCount = isFinisher ? 6 : 4;
+      for (let i = 0; i < shardCount; i++) {
+        const sMesh = new THREE.Mesh(
+          new THREE.ConeGeometry(0.08 * scaleMult, 0.58 * scaleMult, 4),
+          shardMats[i % shardMats.length]
+        );
+        const spread = (i / (shardCount - 1) - 0.5) * 3.8 * scaleMult;
+        sMesh.position.set(spread, (Math.random() - 0.5) * 0.25, 1.45 * scaleMult);
+        sMesh.rotation.x = Math.PI / 2;
+        sMesh.rotation.z = (Math.random() - 0.5) * 0.6;
+        grp.add(sMesh);
+        shards.push({ mesh: sMesh, driftX: spread * 0.85, driftZ: 5.5 + Math.random() * 4.5 });
+      }
+
+      this.scene.add(grp);
+      const maxLife = isFinisher ? 0.34 : 0.25;
+      this.effects.push({
+        mesh: grp,
+        life: maxLife,
+        maxLife,
+        update: (e, dt) => {
+          const t = Math.max(0, e.life / e.maxLife);
+          // Propel the spatial slash wave outward across the full extended +50% reach!
+          const advanceSpeed = isFinisher ? 13.5 : 10.5;
+          grp.position.x += fwd.x * advanceSpeed * dt;
+          grp.position.z += fwd.z * advanceSpeed * dt;
+          grp.scale.x += dt * 1.9;
+          grp.scale.z += dt * 2.2;
+          outerMat.opacity = t * 0.92;
+          midMat.opacity = t * 0.98;
+          coreMat.opacity = Math.pow(t, 0.65);
+          seamMat.opacity = t * 0.75;
+          coreRibbon.scale.y = Math.max(0.15, t * 1.15);
+          shards.forEach((sh) => {
+            sh.mesh.position.x += sh.driftX * dt * 0.5;
+            sh.mesh.position.z += sh.driftZ * dt;
+          });
+        }
+      });
+    };
+
+    if (isFinisher) {
+      // 4th hit finisher: dramatic crossed X spatial rift tear!
+      spawnSpatialRift(0.58, 2.2, 1.25);
+      spawnSpatialRift(-0.58, 2.4, 1.25);
+      this.game.addShake(0.28);
+    } else {
+      const tilts = [0.52, -0.52, 0.06];
+      spawnSpatialRift(tilts[(attacker.comboStep - 1) % 3], 1.85, 1.0);
+    }
+
+    // Extended hit check (+50% range: 7.5 base, 9.0 on 4th-hit X spatial finisher!)
+    if (target && target.hp > 0) {
+      const toTarget = new THREE.Vector3().subVectors(target.pos, attacker.pos);
+      const dist = toTarget.length();
+      toTarget.y = 0;
+      const facingDot = dist > 0.01 ? toTarget.normalize().dot(fwd) : 1;
+      const reach = skill.range + (isFinisher ? 1.5 : 0);
+      if (dist <= reach && (dist < 2.6 || facingDot > 0.12)) {
+        const dmg = skill.damage * (isFinisher ? 1.48 : 1.0) * dmgScale;
+        const kb = fwd.clone().multiplyScalar(isFinisher ? 19 : 7.5);
+        kb.y = isFinisher ? 8.0 : 2.2;
+        this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.36 : 0.13, isFinisher);
+        // Purple spatial impact burst on target
+        const hitPt = target.pos.clone().add(new THREE.Vector3(0, 1.9, 0));
+        this.spawnBurst(hitPt, isFinisher ? '#e9d5ff' : '#a855f7', isFinisher ? 16 : 9);
+        attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 9);
+      }
+    }
+    void right;
   }
 
   // --- SUNG JIN-WOO: DAGGER RUSH (MUTILATE) ---
