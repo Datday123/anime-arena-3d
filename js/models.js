@@ -2423,6 +2423,34 @@ class CharacterModelFactory {
       ctx.stroke();
     }
 
+    // Crisp vertical crimson-red Babylonian markings on Gilgamesh's face!
+    ctx.fillStyle = isForm2 ? '#dc2626' : '#b91c1c';
+    // Vertical crimson mark centered at widow's peak forehead
+    ctx.beginPath();
+    ctx.moveTo(cx - 3.5, 146);
+    ctx.lineTo(cx + 3.5, 146);
+    ctx.lineTo(cx, 198);
+    ctx.closePath();
+    ctx.fill();
+    // Symmetrical vertical crimson lines descending under each eye along cheeks
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * 45;
+      // Primary longer tapered vertical crimson stripe under eye
+      ctx.beginPath();
+      ctx.moveTo(ex + s * 4 - 3.2, 276);
+      ctx.lineTo(ex + s * 4 + 3.2, 276);
+      ctx.lineTo(ex + s * 6, 366);
+      ctx.closePath();
+      ctx.fill();
+      // Secondary shorter vertical crimson accent beside cheekbone
+      ctx.beginPath();
+      ctx.moveTo(ex + s * 22 - 2.4, 274);
+      ctx.lineTo(ex + s * 22 + 2.4, 274);
+      ctx.lineTo(ex + s * 24, 340);
+      ctx.closePath();
+      ctx.fill();
+    });
+
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
@@ -2981,19 +3009,133 @@ class CharacterModelFactory {
     torso.add(torsoMesh);
     extra.r6TorsoMesh = torsoMesh;
 
-    // 3b. FORM 1 ONLY: Clean sleek golden neck rim (subtle, letting the sculpted pauldron inner flaps shine!)
+    const pauldronGoldMain = new THREE.MeshPhongMaterial({
+      color: 0xf7c924,
+      emissive: 0x8a5800,
+      emissiveIntensity: 0.34,
+      specular: 0xfffde6,
+      shininess: 105
+    });
+    const pauldronGoldRim = new THREE.MeshPhongMaterial({
+      color: 0xd99a0e,
+      emissive: 0x6b3e00,
+      emissiveIntensity: 0.30,
+      specular: 0xfef08a,
+      shininess: 76
+    });
+    const pauldronGoldSpike = new THREE.MeshPhongMaterial({
+      color: 0xffe44d,
+      emissive: 0x996a00,
+      emissiveIntensity: 0.36,
+      specular: 0xffffff,
+      shininess: 120
+    });
+    const navyArmorMat = new THREE.MeshPhongMaterial({
+      color: 0x162038,
+      emissive: 0x0a1020,
+      emissiveIntensity: 0.25,
+      specular: 0x60a5fa,
+      shininess: 65
+    });
+
+    // 3b. FORM 1 ONLY: REAL 3D SCULPTED EMBOSSED ARMOR PLATES ON CHEST & BACK (hides automatically in Form 2!)
     const f1CollarGrp = new THREE.Group();
-    const neckCollarRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.35, 0.036, 8, 20),
-      new THREE.MeshPhongMaterial({ color: 0xefb918, emissive: 0x7a4d00, emissiveIntensity: 0.32, specular: 0xfff8c8, shininess: 90 })
-    );
+
+    // Sleek golden neck collar ring + raised back neck guard
+    const neckCollarRim = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 8, 22), pauldronGoldRim);
     neckCollarRim.rotation.x = Math.PI / 2;
     neckCollarRim.position.set(0, 1.05, 0.0);
     f1CollarGrp.add(neckCollarRim);
+    const backNeckGuard = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.39, 0.42, 0.16, 16, 1, true, Math.PI * 0.65, Math.PI * 0.7),
+      pauldronGoldMain
+    );
+    backNeckGuard.position.set(0, 1.08, -0.02);
+    f1CollarGrp.add(backNeckGuard);
+
+    // --- FRONT 3D RAISED CHEST ARMOR PLATES ---
+    // 2 Sculpted 3D Raised Golden Pectoral Plates (with crisp dark backing bevel!)
+    [-1, 1].forEach((sd) => {
+      const pecBack = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), navyArmorMat);
+      pecBack.scale.set(0.25, 0.20, 0.055);
+      pecBack.position.set(sd * 0.26, 0.77, 0.255);
+      f1CollarGrp.add(pecBack);
+
+      const pecPlate = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), pauldronGoldMain);
+      pecPlate.scale.set(0.235, 0.185, 0.085);
+      pecPlate.position.set(sd * 0.26, 0.77, 0.268);
+      pecPlate.rotation.y = sd * 0.12;
+      pecPlate.castShadow = true;
+      f1CollarGrp.add(pecPlate);
+
+      // Raised 3D golden V-neck collar bevel rails framing neck
+      const vRail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.30, 0.06), pauldronGoldSpike);
+      vRail.position.set(sd * 0.13, 0.92, 0.275);
+      vRail.rotation.z = sd * 0.46;
+      f1CollarGrp.add(vRail);
+    });
+
+    // Raised 3D Sculpted Golden Abdominal Cuirass Plate + Central Vertical Keel Ridge
+    const absPlate = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.36, 0.075), pauldronGoldMain);
+    absPlate.position.set(0, 0.41, 0.268);
+    this.addInkOutline(absPlate, 1.03);
+    f1CollarGrp.add(absPlate);
+
+    const absDome = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), pauldronGoldMain);
+    absDome.scale.set(0.38, 0.20, 0.065);
+    absDome.position.set(0, 0.43, 0.285);
+    f1CollarGrp.add(absDome);
+
+    const centerRidge = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.44, 0.06), pauldronGoldRim);
+    centerRidge.position.set(0, 0.46, 0.312);
+    f1CollarGrp.add(centerRidge);
+
+    // 3D Sculpted Dark-Navy Braided Y-Clasp Bow, Knot & Two Hanging Cords on Front Chest!
+    const claspKnot = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), navyArmorMat);
+    claspKnot.scale.set(1.0, 1.0, 0.7);
+    claspKnot.position.set(0, 0.71, 0.328);
+    f1CollarGrp.add(claspKnot);
+    [-1, 1].forEach((sd) => {
+      const upperCord = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.042), navyArmorMat);
+      upperCord.position.set(sd * 0.10, 0.73, 0.322);
+      upperCord.rotation.z = sd * 0.16;
+      const hangCord = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.28, 0.036), navyArmorMat);
+      hangCord.position.set(sd * 0.055, 0.56, 0.332);
+      hangCord.rotation.z = sd * -0.18;
+      f1CollarGrp.add(upperCord, hangCord);
+    });
+
+    // --- BACK 3D RAISED ARMOR PLATES ---
+    // 2 Sculpted 3D Raised Golden Shoulder-Blade / Scapula Plates
+    [-1, 1].forEach((sd) => {
+      const backScap = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pauldronGoldMain);
+      backScap.scale.set(0.24, 0.20, 0.08);
+      backScap.position.set(sd * 0.26, 0.78, -0.268);
+      backScap.rotation.y = -sd * 0.10;
+      backScap.castShadow = true;
+      f1CollarGrp.add(backScap);
+    });
+    // Raised 3D Central Golden Spine Ridge on Back
+    const spineRidge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.78, 0.075), pauldronGoldRim);
+    spineRidge.position.set(0, 0.58, -0.278);
+    this.addInkOutline(spineRidge, 1.04);
+    f1CollarGrp.add(spineRidge);
+    // 3 Layered Horizontal Raised Sculpted Golden Back Plates stepping down to waist belt!
+    [
+      [0.62, 0.88, 0.13, -0.272],
+      [0.46, 0.84, 0.13, -0.276],
+      [0.30, 0.80, 0.14, -0.272]
+    ].forEach(([by, bw, bh, bz]) => {
+      const bp = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.068), pauldronGoldMain);
+      bp.position.set(0, by, bz);
+      this.addInkOutline(bp, 1.03);
+      f1CollarGrp.add(bp);
+    });
+
     torso.add(f1CollarGrp);
     extra.gilForm1Collar = f1CollarGrp;
 
-    // Helper: Vertex-sculpted golden shoulder dome (20% sharper sculpted peak — sweet spot!)
+    // Helper: Vertex-sculpted golden shoulder dome (sleek forged royal silhouette!)
     const createPauldronLeafGeo = (sideDir, radX, radY, radZ, archOut) => {
       const geo = new THREE.SphereGeometry(1, 28, 22);
       const pos = geo.attributes.position;
@@ -3002,12 +3144,12 @@ class CharacterModelFactory {
         let vy = pos.getY(i);
         let vz = pos.getZ(i);
 
-        // Crisp 20% sharper almond-petal crest while keeping plump rounded shoulder dome!
+        // Smooth contoured almond-petal top crest curving cleanly into plump rounded dome!
         let taper = 1.0;
         if (vy > 0) {
-          taper = Math.pow(Math.max(0.16, 1.0 - vy * 0.62), 0.44);
+          taper = Math.pow(Math.max(0.18, 1.0 - vy * 0.58), 0.42);
         } else {
-          taper = 1.0 - Math.pow(Math.abs(vy), 2.1) * 0.24;
+          taper = 1.0 - Math.pow(Math.abs(vy), 2.1) * 0.22;
         }
 
         let nx = vx * taper * radX;
@@ -3019,7 +3161,7 @@ class CharacterModelFactory {
           nx += sideDir * Math.pow(t, 1.55) * archOut;
         }
         if (vz > 0 && vy > -0.4 && vy < 0.65) {
-          nz += Math.sin(((vy + 0.4) / 1.05) * Math.PI) * 0.052 * vz;
+          nz += Math.sin(((vy + 0.4) / 1.05) * Math.PI) * 0.055 * vz;
         }
         pos.setXYZ(i, nx, ny, nz);
       }
@@ -3027,29 +3169,7 @@ class CharacterModelFactory {
       return geo;
     };
 
-    const pauldronGoldMain = new THREE.MeshPhongMaterial({
-      color: 0xf7c924,
-      emissive: 0x8a5800,
-      emissiveIntensity: 0.34,
-      specular: 0xfffde6,
-      shininess: 98
-    });
-    const pauldronGoldRim = new THREE.MeshPhongMaterial({
-      color: 0xd99a0e,
-      emissive: 0x6b3e00,
-      emissiveIntensity: 0.30,
-      specular: 0xfef08a,
-      shininess: 72
-    });
-    const pauldronGoldSpike = new THREE.MeshPhongMaterial({
-      color: 0xffe44d,
-      emissive: 0x996a00,
-      emissiveIntensity: 0.36,
-      specular: 0xffffff,
-      shininess: 115
-    });
-
-    // 4. Flush R6 Arms + Form 1 SCULPTED SWEEPING LEAF PAULDRONS + Form 2 Coiled Silver Chains & Ea!
+    // 4. Flush R6 Arms + Form 1 REFINED SCULPTED PAULDRONS + Form 2 Coiled Silver Chains & Ea!
     extra.gilForm1Pauldrons = [];
     [lArm, rArm].forEach((arm, idx) => {
       // Note: idx 0 = lArm (-X, viewer's LEFT = anatomical RIGHT arm!)
@@ -3061,43 +3181,50 @@ class CharacterModelFactory {
       arm.add(m);
       extra.armMeshes.push(m);
 
-      // FORM 1 ONLY: EXACT SCULPTED SWEEPING GOLDEN TEARDROP-LEAF PAULDRON (NO clunky black outline!)
+      // FORM 1 ONLY: REFINED FORGED GOLDEN PAULDRON (snug over shoulder, cleanly bridging to 3D chestplate!)
       const paulGrp = new THREE.Group();
       const sideDir = idx === 0 ? -1 : 1; // -X outer on lArm, +X outer on rArm
 
-      // Layer 1: Main plump gleaming sculpted shoulder dome (+20% sharper sculpted crest!)
+      // Layer 1: Main plump gleaming sculpted golden shoulder dome
       const mainShell = new THREE.Mesh(
-        createPauldronLeafGeo(sideDir, 0.41, 0.37, 0.40, 0.15),
+        createPauldronLeafGeo(sideDir, 0.42, 0.38, 0.42, 0.16),
         pauldronGoldMain
       );
-      mainShell.position.set(sideDir * 0.03, 0.09, 0.01);
+      mainShell.position.set(sideDir * 0.01, 0.08, 0.0);
       mainShell.castShadow = true;
       paulGrp.add(mainShell);
 
       // Layer 2: Outer layered sculpted golden crescent bevel
       const outerCrescent = new THREE.Mesh(
-        createPauldronLeafGeo(sideDir, 0.43, 0.39, 0.35, 0.18),
+        createPauldronLeafGeo(sideDir, 0.44, 0.40, 0.36, 0.19),
         pauldronGoldRim
       );
-      outerCrescent.position.set(sideDir * 0.09, 0.10, -0.02);
+      outerCrescent.position.set(sideDir * 0.07, 0.09, -0.02);
       paulGrp.add(outerCrescent);
 
-      // Layer 3: Compact inner upright curved golden shoulder flap near collar
+      // Layer 3: Sculpted lower golden shoulder cuff hugging upper bicep cleanly
+      const lowerCuff = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.048, 8, 18), pauldronGoldRim);
+      lowerCuff.rotation.x = Math.PI / 2;
+      lowerCuff.scale.set(1.08, 1.05, 0.85);
+      lowerCuff.position.set(sideDir * 0.01, -0.17, 0.0);
+      paulGrp.add(lowerCuff);
+
+      // Layer 4: Inner upright curved golden shoulder flap neatly framing jaw/neck
       const innerFlap = new THREE.Mesh(
-        createPauldronLeafGeo(-sideDir, 0.17, 0.25, 0.33, 0.025),
+        createPauldronLeafGeo(-sideDir, 0.17, 0.25, 0.34, 0.025),
         pauldronGoldRim
       );
-      innerFlap.position.set(-sideDir * 0.24, 0.12, 0.0);
-      innerFlap.rotation.z = sideDir * 0.09;
+      innerFlap.position.set(-sideDir * 0.23, 0.11, 0.0);
+      innerFlap.rotation.z = sideDir * 0.08;
       paulGrp.add(innerFlap);
 
-      // Layer 4: 2 Crisp Forged Bright-Gold Wing-Spikes (+20% sharper!)
+      // Layer 5: 2 Sleek Forged Bright-Gold Wing-Spikes emerging cleanly from outer flank
       [
-        [0.40, 0.02, -1.28, 0.27, 0.16],
-        [0.42, -0.14, -1.68, 0.26, 0.16]
+        [0.40, 0.02, -1.26, 0.27, 0.155],
+        [0.42, -0.13, -1.66, 0.26, 0.155]
       ].forEach(([ox, oy, ang, len, rad]) => {
         const fin = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 4), pauldronGoldSpike);
-        fin.scale.set(1.0, 1.0, 0.38);
+        fin.scale.set(1.0, 1.0, 0.36);
         fin.position.set(sideDir * ox, oy, -0.02);
         fin.rotation.z = sideDir * ang;
         paulGrp.add(fin);
