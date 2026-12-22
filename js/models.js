@@ -478,6 +478,16 @@ class CharacterModelFactory {
       rightLeg.position.set(0.26, 0.0, 0);
       rigRoot.scale.setScalar(0.93);
       this.dressGilgameshR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
+    } else if (charId === 'jinwoo') {
+      // EXACT FLUSH ROBLOX R6 PROPORTIONS FOR SUNG JIN-WOO (Shadow Monarch Trench Coat + Dual Daggers!)
+      hips.position.y = 1.12;
+      headGroup.position.set(0, 1.06, 0);
+      leftArm.position.set(-0.78, 1.04, 0);
+      rightArm.position.set(0.78, 1.04, 0);
+      leftLeg.position.set(-0.26, 0.0, 0);
+      rightLeg.position.set(0.26, 0.0, 0);
+      rigRoot.scale.setScalar(0.92);
+      this.dressJinWooR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     } else {
       const faceMap = {
         luffy: { eyeColor: '#111827', browColor: '#111827', smirk: true, scar: true },
@@ -3279,7 +3289,436 @@ class CharacterModelFactory {
     extra.flameMat = flameMat;
   }
 
-  // ---- 5. SUNG JIN-WOO (SOLO LEVELING) ----
+  // ---- 5. SUNG JIN-WOO — HIGH-GRADE ROBLOX R6 ANIME (SOLO LEVELING) ----
+  createJinWooFace(awakened = false) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const cx = 256;
+
+    // Pale cool anime skin tone (Solo Leveling aesthetic)
+    ctx.fillStyle = '#f2d9c6';
+    ctx.fillRect(0, 0, 512, 512);
+    const jawG = ctx.createLinearGradient(0, 385, 0, 512);
+    jawG.addColorStop(0, 'rgba(120, 88, 76, 0)');
+    jawG.addColorStop(1, 'rgba(92, 66, 60, 0.28)');
+    ctx.fillStyle = jawG;
+    ctx.fillRect(0, 385, 512, 127);
+
+    // Subtle jet-black top hairline & sharp temple sideburns
+    ctx.fillStyle = '#090b12';
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(512, 0); ctx.lineTo(512, 132);
+    ctx.lineTo(368, 130); ctx.lineTo(312, 178); ctx.lineTo(cx + 12, 128);
+    ctx.lineTo(cx - 24, 186); ctx.lineTo(156, 128); ctx.lineTo(0, 132);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(0, 122, 86, 182);
+    ctx.fillRect(426, 122, 86, 182);
+
+    // Sharp intense dark-ink brows
+    ctx.fillStyle = '#0c0f1a';
+    [-1, 1].forEach((s) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 18, 224);
+      ctx.lineTo(cx + s * 96, 198);
+      ctx.lineTo(cx + s * 98, 212);
+      ctx.lineTo(cx + s * 20, 236);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Piercing glowing Solo Leveling eyes (electric cyan-blue, glowing violet rim when awakened!)
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * 56;
+      const ey = 274;
+      // Upper thick lash shadow
+      ctx.fillStyle = '#090b12';
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 18, ey - 10);
+      ctx.quadraticCurveTo(ex, ey - 34, cx + s * 96, ey - 14);
+      ctx.lineTo(cx + s * 94, ey + 2);
+      ctx.quadraticCurveTo(ex, ey - 16, cx + s * 22, ey + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sclera
+      ctx.fillStyle = awakened ? '#dbeafe' : '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 22, ey + 2);
+      ctx.quadraticCurveTo(ex, ey - 16, cx + s * 92, ey + 1);
+      ctx.quadraticCurveTo(ex, ey + 26, cx + s * 22, ey + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing iris
+      if (awakened) {
+        const glow = ctx.createRadialGradient(ex, ey + 2, 4, ex, ey + 2, 36);
+        glow.addColorStop(0, 'rgba(56, 189, 248, 0.95)');
+        glow.addColorStop(0.55, 'rgba(139, 92, 246, 0.55)');
+        glow.addColorStop(1, 'rgba(139, 92, 246, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(ex, ey + 2, 36, 0, Math.PI * 2); ctx.fill();
+      }
+      const ig = ctx.createRadialGradient(ex, ey + 4, 2, ex, ey + 4, 20);
+      ig.addColorStop(0, '#e0f2fe');
+      ig.addColorStop(0.38, '#38bdf8');
+      ig.addColorStop(0.82, awakened ? '#6366f1' : '#0369a1');
+      ig.addColorStop(1, '#082f49');
+      ctx.fillStyle = ig;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + 4, 17, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dark pupil + crisp specular highlight
+      ctx.fillStyle = '#050814';
+      ctx.beginPath(); ctx.arc(ex, ey + 5, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex - s * 5, ey - 3, 4.5, 0, Math.PI * 2); ctx.fill();
+      // Subtle lower lid ink
+      ctx.strokeStyle = 'rgba(15, 20, 32, 0.65)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 30, ey + 20);
+      ctx.quadraticCurveTo(ex, ey + 27, cx + s * 86, ey + 17);
+      ctx.stroke();
+
+      // Awakening mana-flame eye wisp!
+      if (awakened) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 88, ey - 4);
+        ctx.quadraticCurveTo(cx + s * 118, ey - 18, cx + s * 136, ey - 36);
+        ctx.stroke();
+      }
+    });
+
+    // Crisp nose shadow tick
+    ctx.strokeStyle = 'rgba(110, 76, 66, 0.65)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 2, 318); ctx.lineTo(cx - 7, 344); ctx.lineTo(cx + 2, 348);
+    ctx.stroke();
+
+    // Cool confident Shadow Monarch smirk
+    ctx.strokeStyle = '#14111a';
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 32, 396);
+    ctx.quadraticCurveTo(cx + 2, 404, cx + 38, 386);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  createJinWooMaterials() {
+    const mk = (drawFn) => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d'); drawFn(ctx);
+      const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true;
+      return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
+    };
+
+    const coatBase = new THREE.MeshToonMaterial({ color: 0x0e111b, gradientMap: this.toonGradient });
+    const skinTone = '#f2d9c6';
+
+    const torsoFront = mk((ctx) => {
+      // Sleek matte obsidian-navy trench coat
+      const cg = ctx.createLinearGradient(0, 0, 512, 512);
+      cg.addColorStop(0, '#131724'); cg.addColorStop(0.5, '#0b0e18'); cg.addColorStop(1, '#121626');
+      ctx.fillStyle = cg; ctx.fillRect(0, 0, 512, 512);
+
+      // Dark charcoal inner tactical turtleneck/V-shirt
+      ctx.fillStyle = '#1f2336';
+      ctx.beginPath();
+      ctx.moveTo(186, 0); ctx.lineTo(326, 0); ctx.lineTo(298, 410); ctx.lineTo(214, 410);
+      ctx.closePath(); ctx.fill();
+
+      // Open coat lapels with sharp violet-cyan Shadow Monarch trim
+      [-1, 1].forEach((s) => {
+        const lx = 256 + s * 70;
+        ctx.fillStyle = '#171c2e';
+        ctx.beginPath();
+        ctx.moveTo(256 + s * 66, 0);
+        ctx.lineTo(256 + s * 138, 0);
+        ctx.lineTo(256 + s * 116, 200);
+        ctx.lineTo(256 + s * 42, 410);
+        ctx.lineTo(256 + s * 44, 0);
+        ctx.closePath(); ctx.fill();
+        // Glowing violet-blue inner coat trim
+        ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(256 + s * 42, 16); ctx.lineTo(256 + s * 40, 410);
+        ctx.stroke();
+        // Subtle cyan accent line on shoulder seam
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(256 + s * 145, 22); ctx.lineTo(256 + s * 228, 72);
+        ctx.stroke();
+        // Metallic coat buttons
+        ctx.fillStyle = '#94a3b8';
+        [170, 240, 310].forEach((by) => {
+          ctx.beginPath(); ctx.arc(lx + s * 16, by, 7, 0, Math.PI * 2); ctx.fill();
+        });
+      });
+
+      // Center silver shirt zipper
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(256, 22); ctx.lineTo(256, 404); ctx.stroke();
+
+      // Tactical waist belt + glowing silver-cyan buckle
+      ctx.fillStyle = '#070910'; ctx.fillRect(0, 404, 512, 56);
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 5; ctx.strokeRect(4, 406, 504, 52);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(216, 410, 80, 44);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(228, 420, 56, 24);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(246, 426, 20, 12);
+
+      // Crisp outer anime contour
+      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 14; ctx.strokeRect(6, 6, 500, 500);
+    });
+
+    const torsoBack = mk((ctx) => {
+      ctx.fillStyle = '#0d101b'; ctx.fillRect(0, 0, 512, 512);
+      // Structured back shoulder yoke seam
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(0, 130); ctx.quadraticCurveTo(256, 170, 512, 130); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(256, 152); ctx.lineTo(256, 404); ctx.stroke();
+      // Subtle glowing Shadow Monarch violet rune crest on back
+      ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(256, 170); ctx.lineTo(286, 230); ctx.lineTo(256, 300); ctx.lineTo(226, 230); ctx.closePath();
+      ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(256, 194); ctx.lineTo(270, 230); ctx.lineTo(256, 272); ctx.lineTo(242, 230); ctx.closePath();
+      ctx.stroke();
+      // Waist belt
+      ctx.fillStyle = '#070910'; ctx.fillRect(0, 404, 512, 56);
+      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 14; ctx.strokeRect(6, 6, 500, 500);
+    });
+
+    const armMat = mk((ctx) => {
+      // Fitted black coat sleeve with violet cuff trim + pale anime hand at bottom
+      ctx.fillStyle = '#0f1320'; ctx.fillRect(0, 0, 512, 388);
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(0, 190); ctx.lineTo(512, 190); ctx.stroke();
+      // Glowing mana cuff band
+      ctx.fillStyle = '#4c1d95'; ctx.fillRect(0, 356, 512, 26);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 378, 512, 10);
+      // Exposed hand
+      ctx.fillStyle = skinTone; ctx.fillRect(0, 388, 512, 124);
+      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+    });
+
+    const legMat = mk((ctx) => {
+      // Tailored charcoal-black trousers + tactical knee seam + dark combat boot
+      ctx.fillStyle = '#141826'; ctx.fillRect(0, 0, 512, 360);
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(0, 200); ctx.lineTo(512, 200); ctx.stroke();
+      // Subtle cyan leg strap
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 160, 512, 28);
+      ctx.fillStyle = '#6366f1'; ctx.fillRect(216, 162, 80, 24);
+      // Combat boot
+      ctx.fillStyle = '#090b12'; ctx.fillRect(0, 360, 512, 152);
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(0, 445); ctx.lineTo(512, 445); ctx.stroke();
+      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+    });
+
+    return { torsoMats: [coatBase, coatBase, coatBase, coatBase, torsoFront, torsoBack], armMat, legMat, coatBase };
+  }
+
+  dressJinWooR6(torso, head, lArm, rArm, lLeg, rLeg, extra) {
+    const skinMat = new THREE.MeshToonMaterial({ color: 0xf2d9c6, gradientMap: this.toonGradient });
+    const hairMat = new THREE.MeshToonMaterial({ color: 0x090c14, gradientMap: this.toonGradient });
+    const hairHiMat = new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: this.toonGradient });
+    const violetTrim = new THREE.MeshBasicMaterial({ color: 0x8b5cf6 });
+    const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const mats = this.createJinWooMaterials();
+
+    // 1. Flush Roblox R6 Cylindrical Head + Solo Leveling Face Decal
+    const headCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.36, 0.60, 24, 1, true),
+      new THREE.MeshToonMaterial({ map: this.createJinWooFace(false), gradientMap: this.toonGradient })
+    );
+    headCyl.position.y = 0.30;
+    headCyl.rotation.y = Math.PI;
+    headCyl.castShadow = true;
+    head.add(headCyl);
+    extra.r6FaceMesh = headCyl;
+
+    const topDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), hairMat);
+    topDome.scale.y = 0.28; topDome.position.y = 0.60;
+    const botDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), skinMat);
+    botDome.scale.y = 0.22; botDome.position.y = 0.0;
+    head.add(topDome, botDome);
+
+    // 2. Sculpted 28-Lock Layered Jet-Black Side-Parted Anime Hair
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.39, 18, 14), hairMat);
+    cap.position.set(0, 0.56, -0.05);
+    cap.scale.set(1.08, 0.72, 1.09);
+    this.addInkOutline(cap, 1.035);
+    head.add(cap);
+
+    const locks = [
+      // Swept side-parted forehead bangs draping across left/right brow
+      [-0.22, 0.52, 0.28, 0.42, 0, 0.35, 0.46, 0.095, true],
+      [-0.10, 0.54, 0.31, 0.48, 0, 0.22, 0.52, 0.098, false],
+      [0.02,  0.55, 0.31, 0.46, 0, 0.14, 0.44, 0.090, true],
+      [0.14,  0.55, 0.29, 0.40, 0, -0.26, 0.48, 0.096, false],
+      [0.26,  0.52, 0.25, 0.34, 0, -0.44, 0.46, 0.092, true],
+      [-0.33, 0.46, 0.18, 0.18, 0, 0.58, 0.44, 0.088, false],
+      [0.33,  0.46, 0.18, 0.18, 0, -0.58, 0.44, 0.088, false],
+      // Swept top crown spikes
+      [0.0,   0.70, 0.10, -0.24, 0, 0.08, 0.56, 0.115, true],
+      [-0.12, 0.68, 0.08, -0.28, 0, 0.26, 0.52, 0.110, false],
+      [0.12,  0.68, 0.08, -0.26, 0, -0.24, 0.52, 0.110, true],
+      [-0.24, 0.64, 0.04, -0.26, 0, 0.48, 0.48, 0.102, false],
+      [0.24,  0.64, 0.04, -0.26, 0, -0.48, 0.48, 0.102, false],
+      [-0.34, 0.56, -0.02, -0.22, 0, 0.72, 0.44, 0.098, false],
+      [0.34,  0.56, -0.02, -0.22, 0, -0.72, 0.44, 0.098, false],
+      // Dense back/nape locks for sharp 360° silhouette
+      [0.0,   0.64, -0.18, -0.58, 0, 0.0, 0.56, 0.12, false],
+      [-0.14, 0.62, -0.18, -0.56, 0, 0.24, 0.54, 0.11, true],
+      [0.14,  0.62, -0.18, -0.56, 0, -0.24, 0.54, 0.11, true],
+      [-0.28, 0.56, -0.16, -0.52, 0, 0.48, 0.50, 0.105, false],
+      [0.28,  0.56, -0.16, -0.52, 0, -0.48, 0.50, 0.105, false],
+      [0.0,   0.48, -0.28, -0.82, 0, 0.0, 0.48, 0.115, false],
+      [-0.15, 0.46, -0.26, -0.78, 0, 0.28, 0.46, 0.10, false],
+      [0.15,  0.46, -0.26, -0.78, 0, -0.28, 0.46, 0.10, false],
+      [-0.28, 0.36, -0.22, -0.72, 0, 0.52, 0.42, 0.095, false],
+      [0.28,  0.36, -0.22, -0.72, 0, -0.52, 0.42, 0.095, false],
+      [-0.12, 0.30, -0.28, -1.05, 0, 0.18, 0.36, 0.09, false],
+      [0.12,  0.30, -0.28, -1.05, 0, -0.18, 0.36, 0.09, false],
+      [0.0,   0.26, -0.30, -1.12, 0, 0.0, 0.34, 0.095, true],
+      [0.0,   0.74, -0.04, -0.42, 0, -0.04, 0.50, 0.11, false]
+    ];
+    locks.forEach(([x, y, z, rx, ry, rz, len, rad, hi]) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 4), hi ? hairHiMat : hairMat);
+      m.scale.set(0.85, 1.0, 0.58);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      head.add(m);
+      extra.hairMeshes.push(m);
+    });
+
+    // 3. Flush Roblox R6 Torso (2:2:1) + Upright Trench Collar + Billowing Split Coat Tails!
+    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.06, 0.52), mats.torsoMats);
+    torsoMesh.position.y = 0.53;
+    torsoMesh.castShadow = true;
+    this.addInkOutline(torsoMesh, 1.035);
+    torso.add(torsoMesh);
+    extra.r6TorsoMesh = torsoMesh;
+
+    // Upright high trench coat collar framing his jawline
+    const backCollar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.10), mats.coatBase);
+    backCollar.position.set(0, 1.12, -0.24);
+    backCollar.rotation.x = -0.18;
+    this.addInkOutline(backCollar, 1.04);
+    torso.add(backCollar);
+    [-1, 1].forEach((s) => {
+      const sideCollar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.42), mats.coatBase);
+      sideCollar.position.set(s * 0.42, 1.10, -0.06);
+      sideCollar.rotation.z = s * 0.20;
+      this.addInkOutline(sideCollar, 1.04);
+      torso.add(sideCollar);
+    });
+
+    // Billowing split trench-coat tails behind hips + violet glow trim edges
+    [-0.28, 0.28].forEach((tx, idx) => {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.94, 0.10), mats.coatBase);
+      tail.position.set(tx, -0.44, -0.26);
+      tail.rotation.x = 0.22;
+      tail.rotation.z = idx === 0 ? -0.06 : 0.06;
+      tail.castShadow = true;
+      this.addInkOutline(tail, 1.035);
+      torso.add(tail);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.88, 0.11), idx === 0 ? violetTrim : cyanGlow);
+      edge.position.set(tx + (idx === 0 ? 0.20 : -0.20), -0.44, -0.26);
+      edge.rotation.x = 0.22;
+      torso.add(edge);
+    });
+    [-1, 1].forEach((s) => {
+      const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.78, 0.48), mats.coatBase);
+      sideSkirt.position.set(s * 0.50, -0.36, -0.02);
+      sideSkirt.rotation.z = s * 0.12;
+      this.addInkOutline(sideSkirt, 1.035);
+      torso.add(sideSkirt);
+    });
+
+    // 4. Forged Dual Daggers Builder (Kasaka's Venom Fang & Knight Killer)
+    const buildIconicDagger = (isVenom) => {
+      const dag = new THREE.Group();
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.38, 8), new THREE.MeshToonMaterial({ color: 0x1e293b }));
+      dag.add(grip);
+      const guard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.075, 0.12),
+        new THREE.MeshStandardMaterial({ color: isVenom ? 0x0ea5e9 : 0xeab308, metalness: 0.65, roughness: 0.22 })
+      );
+      guard.position.y = 0.20;
+      dag.add(guard);
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: isVenom ? 0x38bdf8 : 0xe11d48,
+        emissive: isVenom ? 0x2563eb : 0x9333ea,
+        emissiveIntensity: 0.9,
+        metalness: 0.75, roughness: 0.16
+      });
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.13, 1.24, 4), bladeMat);
+      blade.scale.set(0.38, 1.0, 1.35);
+      blade.position.y = 0.84;
+      dag.add(blade);
+      const fuller = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.82, 0.06),
+        new THREE.MeshBasicMaterial({ color: isVenom ? 0xe0f2fe : 0xfda4af })
+      );
+      fuller.position.y = 0.62;
+      dag.add(fuller);
+      dag.rotation.x = Math.PI * 0.50;
+      dag.position.set(0, -1.04, 0.24);
+      return dag;
+    };
+
+    // 5. Flush R6 Arms & Legs
+    [lArm, rArm].forEach((arm, idx) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.06, 0.50), mats.armMat);
+      m.position.y = -0.51;
+      m.castShadow = true;
+      this.addInkOutline(m, 1.04);
+      arm.add(m);
+      extra.armMeshes.push(m);
+      // Left hand = Kasaka's Venom Fang (cyan), Right hand = Knight Killer (crimson-violet)
+      arm.add(buildIconicDagger(idx === 0));
+    });
+
+    [lLeg, rLeg].forEach((leg) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.12, 0.50), mats.legMat);
+      m.position.y = -0.56;
+      m.castShadow = true;
+      this.addInkOutline(m, 1.04);
+      leg.add(m);
+      extra.legMeshes.push(m);
+    });
+
+    // 6. Shadow Monarch Violet-Cyan Flame Aura Planes (active when charging [G], Domain, or Awakened!)
+    const auraGrp = new THREE.Group();
+    const flameMat = new THREE.MeshBasicMaterial({
+      map: this.createFlameAuraTexture('rgba(168, 85, 247, 0.90)', 'rgba(56, 189, 248, 0.44)'),
+      transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.9), flameMat);
+    p1.position.y = 0.74;
+    const p2 = p1.clone(); p2.rotation.y = Math.PI / 2;
+    auraGrp.add(p1, p2);
+    auraGrp.visible = false;
+    torso.add(auraGrp);
+    extra.astdBackAura = auraGrp;
+    extra.flameMat = flameMat;
+  }
+
+  // ---- LEGACY JIN-WOO FALLBACK (redirected to R6) ----
   dressJinWoo(torso, head, lArm, rArm, lLeg, rLeg, skinMat, extra) {
     const coatMat = new THREE.MeshToonMaterial({ color: 0x111320 });
     const innerMat = new THREE.MeshToonMaterial({ color: 0x1e1b33 });
@@ -3591,6 +4030,17 @@ class CharacterModelFactory {
 
   setAwakened(visual, active) {
     visual.awakened = active || visual.formIndex > 0;
+    if (visual.charId === 'jinwoo') {
+      visual.auraShell.material.opacity = 0;
+      if (visual.extra.r6FaceMesh) {
+        visual.extra.r6FaceMesh.material = new THREE.MeshToonMaterial({
+          map: this.createJinWooFace(visual.awakened),
+          gradientMap: this.toonGradient
+        });
+      }
+      if (visual.extra.astdBackAura) visual.extra.astdBackAura.visible = visual.awakened;
+      return;
+    }
     if (visual.awakened) {
       visual.auraShell.material.opacity = 0.34;
     } else {
@@ -3610,8 +4060,8 @@ class CharacterModelFactory {
       return;
     }
 
-    // Aura & Form Extras Animation (Goku, Luffy & Gilgamesh use soft flame aura planes!)
-    const usesFlamePlanes = visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh';
+    // Aura & Form Extras Animation (Goku, Luffy, Gilgamesh & Jin-Woo use soft flame aura planes!)
+    const usesFlamePlanes = visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh' || visual.charId === 'jinwoo';
     if (!usesFlamePlanes && (visual.awakened || visual.formIndex > 0 || state.charging || state.anim === 'cast_beam' || state.anim === 'ultimate')) {
       visual.auraShell.material.opacity = state.charging ? 0.42 : (0.24 + Math.sin(elapsed * 14) * 0.1);
       visual.auraShell.rotation.y += dt * (state.charging ? 8.5 : 4.0);
@@ -3625,7 +4075,7 @@ class CharacterModelFactory {
       if (hasLightning) visual.extra.ssjLightning.rotation.y += dt * 12.0;
     }
     if (visual.extra.astdBackAura) {
-      const showFlame = visual.formIndex >= 1 || state.charging;
+      const showFlame = visual.formIndex >= 1 || state.charging || (visual.charId === 'jinwoo' && (visual.awakened || (state.buffTimer || 0) > 0));
       visual.extra.astdBackAura.visible = showFlame;
       if (showFlame) {
         visual.extra.astdBackAura.rotation.y += dt * (state.charging ? 5.5 : 2.2);
@@ -3695,7 +4145,7 @@ class CharacterModelFactory {
     const p = visual.parts;
     const lerp = (cur, tgt, spd = 15) => cur + (tgt - cur) * Math.min(1, dt * spd);
 
-    const baseHipY = (visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh') ? 1.12 : 1.68;
+    const baseHipY = (visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh' || visual.charId === 'jinwoo') ? 1.12 : 1.68;
     let hipY = baseHipY, torsoRx = 0, torsoRy = 0;
     let lArmRx = 0.15, rArmRx = 0.15, lArmRz = 0.14, rArmRz = -0.14;
     let lLegRx = 0, rLegRx = 0;
@@ -3729,6 +4179,14 @@ class CharacterModelFactory {
         if (odd) { rArmRx = -1.35; rArmRz = -0.25; lArmRx = 0.08; lArmRz = 0.15; }
         else { lArmRx = -1.35; lArmRz = 0.25; rArmRx = 0.08; rArmRz = -0.15; }
         lLegRx = -0.06; rLegRx = 0.06;
+      } else if (visual.charId === 'jinwoo') {
+        // High-speed dual-dagger assassin X-slash!
+        torsoRy = odd ? -0.62 : 0.62;
+        torsoRx = 0.28;
+        lArmRx = -1.55 + swing * 0.95;
+        rArmRx = -1.55 - swing * 0.95;
+        lArmRz = 0.36; rArmRz = -0.36;
+        lLegRx = -0.30; rLegRx = 0.30;
       } else {
         torsoRy = odd ? -0.55 : 0.55;
         torsoRx = 0.2;
@@ -3750,6 +4208,7 @@ class CharacterModelFactory {
       // Gear 4 Boundman continuously bounces elastically on the ground!
       const isBoundman = visual.charId === 'luffy' && visual.formIndex === 2;
       const isGilgamesh = visual.charId === 'gilgamesh';
+      const isJinWoo = visual.charId === 'jinwoo';
       const b = Math.sin(elapsed * (isBoundman ? 8.5 : 3.4));
       hipY = baseHipY - 0.02 + (isBoundman ? Math.abs(b) * 0.24 : b * 0.035);
       if (isGilgamesh) {
@@ -3762,6 +4221,16 @@ class CharacterModelFactory {
         rArmRz = -0.11;
         lLegRx = -0.04;
         rLegRx = 0.04;
+      } else if (isJinWoo) {
+        // Shadow Monarch cool low-ready dual-dagger stance!
+        torsoRy = -0.12;
+        torsoRx = 0.05;
+        lArmRx = -0.28 + b * 0.04;
+        rArmRx = -0.42 - b * 0.04;
+        lArmRz = 0.22;
+        rArmRz = -0.22;
+        lLegRx = -0.08;
+        rLegRx = 0.10;
       } else {
         torsoRy = 0.16;
         lArmRx = -0.52 + b * 0.05;

@@ -22,4 +22,5 @@
 - ✅ **Monkey D. Luffy** (Base, Gear 3, Boundman +15%, Snakeman, Gear 5 Nika + pure rubber-stretching VFX): Completed & approved.
 - ✅ **Gilgamesh** (Form 1 Full Gold Armor with sculpted sweeping pauldrons + Form 2 Shirtless Babylonian Tattoos, Spiked Necklace, Silver Chains, Ea + ABA skills + Gate of Babylon Chain M1): Completed & refined.
 - ⏳ **Uzumaki Naruto** (Base, Sage Mode, 4-Tails, 8-Tails, Kurama KCM2): Next to upgrade to R6 Anime standard.
-- ⏳ **Sung Jin-Woo** (Igris & Beru summons) & **Saber**: Pending upgrade after Naruto.
+- ✅ **Sung Jin-Woo** (Flush R6 Anime Monarch trench coat + dual daggers Kasaka/Knight Killer + glowing cyan-violet eyes/aura + sculpted articulated R6 Igris, Beru & Shadow Knight summons + upgraded X-slash/runic Domain VFX): Upgraded on `feat/jinwoo` (v19).
+- ⏳ **Saber**: Pending upgrade.
