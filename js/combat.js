@@ -115,6 +115,36 @@ class CombatEngine {
     this.game.addShake(0.75);
     this.game.showSkillBanner(`${fighter.config.name}: ${form.name.toUpperCase()} (${form.badge})!`, form.auraColor || '#fde047');
 
+    // Exact ABA Awakening Cutscene for Gilgamesh ("Pathetic Mongrels..." on King's Throne / Vimana!)
+    if (fighter.charId === 'gilgamesh' && nextIdx >= 1) {
+      const throne = new THREE.Group();
+      const gMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xc98a00, emissiveIntensity: 0.6 });
+      const bMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 2.2), gMat);
+      seat.position.y = 0.55;
+      const backRest = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.35), gMat);
+      backRest.position.set(0, 2.1, -0.95);
+      const wingL = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.6, 4), gMat);
+      wingL.rotation.z = Math.PI / 2 - 0.22; wingL.position.set(-2.6, 1.5, -0.8);
+      const wingR = wingL.clone(); wingR.rotation.z = -(Math.PI / 2 - 0.22); wingR.position.x = 2.6;
+      const halo = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.25, 24), bMat);
+      halo.position.set(0, 2.4, -1.2);
+      throne.add(seat, backRest, wingL, wingR, halo);
+      throne.position.set(fighter.pos.x, fighter.pos.y, fighter.pos.z);
+      throne.rotation.y = fighter.yaw;
+      this.scene.add(throne);
+      this.effects.push({
+        mesh: throne,
+        life: 1.45,
+        maxLife: 1.45,
+        update: (e, dt) => {
+          throne.position.set(fighter.pos.x, fighter.pos.y + Math.sin((1 - e.life / e.maxLife) * Math.PI) * 1.1, fighter.pos.z);
+          throne.rotation.y = fighter.yaw;
+          halo.rotation.z += dt * 4.5;
+        }
+      });
+    }
+
     // Immediately refresh HUD skill bar & form badge if local player transformed
     if (fighter === this.game.localPlayer) {
       this.game.buildSkillBarHUD();
@@ -302,79 +332,6 @@ class CombatEngine {
         break;
       case 'aba_chain_m1':
         this.doABAChainM1(attacker, target, skill, fwd, dmgScale);
-        break;
-      case 'jinwoo_spatial_m1':
-        this.doJinWooSpatialM1(attacker, target, skill, fwd, dmgScale);
-        break;
-      case 'aba_rulers_daggers':
-        sfx.play('slash');
-        this.game.showSkillBanner(`${attacker.config.name}: RULER'S AUTHORITY!`, skill.color);
-        this.doABARulersDaggers(attacker, target, fwd, skill, dmgScale);
-        break;
-      case 'aba_monarch_domain':
-        sfx.play('arise');
-        this.game.showSkillBanner('LÃNH ĐỊA QUÂN VƯƠNG — MONARCH\'S DOMAIN!', skill.color);
-        this.doABAMonarchDomain(attacker, target, skill, dmgScale);
-        break;
-      case 'aba_summon_commanders': {
-        const nextStep = (attacker.shadowSummonStep || 0) + 1;
-        attacker.shadowSummonStep = nextStep;
-        attacker.anim = 'skill';
-        attacker.animTimer = 0.65;
-        this.summonNamedShadow(attacker, target, nextStep);
-        break;
-      }
-      case 'aba_eternal_darkness':
-        sfx.play('slash');
-        this.game.showSkillBanner('ETERNAL DARKNESS SLASH!', skill.color);
-        this.doABAEternalDarkness(attacker, target, fwd, skill, dmgScale);
-        break;
-      case 'aba_army_of_shadows':
-        sfx.play('arise');
-        this.game.showSkillBanner('"ARMY OF SHADOWS!" — 8 BÓNG LÍNH!', skill.color);
-        attacker.anim = 'ultimate';
-        attacker.animTimer = 0.95;
-        this.spawnABAShadowArmy(attacker, target, skill.count || 8, (skill.damage * dmgScale) / 6);
-        this.game.addShake(0.75);
-        break;
-      case 'aba_temporal_rift':
-        sfx.play('teleport');
-        this.game.showSkillBanner('TEMPORAL RIFT!', skill.color);
-        this.doABATemporalRift(attacker, target, skill, dmgScale);
-        break;
-      case 'aba_arise_legion':
-        sfx.play('arise');
-        this.game.showSkillBanner('"TRỖI DẬY!" — ARISE! ĐẠI QUÂN BÓNG TỐI!', skill.color);
-        attacker.anim = 'ultimate';
-        attacker.animTimer = 0.9;
-        this.summonNamedShadow(attacker, target, 3); // Igris + Beru together!
-        this.spawnABAShadowArmy(attacker, target, skill.count || 10, (skill.damage * dmgScale) / 7);
-        this.game.addShake(0.85);
-        break;
-      case 'aba_monarchs_wrath':
-        sfx.play('beam');
-        this.game.showSkillBanner('MONARCH\'S WRATH — THỊNH NỘ QUÂN VƯƠNG!', skill.color);
-        attacker.anim = 'cast_beam';
-        attacker.animTimer = 0.85;
-        this.spawnBeam(attacker, target, fwd, '#7e22ce', 0xf5d0fe, skill.range, 2.2, skill.damage * dmgScale, 1.0);
-        this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xc084fc, 12, 0.55);
-        this.game.addShake(0.65);
-        break;
-      case 'aba_endless_eclipse':
-        sfx.play('arise');
-        this.game.showSkillBanner('ENDLESS ECLIPSE — NHẬT THỰC VÔ TẬN!', skill.color);
-        this.doABAEndlessEclipse(attacker, target, fwd, skill, dmgScale);
-        break;
-      case 'aba_reset_world':
-        sfx.play('arise');
-        this.game.showSkillBanner('KHAI THẾ: RESET THE WORLD — QUÂN VƯƠNG BÓNG TỐI!', '#e879f9');
-        attacker.anim = 'ultimate';
-        attacker.animTimer = 1.1;
-        this.doABAEndlessEclipse(attacker, target, fwd, { ...skill, damage: skill.damage * 0.55 }, dmgScale);
-        this.spawnBeam(attacker, target, fwd, '#9333ea', 0xfdf4ff, skill.range, 2.6, skill.damage * 0.45 * dmgScale, 1.15);
-        this.summonNamedShadow(attacker, target, 3); // Both Igris & Beru!
-        this.spawnABAShadowArmy(attacker, target, 6, 42 * dmgScale);
-        this.game.addShake(0.95);
         break;
       case 'instant_kamehameha':
         sfx.play('teleport');
@@ -736,512 +693,6 @@ class CombatEngine {
           this.applyDamage(attacker, target, skill.damage * dmgScale, kb, 0.75, true);
           this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 2, 0)), skill.color, 30);
           this.game.addShake(0.65);
-        }
-      }
-    });
-  }
-
-  // --- SUNG JIN-WOO [5 / M1]: PURPLE SPATIAL SLASH (+50% RANGE!) ---
-  doJinWooSpatialM1(attacker, target, skill, fwd, dmgScale) {
-    attacker.comboStep = ((attacker.comboStep || 0) % 4) + 1;
-    attacker.anim = 'attack';
-    attacker.animTimer = 0.30;
-    const isFinisher = attacker.comboStep === 4;
-
-    // Crisp forward lunge matching extended spatial reach
-    attacker.vel.x += fwd.x * (isFinisher ? 12.5 : 7.5);
-    attacker.vel.z += fwd.z * (isFinisher ? 12.5 : 7.5);
-
-    window.AnimeArena.sound.play('slash');
-
-    const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
-    const spawnSpatialRift = (tiltZ, forwardOffset, scaleMult) => {
-      const grp = new THREE.Group();
-      grp.position.copy(attacker.pos)
-        .add(new THREE.Vector3(fwd.x * forwardOffset, 1.95, fwd.z * forwardOffset));
-      grp.rotation.y = attacker.yaw;
-      grp.rotation.z = tiltZ;
-
-      const isMonarch = (attacker.formIndex || 0) >= 1;
-      // 1. Deep void-violet (or crimson-violet in Form 2 Kamish!) outer spatial arc
-      const outerGeo = new THREE.RingGeometry(1.55 * scaleMult, 2.75 * scaleMult, 24, 1, -Math.PI * 0.44, Math.PI * 0.88);
-      const outerMat = new THREE.MeshBasicMaterial({
-        color: isMonarch ? 0x991b1b : 0x6d28d9,
-        transparent: true,
-        opacity: 0.92,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      });
-      const outerArc = new THREE.Mesh(outerGeo, outerMat);
-      outerArc.rotation.x = Math.PI / 2;
-      outerArc.rotation.z = Math.PI / 2;
-      outerArc.scale.set(1.35, 1.0, 1.0);
-      grp.add(outerArc);
-
-      // 2. Electric purple / magenta inner energy crescent
-      const midGeo = new THREE.RingGeometry(1.95 * scaleMult, 2.52 * scaleMult, 22, 1, -Math.PI * 0.40, Math.PI * 0.80);
-      const midMat = new THREE.MeshBasicMaterial({
-        color: isMonarch ? 0xe879f9 : 0xc084fc,
-        transparent: true,
-        opacity: 0.98,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      });
-      const midArc = new THREE.Mesh(midGeo, midMat);
-      midArc.rotation.x = Math.PI / 2;
-      midArc.rotation.z = Math.PI / 2;
-      midArc.scale.set(1.35, 1.0, 1.0);
-      grp.add(midArc);
-
-      // 3. Sharp white-lavender spatial tear core ribbon stretching across the slash line
-      const coreGeo = new THREE.PlaneGeometry(4.6 * scaleMult, (isFinisher ? 0.26 : 0.17) * scaleMult);
-      const coreMat = new THREE.MeshBasicMaterial({
-        color: 0xf5f3ff,
-        transparent: true,
-        opacity: 1.0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      });
-      const coreRibbon = new THREE.Mesh(coreGeo, coreMat);
-      coreRibbon.position.z = 1.65 * scaleMult;
-      grp.add(coreRibbon);
-
-      // 4. Thin dark abyssal void seam right behind the white rift for high-contrast anime pop
-      const seamGeo = new THREE.PlaneGeometry(5.1 * scaleMult, (isFinisher ? 0.56 : 0.36) * scaleMult);
-      const seamMat = new THREE.MeshBasicMaterial({
-        color: 0x1e0638,
-        transparent: true,
-        opacity: 0.82,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      const seam = new THREE.Mesh(seamGeo, seamMat);
-      seam.position.z = 1.56 * scaleMult;
-      grp.add(seam);
-
-      // 5. Flying dimensional spark shards along the extended slash trajectory
-      const shardMats = [outerMat, midMat, coreMat];
-      const shards = [];
-      const shardCount = isFinisher ? 6 : 4;
-      for (let i = 0; i < shardCount; i++) {
-        const sMesh = new THREE.Mesh(
-          new THREE.ConeGeometry(0.08 * scaleMult, 0.58 * scaleMult, 4),
-          shardMats[i % shardMats.length]
-        );
-        const spread = (i / (shardCount - 1) - 0.5) * 3.8 * scaleMult;
-        sMesh.position.set(spread, (Math.random() - 0.5) * 0.25, 1.45 * scaleMult);
-        sMesh.rotation.x = Math.PI / 2;
-        sMesh.rotation.z = (Math.random() - 0.5) * 0.6;
-        grp.add(sMesh);
-        shards.push({ mesh: sMesh, driftX: spread * 0.85, driftZ: 5.5 + Math.random() * 4.5 });
-      }
-
-      this.scene.add(grp);
-      const maxLife = isFinisher ? 0.34 : 0.25;
-      this.effects.push({
-        mesh: grp,
-        life: maxLife,
-        maxLife,
-        update: (e, dt) => {
-          const t = Math.max(0, e.life / e.maxLife);
-          // Propel the spatial slash wave outward across the full extended +50% reach!
-          const advanceSpeed = isFinisher ? 13.5 : 10.5;
-          grp.position.x += fwd.x * advanceSpeed * dt;
-          grp.position.z += fwd.z * advanceSpeed * dt;
-          grp.scale.x += dt * 1.9;
-          grp.scale.z += dt * 2.2;
-          outerMat.opacity = t * 0.92;
-          midMat.opacity = t * 0.98;
-          coreMat.opacity = Math.pow(t, 0.65);
-          seamMat.opacity = t * 0.75;
-          coreRibbon.scale.y = Math.max(0.15, t * 1.15);
-          shards.forEach((sh) => {
-            sh.mesh.position.x += sh.driftX * dt * 0.5;
-            sh.mesh.position.z += sh.driftZ * dt;
-          });
-        }
-      });
-    };
-
-    if (isFinisher) {
-      // 4th hit finisher: dramatic crossed X spatial rift tear!
-      spawnSpatialRift(0.58, 2.2, 1.25);
-      spawnSpatialRift(-0.58, 2.4, 1.25);
-      this.game.addShake(0.28);
-    } else {
-      const tilts = [0.52, -0.52, 0.06];
-      spawnSpatialRift(tilts[(attacker.comboStep - 1) % 3], 1.85, 1.0);
-    }
-
-    // Extended hit check (+50% range: 7.5 base, 9.0 on 4th-hit X spatial finisher!)
-    if (target && target.hp > 0) {
-      const toTarget = new THREE.Vector3().subVectors(target.pos, attacker.pos);
-      const dist = toTarget.length();
-      toTarget.y = 0;
-      const facingDot = dist > 0.01 ? toTarget.normalize().dot(fwd) : 1;
-      const reach = skill.range + (isFinisher ? 1.5 : 0);
-      if (dist <= reach && (dist < 2.6 || facingDot > 0.12)) {
-        const dmg = skill.damage * (isFinisher ? 1.48 : 1.0) * dmgScale;
-        const kb = fwd.clone().multiplyScalar(isFinisher ? 19 : 7.5);
-        kb.y = isFinisher ? 8.0 : 2.2;
-        this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.36 : 0.13, isFinisher);
-        // Purple spatial impact burst on target
-        const hitPt = target.pos.clone().add(new THREE.Vector3(0, 1.9, 0));
-        this.spawnBurst(hitPt, isFinisher ? '#e9d5ff' : '#a855f7', isFinisher ? 16 : 9);
-        attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 9);
-      }
-    }
-    void right;
-  }
-
-  // --- ABA SUNG JIN-WOO [1]: RULER'S AUTHORITY (4 FLYING SHADOW DAGGERS!) ---
-  doABARulersDaggers(attacker, target, fwd, skill, dmgScale) {
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.55;
-    const count = skill.count || 4;
-    const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
-    const domainBonus = (attacker.domainBuffTimer || 0) > 0 ? 1.15 : 1.0;
-
-    for (let i = 0; i < count; i++) {
-      setTimeout(() => {
-        if (attacker.hp <= 0) return;
-        window.AnimeArena.sound.play('slash');
-        const dag = new THREE.Group();
-        const blade = new THREE.Mesh(
-          new THREE.ConeGeometry(0.14, 1.55, 4),
-          new THREE.MeshBasicMaterial({ color: 0xc084fc })
-        );
-        blade.rotation.x = Math.PI / 2;
-        const glow = new THREE.Mesh(
-          new THREE.ConeGeometry(0.24, 1.75, 4),
-          new THREE.MeshBasicMaterial({ color: 0x6d28d9, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
-        );
-        glow.rotation.x = Math.PI / 2;
-        dag.add(glow, blade);
-
-        const fan = (i - (count - 1) / 2) * 1.1;
-        dag.position.copy(attacker.pos)
-          .add(new THREE.Vector3(0, 2.3 + (i % 2) * 0.45, 0))
-          .addScaledVector(right, fan)
-          .addScaledVector(fwd, 1.2);
-
-        const aim = target && target.hp > 0
-          ? target.pos.clone().add(new THREE.Vector3(0, 1.85, 0)).sub(dag.position).normalize()
-          : fwd.clone();
-        dag.rotation.y = Math.atan2(aim.x, aim.z);
-        this.scene.add(dag);
-        this.spawnBurst(dag.position.clone(), '#a855f7', 6);
-
-        this.projectiles.push({
-          mesh: dag,
-          owner: attacker,
-          target,
-          vel: aim.multiplyScalar(42),
-          damage: skill.damage * dmgScale * domainBonus,
-          radius: 1.0,
-          life: 1.6,
-          homing: 7.5,
-          kbForce: 8,
-          explodeOnHit: true,
-          color: '#a855f7'
-        });
-      }, i * 110);
-    }
-  }
-
-  // --- ABA SUNG JIN-WOO [2]: MONARCH'S DOMAIN (10s BUFF: +15% DMG, +15% DR, +SPEED!) ---
-  doABAMonarchDomain(attacker, target, skill, dmgScale) {
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.65;
-    attacker.domainBuffTimer = 10.0;
-    attacker.buffTimer = Math.max(attacker.buffTimer || 0, 10.0);
-
-    const center = attacker.pos.clone();
-    const grp = new THREE.Group();
-    grp.position.set(center.x, 0.14, center.z);
-
-    const disk = new THREE.Mesh(
-      new THREE.CircleGeometry(skill.range, 40),
-      new THREE.MeshBasicMaterial({ color: 0x2e1065, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
-    );
-    disk.rotation.x = -Math.PI / 2;
-    grp.add(disk);
-
-    const border = new THREE.Mesh(
-      new THREE.RingGeometry(skill.range - 0.55, skill.range, 48),
-      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
-    );
-    border.rotation.x = -Math.PI / 2;
-    grp.add(border);
-
-    const innerRing = new THREE.Mesh(
-      new THREE.RingGeometry(skill.range * 0.48, skill.range * 0.51, 36),
-      new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
-    );
-    innerRing.rotation.x = -Math.PI / 2;
-    grp.add(innerRing);
-
-    // Erupting shadow spikes around edge
-    const spikeMat = new THREE.MeshBasicMaterial({ color: 0x0f0722, transparent: true, opacity: 0.92 });
-    const spikeRimMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.7 });
-    for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2;
-      const r = skill.range * (0.55 + Math.random() * 0.42);
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.68, 4.8 + Math.random() * 2.0, 5), i % 3 === 0 ? spikeRimMat : spikeMat);
-      spike.position.set(Math.cos(ang) * r, 2.2, Math.sin(ang) * r);
-      grp.add(spike);
-    }
-    this.scene.add(grp);
-    this.spawnRingWave(center.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xa855f7, skill.range, 0.7);
-    this.game.addShake(0.45);
-
-    if (target && target.hp > 0 && center.distanceTo(target.pos) <= skill.range) {
-      this.applyDamage(attacker, target, skill.damage * dmgScale, new THREE.Vector3(0, 8, 0), 0.45, true);
-    }
-
-    this.effects.push({
-      mesh: grp,
-      life: 10.0,
-      maxLife: 10.0,
-      update: (e, dt) => {
-        innerRing.rotation.z += dt * 0.9;
-        border.rotation.z -= dt * 0.35;
-        const fade = Math.min(1, e.life / 1.5);
-        disk.material.opacity = fade * 0.36;
-        border.material.opacity = fade * 0.88;
-        innerRing.material.opacity = fade * 0.65;
-        // Authentic ABA Domain buff check: +15% DMG / +15% resistance while standing inside!
-        if (e.life > 0.1 && attacker.pos.distanceTo(center) <= skill.range) {
-          attacker.domainBuffTimer = 0.35;
-        } else {
-          attacker.domainBuffTimer = 0;
-        }
-      }
-    });
-  }
-
-  // --- ABA SUNG JIN-WOO [4]: ETERNAL DARKNESS SLASH (HEAVY GUARD-BREAK WAVE!) ---
-  doABAEternalDarkness(attacker, target, fwd, skill, dmgScale) {
-    attacker.anim = 'attack';
-    attacker.animTimer = 0.55;
-    attacker.vel.x = fwd.x * 24;
-    attacker.vel.z = fwd.z * 24;
-    const domainBonus = (attacker.domainBuffTimer || 0) > 0 ? 1.15 : 1.0;
-
-    const grp = new THREE.Group();
-    grp.position.copy(attacker.pos).add(new THREE.Vector3(fwd.x * 2.4, 2.0, fwd.z * 2.4));
-    grp.rotation.y = attacker.yaw;
-
-    const outer = new THREE.Mesh(
-      new THREE.RingGeometry(1.8, 4.6, 28, 1, -Math.PI * 0.55, Math.PI * 1.1),
-      new THREE.MeshBasicMaterial({ color: 0x4c1d95, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
-    );
-    outer.rotation.x = Math.PI / 2;
-    outer.rotation.z = Math.PI / 2;
-    const core = new THREE.Mesh(
-      new THREE.RingGeometry(2.6, 4.1, 24, 1, -Math.PI * 0.5, Math.PI * 1.0),
-      new THREE.MeshBasicMaterial({ color: 0xf5d0fe, transparent: true, opacity: 1.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
-    );
-    core.rotation.x = Math.PI / 2;
-    core.rotation.z = Math.PI / 2;
-    grp.add(outer, core);
-    this.scene.add(grp);
-    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0x9333ea, 14, 0.6);
-    this.game.addShake(0.6);
-
-    this.effects.push({
-      mesh: grp,
-      life: 0.52,
-      maxLife: 0.52,
-      update: (e, dt) => {
-        const t = e.life / e.maxLife;
-        grp.position.x += fwd.x * 28 * dt;
-        grp.position.z += fwd.z * 28 * dt;
-        grp.scale.multiplyScalar(1 + dt * 1.4);
-        outer.material.opacity = t * 0.95;
-        core.material.opacity = t;
-      }
-    });
-
-    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= skill.range) {
-      const kb = fwd.clone().multiplyScalar(28).setY(10);
-      this.applyDamage(attacker, target, skill.damage * dmgScale * domainBonus, kb, 0.85, true);
-      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), '#c084fc', 24);
-    }
-  }
-
-  // --- ABA SUNG JIN-WOO: ARMY OF SHADOWS / ARISE! (KNIGHT, MAGE, HEALER VARIANTS!) ---
-  spawnABAShadowArmy(attacker, target, count, dmgPerHit) {
-    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), 0x7c3aed, 20, 0.85);
-    const roles = ['knight', 'mage', 'healer'];
-    for (let i = 0; i < count; i++) {
-      // Guarantee balanced mix with random flavor (closer to wiki fun!)
-      const role = i < 3 ? roles[i] : roles[Math.floor(Math.random() * roles.length)];
-      const grp = new THREE.Group();
-      const shadowBlack = new THREE.MeshStandardMaterial({ color: 0x090418, emissive: 0x4c1d95, emissiveIntensity: 0.72 });
-      const glowColorHex = role === 'healer' ? 0x4ade80 : (role === 'mage' ? 0x38bdf8 : 0xc084fc);
-      const glowMat = new THREE.MeshBasicMaterial({ color: glowColorHex });
-
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.56, 2.1, 8), shadowBlack);
-      body.position.y = 1.2;
-      const head = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.8, 6), role === 'mage' ? new THREE.MeshBasicMaterial({ color: 0x1e3a8a }) : shadowBlack);
-      head.position.y = 2.6;
-      grp.add(body, head);
-
-      // Glowing Eyes
-      [-0.12, 0.12].forEach((ex) => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), glowMat);
-        eye.position.set(ex, 2.28, 0.30);
-        grp.add(eye);
-      });
-
-      if (role === 'knight') {
-        const sword = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.1, 0.08), glowMat);
-        sword.position.set(0.55, 1.6, 0.45);
-        sword.rotation.x = 0.68;
-        grp.add(sword);
-      } else if (role === 'mage') {
-        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), glowMat);
-        staff.position.set(0.52, 1.5, 0.25);
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), glowMat);
-        orb.position.set(0.52, 2.75, 0.25);
-        grp.add(staff, orb);
-      } else {
-        // Healer aura halo floating overhead!
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 16), glowMat);
-        halo.rotation.x = Math.PI / 2;
-        halo.position.y = 2.95;
-        grp.add(halo);
-      }
-
-      const ang = (i / Math.max(1, count)) * Math.PI * 2 + attacker.yaw;
-      const rad = 4.2 + (i % 3) * 1.4;
-      grp.position.set(attacker.pos.x + Math.sin(ang) * rad, 0, attacker.pos.z + Math.cos(ang) * rad);
-      this.scene.add(grp);
-      this.spawnBurst(grp.position.clone().add(new THREE.Vector3(0, 1.2, 0)), role === 'healer' ? '#4ade80' : (role === 'mage' ? '#38bdf8' : '#a855f7'), 8);
-
-      this.summons.push({
-        mesh: grp,
-        owner: attacker,
-        target,
-        role,
-        speed: role === 'healer' ? 16 : (role === 'mage' ? 12 : 18.5),
-        damage: role === 'mage' ? dmgPerHit * 0.72 : dmgPerHit,
-        hitCooldown: role === 'healer' ? 0.6 : Math.random() * 0.4,
-        hitsLeft: role === 'healer' ? 14 : (role === 'mage' ? 5 : 4),
-        life: 18,
-        color: role === 'healer' ? '#4ade80' : (role === 'mage' ? '#38bdf8' : '#a855f7')
-      });
-    }
-  }
-
-  // --- ABA SUNG JIN-WOO AWAKENING [1]: TEMPORAL RIFT (TP TO SHADOW SOLDIER OR ENEMY!) ---
-  doABATemporalRift(attacker, target, skill, dmgScale) {
-    this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xc084fc, 9, 0.45);
-    this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#c084fc', 16);
-
-    // Prefer teleporting near an active Shadow Soldier closest to target (authentic ABA mechanic!)
-    const mySoldiers = this.summons.filter((s) => s.owner === attacker && s.mesh);
-    let dest = null;
-    if (mySoldiers.length && target && target.hp > 0) {
-      let best = mySoldiers[0];
-      let bestDist = best.mesh.position.distanceTo(target.pos);
-      mySoldiers.forEach((s) => {
-        const d = s.mesh.position.distanceTo(target.pos);
-        if (d < bestDist) { bestDist = d; best = s; }
-      });
-      dest = best.mesh.position.clone();
-    } else if (target && target.hp > 0) {
-      dest = target.pos.clone().add(new THREE.Vector3(-Math.sin(target.yaw) * 3.8, 0, -Math.cos(target.yaw) * 3.8));
-    }
-
-    if (dest) {
-      attacker.pos.set(dest.x, Math.max(0, dest.y), dest.z);
-      if (target && target.hp > 0) {
-        attacker.yaw = Math.atan2(target.pos.x - attacker.pos.x, target.pos.z - attacker.pos.z);
-      }
-      this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xe879f9, 11, 0.5);
-      this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#f5d0fe', 18);
-      attacker.anim = 'attack';
-      attacker.animTimer = 0.4;
-      if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 10.5) {
-        const kb = new THREE.Vector3(Math.sin(attacker.yaw) * 14, 5, Math.cos(attacker.yaw) * 14);
-        this.applyDamage(attacker, target, skill.damage * dmgScale, kb, 0.5, true);
-      }
-    }
-  }
-
-  // --- ABA SUNG JIN-WOO AWAKENING [4]: ENDLESS ECLIPSE (PULL VORTEX + EXPLOSION!) ---
-  doABAEndlessEclipse(attacker, target, fwd, skill, dmgScale) {
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.85;
-    const center = target && target.hp > 0
-      ? target.pos.clone().setY(0.3)
-      : attacker.pos.clone().add(new THREE.Vector3(fwd.x * 11, 0.3, fwd.z * 11));
-
-    const grp = new THREE.Group();
-    grp.position.copy(center);
-    const coreSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(2.2, 18, 16),
-      new THREE.MeshBasicMaterial({ color: 0x090216, transparent: true, opacity: 0.94 })
-    );
-    coreSphere.position.y = 2.0;
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(3.8, 0.25, 10, 32),
-      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
-    );
-    halo.rotation.x = Math.PI / 2;
-    halo.position.y = 2.0;
-    const outerRing = new THREE.Mesh(
-      new THREE.RingGeometry(5.5, 6.4, 36),
-      new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
-    );
-    outerRing.rotation.x = -Math.PI / 2;
-    outerRing.position.y = 0.1;
-    grp.add(coreSphere, halo, outerRing);
-    this.scene.add(grp);
-
-    let exploded = false;
-    this.effects.push({
-      mesh: grp,
-      life: 1.5,
-      maxLife: 1.5,
-      update: (e, dt) => {
-        halo.rotation.z += dt * 9;
-        halo.rotation.x = Math.PI / 2 + Math.sin(e.life * 8) * 0.4;
-        outerRing.rotation.z -= dt * 5;
-        // Pull enemy continuously toward vortex center!
-        if (!exploded && target && target.hp > 0 && e.life > 0.38) {
-          const dist = target.pos.distanceTo(center);
-          if (dist < skill.range) {
-            const pull = new THREE.Vector3().subVectors(center, target.pos);
-            pull.y = 0;
-            if (pull.length() > 1.2) {
-              pull.normalize();
-              target.vel.x = pull.x * 22;
-              target.vel.z = pull.z * 22;
-            }
-          }
-        }
-        // Final catastrophic Eclipse explosion!
-        if (!exploded && e.life <= 0.38) {
-          exploded = true;
-          this.spawnExplosionDome(center.clone().add(new THREE.Vector3(0, 2.0, 0)), '#9333ea', 12);
-          this.spawnRingWave(center.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xe879f9, 18, 0.75);
-          this.game.addShake(0.85);
-          if (target && target.hp > 0 && target.pos.distanceTo(center) <= 13.5) {
-            const kb = new THREE.Vector3().subVectors(target.pos, center).setY(0.6).normalize().multiplyScalar(26);
-            this.applyDamage(attacker, target, skill.damage * dmgScale, kb, 0.95, true);
-          }
-        }
-        if (exploded) {
-          coreSphere.scale.multiplyScalar(1 + dt * 5.0);
-          coreSphere.material.opacity = Math.max(0, (e.life / 0.38) * 0.9);
-          halo.material.opacity = Math.max(0, e.life / 0.38);
-          outerRing.material.opacity = Math.max(0, e.life / 0.38);
         }
       }
     });
@@ -2569,60 +2020,136 @@ class CombatEngine {
   }
 
   // =========================================================================
-  // ANIME BATTLE ARENA (ABA) GILGAMESH BESPOKE VFX & MECHANICS!
+  // ANIME BATTLE ARENA (ABA) GILGAMESH HYPER-ACCURATE MOVESET & VFX!
+  // Reference: https://animebattlearenaaba.fandom.com/wiki/Gilgamesh
   // =========================================================================
 
-  // 1. PINPOINT SHOT (16 GATES) & AWAKENING GATES OF BABYLON (37 GATES!)
+  // Helper: Build ornate varied 3D Noble Phantasm weapon (Greatsword, Crimson Spear, Halberd, Scimitar)
+  buildABANoblePhantasm(variant = 0) {
+    const wep = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xc98a00, emissiveIntensity: 0.65, metalness: 0.4, roughness: 0.2 });
+    const tipMat = new THREE.MeshBasicMaterial({ color: variant % 3 === 0 ? 0xfef08a : (variant % 3 === 1 ? 0xfacc15 : 0xf87171) });
+    const guardMat = new THREE.MeshBasicMaterial({ color: variant % 2 === 0 ? 0xdc2626 : 0x38bdf8 });
+
+    if (variant % 3 === 0) {
+      // Broad Royal Greatsword
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 2.5), tipMat);
+      blade.position.z = 0.25;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.8, 4), tipMat);
+      tip.rotation.x = Math.PI / 2; tip.position.z = 1.85;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.16), guardMat);
+      guard.position.z = -1.0;
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.65, 6), goldMat);
+      hilt.rotation.x = Math.PI / 2; hilt.position.z = -1.35;
+      wep.add(blade, tip, guard, hilt);
+    } else if (variant % 3 === 1) {
+      // Long Crimson-Gold War Spear / Lance
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.6, 6), goldMat);
+      shaft.rotation.x = Math.PI / 2; shaft.position.z = -0.2;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.25, 4), tipMat);
+      head.rotation.x = Math.PI / 2; head.position.z = 1.65;
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 6, 10), guardMat);
+      collar.position.z = 1.02;
+      wep.add(shaft, head, collar);
+    } else {
+      // Ornate Golden Halberd / Axe-Lance
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), goldMat);
+      shaft.rotation.x = Math.PI / 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.95, 4), tipMat);
+      spike.rotation.x = Math.PI / 2; spike.position.z = 1.55;
+      const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.62), tipMat);
+      axeBlade.position.set(0.24, 0, 0.85);
+      wep.add(shaft, spike, axeBlade);
+    }
+    return wep;
+  }
+
+  // Helper: Spawn shimmering Gate of Babylon portal with rotating outer ring & glowing core
+  spawnBabylonPortal(pos, lookAtPos, scale = 1.0, duration = 0.85) {
+    const grp = new THREE.Group();
+    const outer = new THREE.Mesh(
+      new THREE.RingGeometry(0.46 * scale, 0.68 * scale, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+    );
+    const inner = new THREE.Mesh(
+      new THREE.RingGeometry(0.26 * scale, 0.34 * scale, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+    );
+    const core = new THREE.Mesh(
+      new THREE.CircleGeometry(0.46 * scale, 18),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    core.position.z = -0.02;
+    grp.add(outer, inner, core);
+    grp.position.copy(pos);
+    if (lookAtPos) grp.lookAt(lookAtPos);
+    this.scene.add(grp);
+    this.effects.push({
+      mesh: grp,
+      life: duration,
+      maxLife: duration,
+      update: (e, dt) => {
+        const p = 1 - e.life / e.maxLife;
+        const sc = p < 0.14 ? (p / 0.14) : (p > 0.8 ? Math.max(0.01, (1 - p) / 0.2) : 1.0);
+        grp.scale.setScalar(sc);
+        outer.rotation.z += dt * 5.2;
+        inner.rotation.z -= dt * 8.0;
+      }
+    });
+    return grp;
+  }
+
+  // 1. PINPOINT SHOT (EXACT 16 GATES) & AWAKENING GATES OF BABYLON (EXACT 37 GATES!)
   doABAGatesBarrage(attacker, target, fwd, skill, dmgScale) {
     const count = skill.count || 16;
     const isWall = count >= 24;
-    this.game.showSkillBanner(isWall ? 'GATES OF BABYLON (37 CỔNG VƯƠNG KHỐ)!' : `${skill.name.toUpperCase()}!`, '#facc15');
+    this.game.showSkillBanner(isWall ? 'GATES OF BABYLON — 37 CỔNG VƯƠNG KHỐ!' : 'PINPOINT SHOT — 16 CỔNG BABYLON!', '#facc15');
     attacker.anim = 'skill';
-    attacker.animTimer = isWall ? 1.15 : 0.75;
+    attacker.animTimer = isWall ? 1.45 : 0.95;
+    window.AnimeArena.sound.play('arise');
     const right = new THREE.Vector3(Math.cos(attacker.yaw), 0, -Math.sin(attacker.yaw));
+    const basePos = attacker.pos.clone();
+    const baseYaw = attacker.yaw;
 
+    // Step 1: Open ALL 16 (or 37!) Golden Portals simultaneously in a curved wall behind Gilgamesh!
+    const cols = isWall ? 10 : 6;
+    const portals = [];
     for (let i = 0; i < count; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const rowCols = Math.min(cols, count - row * cols);
+      const nx = (col - (rowCols - 1) / 2);
+      const spreadX = nx * (isWall ? 1.28 : 1.15);
+      const arcBack = -1.1 - Math.abs(nx) * 0.22;
+      const oy = 1.9 + row * (isWall ? 1.05 : 1.15);
+
+      const origin = basePos.clone()
+        .addScaledVector(right, spreadX)
+        .addScaledVector(fwd, arcBack)
+        .add(new THREE.Vector3(0, oy, 0));
+
+      const aim = target && target.hp > 0
+        ? target.pos.clone().add(new THREE.Vector3(0, 1.6, 0))
+        : origin.clone().addScaledVector(fwd, 25);
+
+      this.spawnBabylonPortal(origin, aim, isWall ? 0.95 : 1.05, isWall ? 1.65 : 1.15);
+      portals.push({ origin, i });
+    }
+
+    // Step 2: Launch varied Noble Phantasm weapons from every portal in rapid auto-aiming salvos!
+    portals.forEach(({ origin, i }) => {
+      const delay = 140 + i * (isWall ? 30 : 44);
       setTimeout(() => {
         if (attacker.hp <= 0) return;
         if (i % 2 === 0) window.AnimeArena.sound.play('slash');
-        const cols = isWall ? 8 : 6;
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const ox = (col - (cols - 1) / 2) * (isWall ? 1.35 : 1.05);
-        const oy = 1.9 + row * 1.05 + (Math.random() - 0.5) * 0.35;
-        const origin = attacker.pos.clone()
-          .addScaledVector(right, ox)
-          .addScaledVector(fwd, -1.2)
-          .add(new THREE.Vector3(0, oy, 0));
-
-        // Glowing Golden Portal Ring
-        const portal = new THREE.Mesh(
-          new THREE.RingGeometry(0.38, 0.62, 16),
-          new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
-        );
-        portal.position.copy(origin);
-        portal.rotation.y = attacker.yaw;
-        this.scene.add(portal);
-        this.effects.push({
-          mesh: portal,
-          life: 0.65,
-          maxLife: 0.65,
-          update: (e) => { portal.rotation.z += 0.22; portal.material.opacity = e.life / e.maxLife; }
-        });
-
-        // Distinct Golden Sword / Spear / Halberd launching out!
-        const wep = new THREE.Group();
-        const bladeCol = i % 3 === 0 ? 0xfacc15 : (i % 3 === 1 ? 0xfef08a : 0xfb923c);
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.6, 4), new THREE.MeshBasicMaterial({ color: bladeCol }));
-        blade.rotation.x = Math.PI / 2;
-        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
-        guard.position.z = -0.9;
-        wep.add(blade, guard);
+        const wep = this.buildABANoblePhantasm(i);
         wep.position.copy(origin);
-
         const dir = fwd.clone();
         if (target && target.hp > 0) {
-          dir.subVectors(target.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.5, (Math.random() - 0.5) * 1.4)), origin).normalize();
+          dir.subVectors(
+            target.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.1, 1.5 + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.1)),
+            origin
+          ).normalize();
         }
         wep.lookAt(origin.clone().add(dir));
         this.scene.add(wep);
@@ -2631,135 +2158,161 @@ class CombatEngine {
           mesh: wep,
           owner: attacker,
           target,
-          vel: dir.multiplyScalar(54),
-          homing: 2.2,
+          vel: dir.multiplyScalar(isWall ? 58 : 54),
+          homing: 2.5,
           radius: 1.5,
           damage: skill.damage * dmgScale,
           color: '#facc15',
           life: 1.45,
-          kbForce: 5
+          kbForce: 4.5
         });
-      }, i * (isWall ? 35 : 48));
-    }
+      }, delay);
+    });
   }
 
-  // 2. EXTERMINATE: Dome of Gates of Babylon in front detonating magical guardbreak explosions!
+  // 2. EXTERMINATE (EXACT ABA: Looks away while pointing forward -> Dome of Gates -> Guardbreak Slam-Down Magic Explosions!)
   doABAExterminate(attacker, target, fwd, skill, dmgScale) {
-    this.game.showSkillBanner('GILGAMESH: EXTERMINATE!', '#f97316');
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.85;
-    const center = attacker.pos.clone().addScaledVector(fwd, 9.5);
+    this.game.showSkillBanner('GILGAMESH: EXTERMINATE! (PHÁ GIÁP)', '#f97316');
+    attacker.anim = 'gil_point_away';
+    attacker.animTimer = 1.05;
+    window.AnimeArena.sound.play('arise');
+    const center = attacker.pos.clone().addScaledVector(fwd, 8.2);
 
-    // 8 Golden Portals forming a hemisphere dome above center!
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const pPos = new THREE.Vector3(center.x + Math.cos(a) * 5.2, 4.5 + (i % 2) * 1.6, center.z + Math.sin(a) * 5.2);
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.65, 1.05, 16),
-        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
-      );
-      ring.position.copy(pPos);
-      ring.lookAt(center);
-      this.scene.add(ring);
-      this.effects.push({
-        mesh: ring,
-        life: 0.95,
-        maxLife: 0.95,
-        update: (e) => { ring.rotation.z += 0.2; ring.material.opacity = e.life / e.maxLife; }
-      });
+    // 10 Golden Portals forming a true 3D HEMISPHERE DOME directly in front of Gilgamesh!
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const ringRad = i < 6 ? 5.2 : 2.6;
+      const ringY = i < 6 ? 4.4 : 6.2;
+      const pPos = new THREE.Vector3(center.x + Math.cos(a) * ringRad, ringY, center.z + Math.sin(a) * ringRad);
+      this.spawnBabylonPortal(pPos, center.clone().add(new THREE.Vector3(0, 0.5, 0)), 1.15, 1.15);
 
-      // Cascading magical explosions inside the dome!
+      // Fire converging golden magic weapons down into the dome -> Guardbreak + Slam-Down explosions!
       setTimeout(() => {
         if (attacker.hp <= 0) return;
-        const expPos = center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0.8, (Math.random() - 0.5) * 6));
-        this.spawnExplosionDome(expPos, i % 2 === 0 ? '#facc15' : '#f97316', 5.2);
-        if (target && target.hp > 0 && target.pos.distanceTo(center) <= 11) {
-          // Guardbreak!
-          target.blocking = false;
-          this.applyDamage(attacker, target, (skill.damage / 4) * dmgScale, new THREE.Vector3(0, 6, 0), 0.35, i >= 6);
-        }
-      }, i * 95);
+        window.AnimeArena.sound.play('slash');
+        const strikePt = center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 5.2, 0.4, (Math.random() - 0.5) * 5.2));
+        const bolt = this.buildABANoblePhantasm(i);
+        bolt.position.copy(pPos);
+        bolt.lookAt(strikePt);
+        this.scene.add(bolt);
+        this.effects.push({
+          mesh: bolt,
+          life: 0.16,
+          maxLife: 0.16,
+          update: (e) => {
+            const p = 1 - e.life / e.maxLife;
+            bolt.position.lerpVectors(pPos, strikePt, p);
+          }
+        });
+
+        setTimeout(() => {
+          this.spawnExplosionDome(strikePt.clone().add(new THREE.Vector3(0, 0.5, 0)), i % 2 === 0 ? '#facc15' : '#f97316', 5.4);
+          if (i % 3 === 0) {
+            this.spawnCrater(strikePt, 4.2, 0xf97316);
+            this.spawnSmokeCloud(strikePt, 4, 2.2, 0x7c2d12);
+          }
+          if (target && target.hp > 0 && target.pos.distanceTo(center) <= 10.5) {
+            target.blocking = false; // Exact ABA Guardbreak!
+            target.vel.y = -20;      // Exact ABA Slam Down!
+            this.applyDamage(attacker, target, (skill.damage / 5) * dmgScale, new THREE.Vector3(0, -14, 0), 0.38, i >= 8);
+          }
+        }, 120);
+      }, 120 + i * 78);
     }
   }
 
-  // 3. RAPID FIRE: 6 Orbiting Spinning Gates of Babylon firing a continuous barrage of swords!
+  // 3. RAPID FIRE (EXACT ABA: Looks away while pointing forward -> 6 Spinning Gates shooting continuous sword barrage!)
   doABARapidFire(attacker, target, fwd, skill, dmgScale) {
-    this.game.showSkillBanner('GILGAMESH: RAPID FIRE!', '#fde047');
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.7;
+    this.game.showSkillBanner('GILGAMESH: RAPID FIRE! (6 CỔNG XOAY)', '#fde047');
+    attacker.anim = 'gil_point_away';
+    attacker.animTimer = 1.45;
+    window.AnimeArena.sound.play('arise');
 
-    // Visual Orbiting Ring of 6 Golden Portals spinning around Gilgamesh!
-    const orbitGrp = new THREE.Group();
-    const portalMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    // 6 Detailed Spinning Gates of Babylon arranged in a vertical rotating wheel right beside/in front of Gilgamesh!
+    const wheelGrp = new THREE.Group();
+    const portalMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const r = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.68, 16), portalMat);
-      r.position.set(Math.cos(a) * 2.6, 2.0, Math.sin(a) * 2.6);
-      r.lookAt(Math.cos(a) * 5, 2.0, Math.sin(a) * 5);
-      orbitGrp.add(r);
+      const pNode = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.72, 18), portalMat);
+      const core = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), coreMat);
+      core.position.z = -0.02;
+      pNode.add(ring, core);
+      pNode.position.set(Math.cos(a) * 2.45, Math.sin(a) * 2.45, 0);
+      wheelGrp.add(pNode);
     }
-    this.scene.add(orbitGrp);
+    this.scene.add(wheelGrp);
     this.effects.push({
-      mesh: orbitGrp,
-      life: 1.5,
-      maxLife: 1.5,
+      mesh: wheelGrp,
+      life: 1.65,
+      maxLife: 1.65,
       update: (e, dt) => {
-        orbitGrp.position.copy(attacker.pos);
-        orbitGrp.rotation.y += dt * 7.5;
+        const liveFwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
+        wheelGrp.position.copy(attacker.pos).addScaledVector(liveFwd, -0.6).add(new THREE.Vector3(0, 2.75, 0));
+        wheelGrp.rotation.y = attacker.yaw;
+        wheelGrp.children.forEach((child) => { child.rotation.z += dt * 7.5; });
+        wheelGrp.rotation.z += dt * 4.8; // All 6 portals spin smoothly in a continuous gatling wheel!
       }
     });
 
-    const count = skill.count || 12;
+    const count = 18;
     for (let i = 0; i < count; i++) {
       setTimeout(() => {
         if (attacker.hp <= 0) return;
         window.AnimeArena.sound.play('slash');
-        const ang = (i / count) * Math.PI * 4;
-        const origin = attacker.pos.clone().add(new THREE.Vector3(Math.cos(ang) * 2.5, 2.0, Math.sin(ang) * 2.5));
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.17, 2.4, 4), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-        blade.rotation.x = Math.PI / 2;
-        const wrap = new THREE.Group();
-        wrap.add(blade);
-        wrap.position.copy(origin);
+        const liveFwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
+        const right = new THREE.Vector3(Math.cos(attacker.yaw), 0, -Math.sin(attacker.yaw));
+        const ang = (i / 6) * Math.PI * 2 + i * 0.45;
+        const origin = attacker.pos.clone()
+          .addScaledVector(right, Math.cos(ang) * 2.4)
+          .addScaledVector(liveFwd, -0.4)
+          .add(new THREE.Vector3(0, 2.75 + Math.sin(ang) * 2.1, 0));
+
+        const wep = this.buildABANoblePhantasm(i);
+        wep.position.copy(origin);
         const dir = target && target.hp > 0
-          ? new THREE.Vector3().subVectors(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), origin).normalize()
-          : fwd.clone();
-        wrap.lookAt(origin.clone().add(dir));
-        this.scene.add(wrap);
+          ? new THREE.Vector3().subVectors(target.pos.clone().add(new THREE.Vector3(0, 1.55, 0)), origin).normalize()
+          : liveFwd.clone();
+        wep.lookAt(origin.clone().add(dir));
+        this.scene.add(wep);
         this.projectiles.push({
-          mesh: wrap,
+          mesh: wep,
           owner: attacker,
           target,
-          vel: dir.multiplyScalar(52),
-          homing: 2.6,
-          radius: 1.5,
-          damage: skill.damage * dmgScale,
+          vel: dir.multiplyScalar(56),
+          homing: 2.2,
+          radius: 1.45,
+          damage: (skill.damage * 0.72) * dmgScale,
           color: '#fde047',
-          life: 1.4,
-          kbForce: 5
+          life: 1.35,
+          kbForce: 3.5
         });
-      }, i * 105);
+      }, 110 + i * 76);
     }
   }
 
-  // 4. ZASSHU! (Counter Stance -> Triggers Enkidu: Chains of Heaven + Piercing Swords!)
+  // 4. ZASSHU! (EXACT ABA: Turns 180° around calling "ZASSHU!" + I-Frames Counter -> Enkidu: Chains of Heaven!)
   doABAZasshuCounter(attacker, target, skill, dmgScale) {
     window.AnimeArena.sound.play('ui');
-    this.game.showSkillBanner('GILGAMESH: "ZASSHU!!" (PHẢN ĐÒN)', '#fde047');
-    attacker.zasshuCounterTimer = 2.5;
+    this.game.showSkillBanner('GILGAMESH: "ZASSHU!!" (TẠP CHỦNG — PHẢN ĐÒN)', '#fde047');
+    this.game.spawnDamagePopup(attacker.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), '👑 "ZASSHU!!"', '#fde047');
+    attacker.anim = 'gil_zasshu_turn';
+    attacker.animTimer = 2.4;
+    attacker.zasshuCounterTimer = 2.4;
     attacker.zasshuSkill = skill;
     attacker.zasshuDmgScale = dmgScale;
 
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(1.5, 2.0, 28),
-      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      new THREE.RingGeometry(1.6, 2.15, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     this.scene.add(ring);
     this.effects.push({
       mesh: ring,
-      life: 2.5,
-      maxLife: 2.5,
+      life: 2.4,
+      maxLife: 2.4,
       update: (e, dt) => {
         ring.position.set(attacker.pos.x, attacker.pos.y + 0.16, attacker.pos.z);
         ring.rotation.z += dt * 4.5;
@@ -2767,78 +2320,164 @@ class CombatEngine {
       }
     });
 
-    // In Training Mode against Straw Dummy (which doesn't attack), auto-trigger ZASSHU counter after 0.6s so player can test it!
+    // In Training Mode against Straw Dummy (which doesn't attack), auto-trigger ZASSHU counter after 0.65s so player can test!
     if (target && target.isDummy) {
       setTimeout(() => {
         if (attacker.zasshuCounterTimer > 0) {
           attacker.zasshuCounterTimer = 0;
+          attacker.anim = 'skill';
+          attacker.animTimer = 0.65;
           this.doABAEnkiduPierce(attacker, target, skill, dmgScale);
         }
-      }, 600);
+      }, 650);
     }
   }
 
-  // 5. AWAKENING ENUMA ELISH: Levitate High into Air -> Spin Ea Charging Red Orb -> Space-Time Rupture Beam!
+  // 5. AWAKENING ENUMA ELISH — EXACT 3-STAGE ABA SEQUENCE:
+  //    (1) Pull Ea out of a ground Gate of Babylon -> (2) Float high holding Ea overhead spinning 3 cylinders & charging red orb
+  //    -> (3) Blast colossal intertwined crimson-black-gold space-time dislocation beam!
   doABAEnumaElishAir(attacker, target, fwd, skill, dmgScale) {
-    window.AnimeArena.sound.play('excalibur');
+    window.AnimeArena.sound.play('arise');
     this.game.showSkillBanner('ENUMA ELISH!! — THIÊN ĐỊA KHAI TỊCH!', '#ef4444');
-    attacker.anim = 'ultimate';
-    attacker.animTimer = 1.65;
-    attacker.invulnerable = Math.max(attacker.invulnerable, 1.35);
+    attacker.anim = 'skill';
+    attacker.animTimer = 2.1;
+    attacker.invulnerable = Math.max(attacker.invulnerable, 1.9);
 
-    // Levitate high into the sky!
-    attacker.pos.y = 6.2;
-    attacker.vel.set(0, 0, 0);
+    // STAGE 1 (0.0s–0.38s): Golden Gate of Babylon opens horizontally RIGHT ON THE GROUND pulling out Ea!
+    const gPos = attacker.pos.clone().add(new THREE.Vector3(0, 0.12, 0));
+    const groundGate = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.65, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+    );
+    groundGate.rotation.x = -Math.PI / 2;
+    groundGate.position.copy(gPos);
+    this.scene.add(groundGate);
 
-    // Pulsing Crimson-Black Spatial Singularity Orb at Ea!
-    const orbPos = attacker.pos.clone().add(new THREE.Vector3(fwd.x * 2.2, 2.0, fwd.z * 2.2));
-    const singGrp = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.SphereGeometry(1.2, 16, 16), new THREE.MeshBasicMaterial({ color: 0x09090b }));
-    const redShell = new THREE.Mesh(new THREE.SphereGeometry(1.75, 16, 16), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.72 }));
-    const windRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.22, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9 }));
-    singGrp.add(core, redShell, windRing);
-    singGrp.position.copy(orbPos);
-    this.scene.add(singGrp);
-    this.spawnSkyLightning(attacker.pos.clone(), 0xef4444);
+    // Giant Glowing 3-Cylinder Sword of Rupture — Ea rising out of the ground portal & floating overhead!
+    const giantEa = new THREE.Group();
+    const eaGold = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xc98a00, emissiveIntensity: 0.7 });
+    const eaCylMat = new THREE.MeshStandardMaterial({ color: 0x18181b, emissive: 0xef4444, emissiveIntensity: 1.15 });
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8), eaGold);
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), eaGold);
+    guard.position.y = 0.36;
+    giantEa.add(hilt, guard);
+    const eaCyls = [];
+    for (let s = 0; s < 3; s++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.24 - s * 0.025, 0.26 - s * 0.025, 0.85, 8), eaCylMat);
+      seg.position.y = 0.95 + s * 0.88;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28 - s * 0.02, 0.05, 6, 12), eaGold);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.95 + s * 0.88;
+      giantEa.add(seg, ring);
+      eaCyls.push(seg);
+    }
+    // Red Singularity Orb charging right at the tip of Ea!
+    const tipOrb = new THREE.Group();
+    const orbCore = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 16), new THREE.MeshBasicMaterial({ color: 0x09090b }));
+    const orbShell = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 16), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.78 }));
+    const orbWind1 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 8, 24), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9 }));
+    const orbWind2 = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 }));
+    tipOrb.add(orbCore, orbShell, orbWind1, orbWind2);
+    tipOrb.position.y = 3.55;
+    tipOrb.scale.setScalar(0.05);
+    giantEa.add(tipOrb);
+    this.scene.add(giantEa);
 
+    let tAcc = 0;
     this.effects.push({
-      mesh: singGrp,
-      life: 0.55,
-      maxLife: 0.55,
+      mesh: groundGate,
+      life: 1.15,
+      maxLife: 1.15,
       update: (e, dt) => {
-        attacker.pos.y = 6.2;
-        attacker.vel.y = 0;
-        windRing.rotation.x += dt * 14;
-        windRing.rotation.y += dt * 12;
-        const s = 0.7 + (1 - e.life / e.maxLife) * 1.4;
-        singGrp.scale.setScalar(s);
+        groundGate.rotation.z += dt * 5.0;
+        groundGate.material.opacity = Math.min(1, (e.life / e.maxLife) * 1.4);
       }
     });
 
+    this.effects.push({
+      mesh: giantEa,
+      life: 1.18,
+      maxLife: 1.18,
+      update: (e, dt) => {
+        tAcc += dt;
+        const liveFwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
+        if (tAcc < 0.34) {
+          // Stage 1: Ea rises dramatically up out of the ground Gate of Babylon!
+          const p = tAcc / 0.34;
+          giantEa.position.set(attacker.pos.x + liveFwd.x * 1.1, -1.2 + p * 3.4, attacker.pos.z + liveFwd.z * 1.1);
+          giantEa.rotation.set(0, attacker.yaw, 0);
+        } else {
+          // Stage 2: Gilgamesh floats high into the air holding Ea OVERHEAD spinning 3 cylinders & charging red orb!
+          const p = (tAcc - 0.34) / 0.84;
+          attacker.anim = 'gil_enuma_charge';
+          attacker.pos.y = THREE.MathUtils.lerp(attacker.pos.y, 6.8, Math.min(1, dt * 8));
+          attacker.vel.set(0, 0, 0);
+          giantEa.position.set(attacker.pos.x, attacker.pos.y + 3.45, attacker.pos.z);
+          giantEa.rotation.set(0, attacker.yaw, 0);
+          // 3 Cylinders spin rapidly in alternating directions!
+          eaCyls.forEach((cyl, ci) => { cyl.rotation.y += dt * (ci % 2 === 0 ? 22 : -22); });
+          orbWind1.rotation.x += dt * 16; orbWind1.rotation.y += dt * 12;
+          orbWind2.rotation.y -= dt * 18; orbWind2.rotation.z += dt * 14;
+          tipOrb.scale.setScalar(0.2 + p * 1.55);
+          if (Math.random() < 0.32) {
+            this.spawnBurst(giantEa.position.clone().add(new THREE.Vector3(0, 3.2, 0)), '#ef4444', 4);
+          }
+        }
+      }
+    });
+    this.spawnSkyLightning(attacker.pos.clone(), 0xef4444);
+
+    // STAGE 3 (1.18s): Swing Ea down unleashing intertwined crimson-black-gold space-time dislocation beam!
     setTimeout(() => {
       if (attacker.hp <= 0) return;
       window.AnimeArena.sound.play('excalibur');
+      attacker.anim = 'ultimate';
+      attacker.animTimer = 0.95;
       const liveFwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
-      // Colossal Crimson-Black-Gold Space-Time Dislocation Beam!
-      this.spawnBeam(attacker, target, liveFwd, '#ef4444', 0xfef08a, skill.range, 3.4, skill.damage * dmgScale, 1.35);
-      this.game.addShake(1.3);
+      if (target && target.hp > 0) target.blocking = false; // Exact ABA Guardbreak!
+
+      // Primary colossal crimson-gold space-time beam + inner black dislocation core!
+      this.spawnBeam(attacker, target, liveFwd, '#ef4444', 0x09090b, skill.range, 3.8, skill.damage * dmgScale, 1.45);
+      // Swirling intertwined crimson wind-stratification rings racing down the beam!
+      for (let r = 0; r < 9; r++) {
+        const dist = 4 + r * 5.2;
+        const rPos = attacker.pos.clone().addScaledVector(liveFwd, dist).add(new THREE.Vector3(0, 1.8, 0));
+        const wind = new THREE.Mesh(
+          new THREE.TorusGeometry(2.6 + (r % 2) * 0.9, 0.24, 8, 22),
+          new THREE.MeshBasicMaterial({ color: r % 2 === 0 ? 0xef4444 : 0xfde047, transparent: true, opacity: 0.9 })
+        );
+        wind.position.copy(rPos);
+        wind.lookAt(rPos.clone().add(liveFwd));
+        this.scene.add(wind);
+        this.effects.push({
+          mesh: wind,
+          life: 1.15,
+          maxLife: 1.15,
+          update: (e, dt) => {
+            wind.rotation.z += dt * (r % 2 === 0 ? 14 : -14);
+            wind.scale.multiplyScalar(1 + dt * 0.85);
+            wind.material.opacity = e.life / e.maxLife;
+          }
+        });
+      }
+      this.game.addShake(1.35);
       for (let d = 6; d <= 36; d += 10) {
         const p = new THREE.Vector3(attacker.pos.x + liveFwd.x * d, 0, attacker.pos.z + liveFwd.z * d);
-        this.spawnCrater(p, 7.5, 0xef4444);
-        this.spawnRockDebris(p, 10, 17);
-        this.spawnSmokeCloud(p, 8, 3.8, 0x7f1d1d);
+        this.spawnCrater(p, 8.0, 0xef4444);
+        this.spawnRockDebris(p, 10, 18);
+        this.spawnSmokeCloud(p, 8, 4.0, 0x7f1d1d);
         this.spawnSkyLightning(p, 0xef4444);
       }
-    }, 540);
+    }, 1180);
   }
 
-  // 6. HEAVEN'S THRONE (VIMANA): Summon Golden-Blue Vimana & Fly Straight Over Arena Raining Babylon Swords Below!
+  // 6. HEAVEN'S THRONE (EXACT ABA: Ride Long-Winged Vimana flying straight while Gates of Babylon spawn UNDERNEATH firing swords down!)
   doABAHeavensThrone(attacker, target, fwd, skill, dmgScale) {
     window.AnimeArena.sound.play('transform');
     this.game.showSkillBanner('HEAVEN\'S THRONE — VIMANA OANH TẠC!', '#facc15');
     attacker.anim = 'ultimate';
-    attacker.animTimer = 1.65;
-    attacker.invulnerable = Math.max(attacker.invulnerable, 1.45);
+    attacker.animTimer = 1.75;
+    attacker.invulnerable = Math.max(attacker.invulnerable, 1.55);
 
     // Build majestic LONG-WINGED Golden-Blue Celestial Bird Vimana Sky Throne beneath Gilgamesh!
     const vimana = new THREE.Group();
@@ -2851,24 +2490,20 @@ class CombatEngine {
     prow.rotation.x = Math.PI / 2;
     prow.position.z = 4.2;
 
-    // HUGE LONG SWEEPING GOLDEN BIRD WINGS (~16 units total wingspan!) with layered feathers & sapphire energy trim!
     const buildLongWing = (side) => {
       const wGrp = new THREE.Group();
       wGrp.position.set(side * 1.35, 0.18, 0.2);
 
-      // Long primary swept-back golden wing spar
       const mainSpar = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.22, 1.5), goldMat);
       mainSpar.position.set(side * 3.3, 0.15, -0.55);
       mainSpar.rotation.y = -side * 0.26;
       wGrp.add(mainSpar);
 
-      // Glowing celestial cyan energy edge along the full wing length
       const trim = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.12, 0.26), blueMat);
       trim.position.set(side * 3.4, 0.22, 0.16);
       trim.rotation.y = -side * 0.26;
       wGrp.add(trim);
 
-      // 5 Long layered sweeping golden flight feather-blades fanning far outward!
       const feathers = [
         [2.2, -1.1, 3.6, 0.62, -0.22],
         [3.5, -1.35, 4.6, 0.58, -0.26],
@@ -2893,7 +2528,6 @@ class CombatEngine {
     const wingL = buildLongWing(-1);
     const wingR = buildLongWing(1);
 
-    // Sweeping golden bird tail feathers fan behind engine!
     const tailGrp = new THREE.Group();
     [-0.32, 0, 0.32].forEach((ang, ti) => {
       const tf = new THREE.Mesh(new THREE.ConeGeometry(0.55, ti === 1 ? 3.8 : 3.1, 4), goldMat);
@@ -2909,85 +2543,146 @@ class CombatEngine {
     vimana.add(hull, prow, wingL, wingR, tailGrp, engine);
     this.scene.add(vimana);
 
-    attacker.pos.y = 6.0;
+    attacker.pos.y = 6.2;
     let bombTick = 0;
     let flapTime = 0;
+    let swordIdx = 0;
 
     this.effects.push({
       mesh: vimana,
-      life: 1.55,
-      maxLife: 1.55,
+      life: 1.65,
+      maxLife: 1.65,
       update: (e, dt) => {
         flapTime += dt;
-        attacker.pos.y = 6.0;
+        attacker.pos.y = 6.2;
         attacker.vel.y = 0;
         attacker.pos.addScaledVector(fwd, 24 * dt);
         vimana.position.set(attacker.pos.x, attacker.pos.y - 0.55, attacker.pos.z);
         vimana.rotation.y = attacker.yaw;
-        // Majestic slow soaring bird-wing flap while gliding across the arena!
         const flap = Math.sin(flapTime * 8.5) * 0.24;
         wingL.rotation.z = -flap;
         wingR.rotation.z = flap;
 
         bombTick += dt;
-        if (bombTick >= 0.16) {
+        if (bombTick >= 0.14) {
           bombTick = 0;
+          swordIdx++;
           window.AnimeArena.sound.play('slash');
-          // Spawn Gate of Babylon underneath Vimana raining explosive swords down!
-          const dropPos = new THREE.Vector3(attacker.pos.x + (Math.random() - 0.5) * 4, 0, attacker.pos.z + (Math.random() - 0.5) * 4);
-          this.spawnExplosionDome(dropPos.clone().add(new THREE.Vector3(0, 0.8, 0)), '#facc15', 5.2);
-          if (target && target.hp > 0 && target.pos.distanceTo(dropPos) <= 9.5) {
-            target.blocking = false; // Guardbreak!
-            this.applyDamage(attacker, target, (skill.damage / 5) * dmgScale, new THREE.Vector3(0, 6, 0), 0.35, true);
-          }
+          // EXACT ABA: Spawn golden Gate of Babylon portals directly UNDERNEATH Vimana firing flaming swords DOWN!
+          const underPos = new THREE.Vector3(
+            attacker.pos.x + (Math.random() - 0.5) * 3.4,
+            attacker.pos.y - 1.15,
+            attacker.pos.z + (Math.random() - 0.5) * 3.4
+          );
+          const dropPos = new THREE.Vector3(
+            underPos.x + fwd.x * 2.2,
+            0.2,
+            underPos.z + fwd.z * 2.2
+          );
+          this.spawnBabylonPortal(underPos, dropPos, 0.9, 0.45);
+          const fallingWep = this.buildABANoblePhantasm(swordIdx);
+          fallingWep.position.copy(underPos);
+          fallingWep.lookAt(dropPos);
+          this.scene.add(fallingWep);
+          this.effects.push({
+            mesh: fallingWep,
+            life: 0.16,
+            maxLife: 0.16,
+            update: (fe) => {
+              fallingWep.position.lerpVectors(underPos, dropPos, 1 - fe.life / fe.maxLife);
+            }
+          });
+
+          setTimeout(() => {
+            this.spawnExplosionDome(dropPos.clone().add(new THREE.Vector3(0, 0.5, 0)), '#facc15', 5.2);
+            if (swordIdx % 2 === 0) this.spawnCrater(dropPos, 4.2, 0xfacc15);
+            if (target && target.hp > 0 && target.pos.distanceTo(dropPos) <= 9.5) {
+              target.blocking = false; // Exact ABA Guardbreak!
+              this.applyDamage(attacker, target, (skill.damage / 5.5) * dmgScale, new THREE.Vector3(0, 5.5, 0), 0.35, true);
+            }
+          }, 130);
         }
       }
     });
   }
 
-  // 7. ENKIDU: CHAINS OF HEAVEN (Ignores Block, Binds Enemy in Golden Chains + 6 Piercing Babylon Swords!)
+  // 7. ENKIDU: CHAINS OF HEAVEN (EXACT ABA: 4 Portals shoot interlocking Golden Chains binding target ignoring block + 6 Piercing Swords!)
   doABAEnkiduPierce(attacker, target, skill, dmgScale) {
     window.AnimeArena.sound.play('arise');
-    this.game.showSkillBanner('ENKIDU: THIÊN CHI TỎA!', '#fde047');
+    this.game.showSkillBanner('ENKIDU: THIÊN CHI TỎA! (XUYÊN CHẶN)', '#fde047');
     attacker.anim = 'skill';
-    attacker.animTimer = 0.7;
+    attacker.animTimer = 0.75;
     const center = target && target.hp > 0
       ? target.pos.clone()
       : attacker.pos.clone().add(new THREE.Vector3(Math.sin(attacker.yaw) * 14, 0, Math.cos(attacker.yaw) * 14));
 
-    const chainGrp = new THREE.Group();
-    chainGrp.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95 });
-    for (let i = 0; i < 5; i++) {
-      const coil = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.12, 8, 22), goldMat);
-      coil.rotation.set(i * 0.55, i * 0.8, i * 0.4);
-      chainGrp.add(coil);
+    // 4 Golden Gate of Babylon portals open around the target shooting real interlocking Golden Enkidu Chains inward!
+    const chainMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xc98a00, emissiveIntensity: 0.75, metalness: 0.45, roughness: 0.2 });
+    const bindGrp = new THREE.Group();
+    bindGrp.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
+
+    // Interlocking golden chain coils wrapping tightly around the bound target!
+    for (let c = 0; c < 4; c++) {
+      const cy = -0.85 + c * 0.55;
+      for (let li = 0; li < 12; li++) {
+        const a = (li / 12) * Math.PI * 2;
+        const link = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 6, 10), chainMat);
+        link.position.set(Math.cos(a) * 1.15, cy, Math.sin(a) * 1.15);
+        link.rotation.y = -a + Math.PI / 2;
+        link.rotation.x = li % 2 === 0 ? 0.3 : (Math.PI / 2 + 0.3);
+        bindGrp.add(link);
+      }
     }
-    this.scene.add(chainGrp);
+    // 4 Diagonal anchor chain lines stretching out to 4 surrounding spatial portals!
+    for (let p = 0; p < 4; p++) {
+      const ang = (p / 4) * Math.PI * 2 + Math.PI / 4;
+      const pPos = center.clone().add(new THREE.Vector3(Math.cos(ang) * 5.2, 2.6, Math.sin(ang) * 5.2));
+      this.spawnBabylonPortal(pPos, center.clone().add(new THREE.Vector3(0, 1.5, 0)), 1.0, 2.0);
+      const tether = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 6), chainMat);
+      const mid = new THREE.Vector3(Math.cos(ang) * 2.6, 0.65, Math.sin(ang) * 2.6);
+      tether.position.copy(mid);
+      tether.lookAt(Math.cos(ang) * 5.2, 1.1, Math.sin(ang) * 5.2);
+      tether.rotateX(Math.PI / 2);
+      bindGrp.add(tether);
+    }
+    this.scene.add(bindGrp);
     this.effects.push({
-      mesh: chainGrp,
+      mesh: bindGrp,
       life: 2.0,
       maxLife: 2.0,
       update: (e, dt) => {
-        if (target) chainGrp.position.copy(target.pos).add(new THREE.Vector3(0, 1.4, 0));
-        chainGrp.rotation.y += dt * 4.0;
+        if (target && target.hp > 0) bindGrp.position.copy(target.pos).add(new THREE.Vector3(0, 1.45, 0));
+        bindGrp.rotation.y += dt * 1.4;
       }
     });
 
     if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= (skill.range || 44)) {
-      target.blocking = false; // Ignores Block!
+      target.blocking = false; // Exact ABA: Ignores Block!
       target.stunTimer = Math.max(target.stunTimer, 2.0);
       this.game.spawnDamagePopup(target.pos, '⛓️ ENKIDU TRÓI CHẶT!', '#fde047');
-      // 6 Golden Swords pierce straight into the bound target!
+
+      // 6 Surrounding Portals launch 6 visible 3D Golden Spears straight into the bound opponent!
       for (let i = 0; i < 6; i++) {
         setTimeout(() => {
           if (attacker.hp <= 0 || target.hp <= 0) return;
           window.AnimeArena.sound.play('slash');
           const a = (i / 6) * Math.PI * 2;
-          const pPos = target.pos.clone().add(new THREE.Vector3(Math.cos(a) * 4.5, 2.4, Math.sin(a) * 4.5));
-          this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), '#fde047', 12);
+          const pPos = target.pos.clone().add(new THREE.Vector3(Math.cos(a) * 5.6, 2.7, Math.sin(a) * 5.6));
+          const hitPt = target.pos.clone().add(new THREE.Vector3(0, 1.6, 0));
+          this.spawnBabylonPortal(pPos, hitPt, 0.85, 0.45);
+          const spear = this.buildABANoblePhantasm(i + 1);
+          spear.position.copy(pPos);
+          spear.lookAt(hitPt);
+          this.scene.add(spear);
+          this.effects.push({
+            mesh: spear,
+            life: 0.14,
+            maxLife: 0.14,
+            update: (se) => { spear.position.lerpVectors(pPos, hitPt, 1 - se.life / se.maxLife); }
+          });
+          this.spawnBurst(hitPt, '#fde047', 12);
           this.applyDamage(attacker, target, (skill.damage / 6) * dmgScale, new THREE.Vector3(0, 1, 0), 0.4, i === 5);
-        }, i * 110);
+        }, 180 + i * 115);
       }
     }
   }
@@ -3894,7 +3589,6 @@ class CombatEngine {
     }
 
     let finalDmg = isOneShot ? 9999 : effectiveRaw * (1 - (target.config.stats.defense || 0));
-    if (!isOneShot && (target.domainBuffTimer || 0) > 0) finalDmg *= 0.85;
     let blocked = false;
     if (target.blocking && !isOneShot) {
       finalDmg *= 0.25;
@@ -4004,69 +3698,13 @@ class CombatEngine {
       }
     }
 
-    // Update summons (Shadow Army Knights / Mages / Healers & Naruto Shadow Clones)
+    // Update summons (Shadow Army Knights & Naruto Shadow Clones)
     for (let i = this.summons.length - 1; i >= 0; i--) {
       const s = this.summons[i];
       s.life -= dt;
       s.hitCooldown = Math.max(0, s.hitCooldown - dt);
 
-      if (s.role === 'healer' && s.owner && s.owner.hp > 0) {
-        const toOwner = new THREE.Vector3().subVectors(s.owner.pos, s.mesh.position);
-        toOwner.y = 0;
-        const dist = toOwner.length();
-        if (dist > 0.1) s.mesh.rotation.y = Math.atan2(toOwner.x, toOwner.z);
-        if (dist > 3.6) {
-          toOwner.normalize();
-          s.mesh.position.addScaledVector(toOwner, s.speed * dt);
-          s.mesh.position.y = Math.abs(Math.sin(s.life * 10)) * 0.28;
-        } else if (s.hitCooldown <= 0) {
-          s.hitCooldown = 1.1;
-          s.hitsLeft -= 1;
-          if (s.owner.hp < s.owner.maxHp) {
-            const healAmt = 18;
-            s.owner.hp = Math.min(s.owner.maxHp, s.owner.hp + healAmt);
-            this.game.spawnDamagePopup(s.owner.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), `+${healAmt} HP`, '#4ade80');
-          }
-          this.spawnBurst(s.owner.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#4ade80', 6);
-        }
-      } else if (s.role === 'mage' && s.target && s.target.hp > 0) {
-        const toT = new THREE.Vector3().subVectors(s.target.pos, s.mesh.position);
-        toT.y = 0;
-        const dist = toT.length();
-        if (dist > 0.1) s.mesh.rotation.y = Math.atan2(toT.x, toT.z);
-        if (dist > 15) {
-          toT.normalize();
-          s.mesh.position.addScaledVector(toT, s.speed * dt);
-        } else if (dist < 8 && dist > 0.1) {
-          toT.normalize();
-          s.mesh.position.addScaledVector(toT, -s.speed * 0.45 * dt);
-        }
-        s.mesh.position.y = 0.25 + Math.sin(s.life * 6) * 0.18;
-        if (s.hitCooldown <= 0) {
-          s.hitCooldown = 1.65;
-          s.hitsLeft -= 1;
-          const orb = new THREE.Mesh(
-            new THREE.SphereGeometry(0.32, 8, 8),
-            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-          );
-          orb.position.copy(s.mesh.position).add(new THREE.Vector3(0, 2.1, 0));
-          const aim = s.target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)).sub(orb.position).normalize();
-          this.scene.add(orb);
-          this.projectiles.push({
-            mesh: orb,
-            owner: s.owner,
-            target: s.target,
-            vel: aim.multiplyScalar(28),
-            damage: s.damage,
-            radius: 0.7,
-            life: 1.8,
-            homing: 3.5,
-            kbForce: 6,
-            explodeOnHit: true,
-            color: '#38bdf8'
-          });
-        }
-      } else if (s.target && s.target.hp > 0) {
+      if (s.target && s.target.hp > 0) {
         const toT = new THREE.Vector3().subVectors(s.target.pos, s.mesh.position);
         toT.y = 0;
         const dist = toT.length();

@@ -2276,180 +2276,203 @@ class CharacterModelFactory {
     const cx = 256;
     const isForm2 = formIndex >= 1;
 
-    // Warm smooth peach-tan anime skin matching reference photo
-    ctx.fillStyle = '#dfb594';
+    // Warm matte tan-peach skin matching exact close-up reference (#cfa17d)
+    ctx.fillStyle = isForm2 ? '#dbb08e' : '#cfa17d';
     ctx.fillRect(0, 0, 512, 512);
-    // Soft cheek/jaw shading for 3D anime depth
-    const jawG = ctx.createLinearGradient(0, 380, 0, 512);
-    jawG.addColorStop(0, 'rgba(140, 82, 52, 0)');
-    jawG.addColorStop(1, 'rgba(120, 62, 36, 0.32)');
+    // Soft warm shading along bottom jawline
+    const jawG = ctx.createLinearGradient(0, 400, 0, 512);
+    jawG.addColorStop(0, 'rgba(115, 68, 42, 0)');
+    jawG.addColorStop(1, 'rgba(98, 54, 30, 0.28)');
     ctx.fillStyle = jawG;
-    ctx.fillRect(0, 380, 512, 132);
+    ctx.fillRect(0, 400, 512, 112);
 
-    // Subtle hairline at very top (leaving wide open regal forehead so face features stand out boldly!)
-    ctx.fillStyle = '#e5be28';
+    // Exact clean golden widow's peak V-hairline at top (clean open forehead & temples, NO boxy cheek bars!)
+    ctx.fillStyle = '#c99f2a';
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(512, 0);
-    ctx.lineTo(512, 128);
-    ctx.lineTo(352, 126);
-    ctx.lineTo(324, 108);
-    ctx.lineTo(cx, 152); // Sharp V widow's peak
-    ctx.lineTo(188, 108);
-    ctx.lineTo(160, 126);
-    ctx.lineTo(0, 128);
+    ctx.lineTo(512, 136);
+    ctx.lineTo(356, 134);
+    ctx.lineTo(cx, 168); // Crisp low central widow's peak V-point!
+    ctx.lineTo(156, 134);
+    ctx.lineTo(0, 136);
     ctx.closePath();
     ctx.fill();
-    // Golden sideburns cleanly framing edges
-    ctx.fillRect(0, 120, 96, 175);
-    ctx.fillRect(416, 120, 96, 175);
 
-    // BOLD, SHARP ANIME EYEBROWS (Stern low king furrow in Form 1; Cocked arrogant brows in Form 2!)
-    ctx.fillStyle = '#7c5310';
-    ctx.strokeStyle = '#180c06';
-    ctx.lineWidth = 3.2;
-    [-1, 1].forEach((s) => {
+    if (!isForm2) {
+      // === FORM 1 EXACT CLOSE-UP FACE (1:1 Match to reference!) ===
+      // 1. Soft warm brown eye-socket / brow furrow shadows directly under inner brows
+      [-1, 1].forEach((s) => {
+        const sg = ctx.createRadialGradient(cx + s * 36, 250, 6, cx + s * 42, 250, 38);
+        sg.addColorStop(0, 'rgba(110, 62, 34, 0.42)');
+        sg.addColorStop(1, 'rgba(110, 62, 34, 0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(cx + s * 42 - 42, 218, 84, 56);
+      });
+
+      // 2. Very low, subtly furrowed, calm aristocratic eyebrows
+      ctx.fillStyle = '#6e4729';
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 14, 240);
+        ctx.lineTo(cx + s * 68, 229);
+        ctx.lineTo(cx + s * 72, 234);
+        ctx.lineTo(cx + s * 16, 246);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // 3. Narrow, cold, half-lidded horizontal piercing dark-crimson eyes!
+      [-1, 1].forEach((s) => {
+        const ex = cx + s * 46;
+        const ey = 258;
+        // Narrow sclera
+        ctx.fillStyle = '#f8f2ee';
+        ctx.beginPath();
+        ctx.moveTo(ex - s * 22, ey - 2);
+        ctx.lineTo(ex + s * 24, ey - 5);
+        ctx.lineTo(ex + s * 20, ey + 8);
+        ctx.lineTo(ex - s * 18, ey + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Deep dark-crimson iris (slightly hooded under flat heavy upper eyelid)
+        ctx.fillStyle = '#7c1719';
+        ctx.beginPath();
+        ctx.arc(ex, ey + 2, 9.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#a82024';
+        ctx.beginPath();
+        ctx.arc(ex, ey + 3.5, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Dark pupil + tiny crisp catchlight
+        ctx.fillStyle = '#140908';
+        ctx.beginPath();
+        ctx.arc(ex, ey + 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex - s * 3.5, ey - 0.5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Heavy flat dark upper eyelid casting shadow over top of eye
+        ctx.fillStyle = '#24140e';
+        ctx.beginPath();
+        ctx.moveTo(ex - s * 24, ey - 4);
+        ctx.lineTo(ex + s * 26, ey - 7);
+        ctx.lineTo(ex + s * 24, ey + 1);
+        ctx.lineTo(ex - s * 21, ey + 1);
+        ctx.closePath();
+        ctx.fill();
+        // Subtle fine lower lid line
+        ctx.strokeStyle = 'rgba(72, 38, 22, 0.55)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ex - s * 16, ey + 9);
+        ctx.lineTo(ex + s * 18, ey + 8.5);
+        ctx.stroke();
+      });
+
+      // 4. Exact short vertical brown-shaded nose bridge right at center
+      const ng = ctx.createLinearGradient(cx, 292, cx, 348);
+      ng.addColorStop(0, 'rgba(110, 62, 36, 0.15)');
+      ng.addColorStop(0.55, 'rgba(92, 48, 26, 0.72)');
+      ng.addColorStop(1, 'rgba(84, 42, 22, 0.85)');
+      ctx.fillStyle = ng;
       ctx.beginPath();
-      if (isForm2) {
+      ctx.moveTo(cx - 2, 294);
+      ctx.lineTo(cx + 3, 294);
+      ctx.lineTo(cx + 5, 344);
+      ctx.lineTo(cx - 4, 346);
+      ctx.closePath();
+      ctx.fill();
+
+      // 5. Exact delicate flat serious mouth (two crisp lip dashes + tiny lower-lip shadow!)
+      ctx.strokeStyle = '#5c331e';
+      ctx.lineWidth = 3.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 22, 372); ctx.lineTo(cx - 4, 372);
+      ctx.moveTo(cx + 4, 372); ctx.lineTo(cx + 22, 372);
+      ctx.stroke();
+      // Small subtle lower-lip chin shadow directly beneath center
+      ctx.strokeStyle = 'rgba(92, 48, 26, 0.72)';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, 388); ctx.lineTo(cx + 7, 388);
+      ctx.stroke();
+    } else {
+      // === FORM 2: AWAKENED ARROGANT KING SMIRK + VERTICAL CRIMSON BABYLONIAN MARKINGS! ===
+      ctx.fillStyle = '#7c5310';
+      ctx.strokeStyle = '#180c06';
+      ctx.lineWidth = 3.0;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
         ctx.moveTo(cx + s * 12, 226);
         ctx.lineTo(cx + s * 76, 198);
         ctx.lineTo(cx + s * 78, 210);
         ctx.lineTo(cx + s * 13, 236);
-      } else {
-        ctx.moveTo(cx + s * 12, 228);
-        ctx.lineTo(cx + s * 74, 214);
-        ctx.lineTo(cx + s * 76, 225);
-        ctx.lineTo(cx + s * 13, 238);
-      }
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
-    });
-    // Subtle stern brow furrow crease between eyes (gives true King of Heroes intensity!)
-    ctx.strokeStyle = '#8b573c';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 7, 224); ctx.lineTo(cx - 4, 244);
-    ctx.moveTo(cx + 7, 224); ctx.lineTo(cx + 4, 244);
-    ctx.stroke();
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      });
 
-    // BIG, CLEAR, PIERCING CRIMSON-RED KING OF HEROES EYES!
-    [-1, 1].forEach((s) => {
-      const ex = cx + s * 45;
-      const ey = 256;
-      const eyeH = isForm2 ? 14 : 11.5;
+      [-1, 1].forEach((s) => {
+        const ex = cx + s * 45;
+        const ey = 256;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(ex - s * 24, ey - 3);
+        ctx.lineTo(ex + s * 28, ey - 14);
+        ctx.lineTo(ex + s * 23, ey + 14);
+        ctx.lineTo(ex - s * 20, ey + 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 7.2;
+        ctx.beginPath();
+        ctx.moveTo(ex - s * 26, ey - 3); ctx.lineTo(ex + s * 30, ey - 15);
+        ctx.stroke();
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath(); ctx.arc(ex - s * 2, ey + 1, 12.0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(ex - s * 2, ey + 2.5, 7.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(ex - s * 2 - 2.0, ey - 7, 4.0, 15);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(ex - s * 6, ey - 3.5, 3.4, 0, Math.PI * 2); ctx.fill();
+      });
 
-      // Crisp white sclera
-      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#6e3d24';
+      ctx.lineWidth = 4.0;
       ctx.beginPath();
-      ctx.moveTo(ex - s * 24, ey - 3);
-      ctx.lineTo(ex + s * 28, ey - eyeH);
-      ctx.lineTo(ex + s * 23, ey + eyeH);
-      ctx.lineTo(ex - s * 20, ey + eyeH - 2);
-      ctx.closePath();
-      ctx.fill();
-
-      // Bold jet-black winged upper eyelash & subtle lower lash
-      ctx.strokeStyle = '#09090b';
-      ctx.lineWidth = 7.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(ex - s * 26, ey - 3);
-      ctx.lineTo(ex + s * 30, ey - eyeH - 1);
-      ctx.stroke();
-      ctx.lineWidth = 3.0;
-      ctx.beginPath();
-      ctx.moveTo(ex - s * 19, ey + eyeH - 1);
-      ctx.lineTo(ex + s * 21, ey + eyeH);
+      ctx.moveTo(cx, 272); ctx.lineTo(cx - 2, 326); ctx.lineTo(cx + 5, 330);
       ctx.stroke();
 
-      // Luminous Crimson Iris + Dark Ring + Vertical Slit Pupil + Bright White Catchlight!
-      ctx.fillStyle = '#991b1b';
-      ctx.beginPath();
-      ctx.arc(ex - s * 2, ey + 1, isForm2 ? 12.2 : 10.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(ex - s * 2, ey + 2.5, isForm2 ? 7.5 : 6.2, 0, Math.PI * 2);
-      ctx.fill();
-      // Vertical dragon/king slit pupil
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(ex - s * 2 - 2.0, ey - 7, 4.0, 15);
-      // Crisp white anime eye highlight
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(ex - s * 6, ey - 3.5, 3.4, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Clear Anime Nose Bridge & Shadow (matches reference close-up!)
-    ctx.strokeStyle = '#6e3d24';
-    ctx.lineWidth = 4.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx, 272);
-    ctx.lineTo(cx - 2, 326);
-    ctx.lineTo(cx + 5, 330);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(110, 61, 36, 0.22)';
-    ctx.beginPath();
-    ctx.moveTo(cx, 272); ctx.lineTo(cx - 11, 326); ctx.lineTo(cx - 2, 326); ctx.closePath();
-    ctx.fill();
-
-    // Expressive Royal Mouth (Form 1: Cold stern mouth + chin dimple | Form 2: Smug arrogant toothy smirk!)
-    if (isForm2) {
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#240f08';
-      ctx.lineWidth = 4.8;
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
       ctx.moveTo(cx - 30, 362);
       ctx.quadraticCurveTo(cx + 2, 366, cx + 34, 352);
       ctx.quadraticCurveTo(cx + 5, 384, cx - 30, 362);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = '#2d140a';
-      ctx.lineWidth = 5.2;
-      ctx.beginPath();
-      ctx.moveTo(cx - 20, 364);
-      ctx.quadraticCurveTo(cx, 361, cx + 20, 364);
-      ctx.stroke();
-      // Subtle lower lip shadow dash
-      ctx.strokeStyle = 'rgba(105, 56, 34, 0.55)';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - 9, 376);
-      ctx.lineTo(cx + 9, 376);
-      ctx.stroke();
-    }
+      ctx.fill(); ctx.stroke();
 
-    // Crisp vertical crimson-red Babylonian markings on Gilgamesh's face!
-    ctx.fillStyle = isForm2 ? '#dc2626' : '#b91c1c';
-    // Vertical crimson mark centered at widow's peak forehead
-    ctx.beginPath();
-    ctx.moveTo(cx - 3.5, 146);
-    ctx.lineTo(cx + 3.5, 146);
-    ctx.lineTo(cx, 198);
-    ctx.closePath();
-    ctx.fill();
-    // Symmetrical vertical crimson lines descending under each eye along cheeks
-    [-1, 1].forEach((s) => {
-      const ex = cx + s * 45;
-      // Primary longer tapered vertical crimson stripe under eye
+      // Vertical Crimson Babylonian Face Markings (Awakening Form 2!)
+      ctx.fillStyle = '#dc2626';
       ctx.beginPath();
-      ctx.moveTo(ex + s * 4 - 3.2, 276);
-      ctx.lineTo(ex + s * 4 + 3.2, 276);
-      ctx.lineTo(ex + s * 6, 366);
-      ctx.closePath();
+      ctx.moveTo(cx - 3.5, 146); ctx.lineTo(cx + 3.5, 146); ctx.lineTo(cx, 196); ctx.closePath();
       ctx.fill();
-      // Secondary shorter vertical crimson accent beside cheekbone
-      ctx.beginPath();
-      ctx.moveTo(ex + s * 22 - 2.4, 274);
-      ctx.lineTo(ex + s * 22 + 2.4, 274);
-      ctx.lineTo(ex + s * 24, 340);
-      ctx.closePath();
-      ctx.fill();
-    });
+      [-1, 1].forEach((s) => {
+        const ex = cx + s * 45;
+        ctx.beginPath();
+        ctx.moveTo(ex + s * 4 - 3.0, 278); ctx.lineTo(ex + s * 4 + 3.0, 278); ctx.lineTo(ex + s * 6, 362); ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(ex + s * 22 - 2.2, 276); ctx.lineTo(ex + s * 22 + 2.2, 276); ctx.lineTo(ex + s * 24, 338); ctx.closePath();
+        ctx.fill();
+      });
+    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
@@ -2941,61 +2964,91 @@ class CharacterModelFactory {
     botDome.scale.y = 0.22; botDome.position.y = 0.0;
     head.add(topDome, botDome);
 
-    // 2. ULTRA-DENSE, RAZOR-SHARP 36-LOCK GOLDEN CROWN HAIR (Full, layered & sharp from all 360°!)
-    const blondeDeepMat = new THREE.MeshToonMaterial({ color: 0xd4a017, gradientMap: this.toonGradient });
-    const blondeBrightMat = new THREE.MeshToonMaterial({ color: 0xffe14d, gradientMap: this.toonGradient });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.39, 18, 14), blondeDeepMat);
-    cap.position.set(0, 0.56, -0.05);
-    cap.scale.set(1.07, 0.74, 1.07);
-    this.addInkOutline(cap, 1.035);
+    // 2. EXACT FORM 1 & 2 SCULPTED SATIN-GOLD WINGED CROWN HAIR (1:1 Match to close-up reference — NO black outlines!)
+    const hairRootGold = new THREE.MeshPhongMaterial({
+      color: 0xc99c26,
+      emissive: 0x5c4106,
+      emissiveIntensity: 0.22,
+      specular: 0xfef3a8,
+      shininess: 48
+    });
+    const hairTipGold = new THREE.MeshPhongMaterial({
+      color: 0xe6d05e,
+      emissive: 0x6b530c,
+      emissiveIntensity: 0.24,
+      specular: 0xfffce0,
+      shininess: 62
+    });
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.39, 18, 14), hairRootGold);
+    cap.position.set(0, 0.56, -0.06);
+    cap.scale.set(1.09, 0.72, 1.06);
     head.add(cap);
 
-    // 36 sculpted sharp tapered golden spikes in 3 concentric tiers: Front Fan + Tall Crown + Dense Back/Sides!
+    // Helper: Plump, smooth satin-gold curved hair plume (NO dark cartoon outline — matches Roblox mesh exactly!)
+    const makeGoldPlume = (len, w, curve, bright) => {
+      const pts = [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, len * 0.34, curve * 0.25),
+        new THREE.Vector3(0, len * 0.70, curve * 0.68),
+        new THREE.Vector3(0, len, curve)
+      ];
+      const crv = new THREE.CatmullRomCurve3(pts);
+      const geo = new THREE.TubeGeometry(crv, 10, w, 7, false);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const t = Math.max(0, Math.min(1, y / len));
+        // Plump soft leaf profile: swells smoothly in lower-mid body, tapers cleanly to crisp satin point!
+        const profile = t < 0.22 ? (0.72 + t * 1.3) : Math.pow(Math.max(0.02, 1 - (t - 0.22) / 0.78), 0.78);
+        const cPt = crv.getPoint(t);
+        pos.setX(i, cPt.x + (pos.getX(i) - cPt.x) * profile * 1.12);
+        pos.setZ(i, cPt.z + (pos.getZ(i) - cPt.z) * profile * 0.88);
+      }
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, bright ? hairTipGold : hairRootGold);
+    };
+
+    // Exact silhouette from close-up: wide fluffy swept-up golden side wings + asymmetrical sweeping flame-plumes!
     const gHair = [
-      // TIER 1: Front Hairline Fan rising sharply off the widow's peak forehead & temples (11 crisp locks)
-      [0.0, 0.65, 0.24, -0.04, 0, 0.0, 0.50, 0.105, -0.10, true],
-      [0.10, 0.65, 0.23, -0.05, 0, -0.17, 0.49, 0.10, -0.10, true],
-      [-0.10, 0.65, 0.23, -0.05, 0, 0.17, 0.49, 0.10, -0.10, true],
-      [0.20, 0.62, 0.20, -0.04, 0, -0.34, 0.47, 0.095, -0.09, true],
-      [-0.20, 0.62, 0.20, -0.04, 0, 0.34, 0.47, 0.095, -0.09, true],
-      [0.29, 0.57, 0.15, -0.02, 0, -0.52, 0.44, 0.09, -0.08, true],
-      [-0.29, 0.57, 0.15, -0.02, 0, 0.52, 0.44, 0.09, -0.08, true],
-      [0.35, 0.48, 0.09, 0.02, 0, -0.72, 0.40, 0.085, -0.07, false],
-      [-0.35, 0.48, 0.09, 0.02, 0, 0.72, 0.40, 0.085, -0.07, false],
-      [0.36, 0.36, 0.04, 0.05, 0, -0.92, 0.34, 0.08, -0.05, false],
-      [-0.36, 0.36, 0.04, 0.05, 0, 0.92, 0.34, 0.08, -0.05, false],
+      // FRONT SWEEPING PLUMES rising off the V-widow's peak (sweeping softly upward & slightly rightward like photo!)
+      [-0.04, 0.62, 0.23, -0.06, 0, 0.08, 0.68, 0.125, -0.14, true],
+      [0.08, 0.62, 0.22, -0.08, 0, -0.16, 0.66, 0.125, -0.14, true],
+      [-0.16, 0.60, 0.20, -0.05, 0, 0.28, 0.62, 0.12, -0.12, true],
+      [0.20, 0.59, 0.18, -0.06, 0, -0.38, 0.60, 0.12, -0.12, true],
+      [-0.27, 0.54, 0.14, -0.02, 0, 0.54, 0.56, 0.115, -0.10, true],
+      [0.30, 0.53, 0.13, -0.02, 0, -0.62, 0.55, 0.115, -0.10, true],
 
-      // TIER 2: Tall Dense Main Crown Flame Spikes (13 bold razor-sharp golden spikes!)
-      [0.0, 0.72, 0.06, -0.16, 0, 0.02, 0.72, 0.125, -0.14, true],
-      [0.09, 0.71, 0.07, -0.16, 0, -0.13, 0.69, 0.12, -0.14, true],
-      [-0.09, 0.71, 0.07, -0.16, 0, 0.13, 0.69, 0.12, -0.14, true],
-      [0.18, 0.69, 0.05, -0.16, 0, -0.28, 0.66, 0.115, -0.13, true],
-      [-0.18, 0.69, 0.05, -0.16, 0, 0.28, 0.66, 0.115, -0.13, true],
-      [0.27, 0.64, 0.01, -0.16, 0, -0.45, 0.62, 0.11, -0.12, true],
-      [-0.27, 0.64, 0.01, -0.16, 0, 0.45, 0.62, 0.11, -0.12, true],
-      [0.34, 0.56, -0.03, -0.15, 0, -0.66, 0.56, 0.105, -0.11, false],
-      [-0.34, 0.56, -0.03, -0.15, 0, 0.66, 0.56, 0.105, -0.11, false],
-      [0.37, 0.45, -0.08, -0.14, 0, -0.88, 0.48, 0.10, -0.09, false],
-      [-0.37, 0.45, -0.08, -0.14, 0, 0.88, 0.48, 0.10, -0.09, false],
-      [0.05, 0.74, -0.06, -0.28, 0, -0.08, 0.70, 0.12, -0.16, true],
-      [-0.05, 0.74, -0.06, -0.28, 0, 0.08, 0.70, 0.12, -0.16, true],
+      // WIDE FLUFFY SWEPT-UP SIDE WINGS framing both cheeks/temples (signature wide silhouette in reference!)
+      [-0.36, 0.42, 0.08, 0.02, 0, 0.82, 0.52, 0.125, -0.06, false],
+      [0.36, 0.42, 0.08, 0.02, 0, -0.82, 0.52, 0.125, -0.06, false],
+      [-0.37, 0.28, 0.04, 0.05, 0, 0.98, 0.48, 0.12, -0.04, false],
+      [0.37, 0.28, 0.04, 0.05, 0, -0.98, 0.48, 0.12, -0.04, false],
+      [-0.35, 0.18, -0.02, 0.06, 0, 1.12, 0.36, 0.10, -0.02, false],
+      [0.35, 0.18, -0.02, 0.06, 0, -1.12, 0.36, 0.10, -0.02, false],
 
-      // TIER 3: Full Volumetric Back & Outer Crown Spikes (12 dense locks so rear/side views look full!)
-      [0.0, 0.66, -0.17, -0.46, 0, 0.0, 0.66, 0.13, -0.18, false],
-      [0.14, 0.64, -0.16, -0.44, 0, -0.24, 0.62, 0.12, -0.17, true],
-      [-0.14, 0.64, -0.16, -0.44, 0, 0.24, 0.62, 0.12, -0.17, true],
-      [0.27, 0.57, -0.15, -0.42, 0, -0.50, 0.56, 0.11, -0.15, false],
-      [-0.27, 0.57, -0.15, -0.42, 0, 0.50, 0.56, 0.11, -0.15, false],
-      [0.0, 0.52, -0.27, -0.78, 0, 0.0, 0.54, 0.14, -0.15, false],
-      [0.16, 0.49, -0.25, -0.74, 0, -0.28, 0.50, 0.12, -0.14, false],
-      [-0.16, 0.49, -0.25, -0.74, 0, 0.28, 0.50, 0.12, -0.14, false],
-      [0.28, 0.40, -0.22, -0.70, 0, -0.56, 0.45, 0.11, -0.12, false],
-      [-0.28, 0.40, -0.22, -0.70, 0, 0.56, 0.45, 0.11, -0.12, false],
-      [0.0, 0.34, -0.32, -1.10, 0, 0.0, 0.40, 0.15, -0.08, false],
-      [0.18, 0.30, -0.29, -1.05, 0, -0.32, 0.36, 0.12, -0.08, false]
+      // TALL CENTER & UPPER CROWN FLAME PLUMES (tallest crest slightly left-of-center + sweeping right fan!)
+      [-0.08, 0.68, 0.04, -0.14, 0, 0.16, 0.78, 0.14, -0.16, true],
+      [0.05, 0.70, 0.05, -0.15, 0, -0.10, 0.76, 0.14, -0.16, true],
+      [0.18, 0.67, 0.03, -0.15, 0, -0.32, 0.72, 0.135, -0.15, true],
+      [-0.22, 0.65, 0.03, -0.14, 0, 0.42, 0.68, 0.13, -0.14, true],
+      [0.31, 0.59, -0.01, -0.14, 0, -0.58, 0.64, 0.125, -0.13, true],
+      [-0.33, 0.57, -0.02, -0.12, 0, 0.68, 0.62, 0.125, -0.12, true],
+      [0.38, 0.46, -0.06, -0.12, 0, -0.86, 0.54, 0.12, -0.10, false],
+      [-0.38, 0.46, -0.06, -0.12, 0, 0.86, 0.54, 0.12, -0.10, false],
+
+      // FULL VOLUMETRIC BACK CROWN PLUMES (360° lush golden volume)
+      [0.0, 0.65, -0.16, -0.44, 0, 0.0, 0.68, 0.145, -0.18, false],
+      [0.16, 0.62, -0.15, -0.42, 0, -0.26, 0.64, 0.135, -0.17, true],
+      [-0.16, 0.62, -0.15, -0.42, 0, 0.26, 0.64, 0.135, -0.17, true],
+      [0.30, 0.54, -0.14, -0.40, 0, -0.54, 0.58, 0.125, -0.15, false],
+      [-0.30, 0.54, -0.14, -0.40, 0, 0.54, 0.58, 0.125, -0.15, false],
+      [0.0, 0.48, -0.27, -0.76, 0, 0.0, 0.56, 0.15, -0.14, false],
+      [0.18, 0.44, -0.25, -0.72, 0, -0.32, 0.50, 0.13, -0.13, false],
+      [-0.18, 0.44, -0.25, -0.72, 0, 0.32, 0.50, 0.13, -0.13, false],
+      [0.0, 0.30, -0.31, -1.08, 0, 0.0, 0.42, 0.15, -0.08, false]
     ];
     gHair.forEach(([x, y, z, rx, ry, rz, len, w, curve, bright]) => {
-      const l = this.createCurvedHairLock(len, w, curve, bright ? blondeBrightMat : blondeDeepMat, true);
+      const l = makeGoldPlume(len, w, curve, bright);
       l.position.set(x, y, z);
       l.rotation.set(rx, ry, rz);
       head.add(l);
@@ -3843,6 +3896,33 @@ class CharacterModelFactory {
       rLegRx = 0.22;
     } else if (state.blocking) {
       torsoRx = 0.12; lArmRx = -1.35; rArmRx = -1.35; lArmRz = -0.52; rArmRz = 0.52;
+    } else if (state.anim === 'gil_point_away') {
+      // Exact ABA Exterminate / Rapid Fire pose: Gilgamesh looks arrogantly away while pointing forward!
+      torsoRy = -0.68;
+      torsoRx = -0.04;
+      rArmRx = -1.52;
+      rArmRz = -0.58;
+      lArmRx = 0.14;
+      lArmRz = 0.22;
+      lLegRx = -0.06;
+      rLegRx = 0.06;
+    } else if (state.anim === 'gil_zasshu_turn') {
+      // Exact ABA ZASSHU! counter pose: Turns his back 180° disdainfully calling opponent "Mongrel"!
+      torsoRy = Math.PI * 0.94;
+      torsoRx = -0.05;
+      lArmRx = -0.45; lArmRz = -0.32;
+      rArmRx = -0.45; rArmRz = 0.32;
+    } else if (state.anim === 'gil_enuma_charge') {
+      // Exact ABA Enuma Elish pose: Levitates high holding spinning Ea straight ABOVE HIS HEAD!
+      hipY = baseHipY + 0.14;
+      torsoRx = -0.14;
+      torsoRy = -0.18;
+      lArmRx = -2.92;
+      lArmRz = 0.18;
+      rArmRx = 0.12;
+      rArmRz = -0.35;
+      lLegRx = 0.22;
+      rLegRx = -0.18;
     } else if (state.anim === 'cast_beam' || state.anim === 'ultimate') {
       torsoRx = 0.12; lArmRx = -1.55; rArmRx = -1.55; lArmRz = -0.2; rArmRz = 0.2;
       hipY = baseHipY + 0.04 + Math.sin(elapsed * 20) * 0.05;
