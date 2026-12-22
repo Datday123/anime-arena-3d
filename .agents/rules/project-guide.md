@@ -20,6 +20,7 @@
 ## 3. Character Upgrade Status (Upgrade One-by-One)
 - ✅ **Son Goku** (Base, SSJ1, SSJ2, SSJ3, SSJ4, Ultra Goku): Completed & approved.
 - ✅ **Monkey D. Luffy** (Base, Gear 3, Boundman +15%, Snakeman, Gear 5 Nika + pure rubber-stretching VFX): Completed & approved.
-- ✅ **Gilgamesh** (Form 1 Full Gold Armor with sculpted sweeping pauldrons + Form 2 Shirtless Babylonian Tattoos, Spiked Necklace, Silver Chains, Ea + ABA skills + Gate of Babylon Chain M1): Completed & refined.
+- ✅ **Gilgamesh** (v22: Studio IBL PBR armor, 3D embossed torso/back, refined pauldrons, smooth satin-gold winged hair + hyper-accurate ABA moveset): Completed on `main`.
 - ⏳ **Uzumaki Naruto** (Base, Sage Mode, 4-Tails, 8-Tails, Kurama KCM2): Next to upgrade to R6 Anime standard.
-- ⏳ **Sung Jin-Woo** (Igris & Beru summons) & **Saber**: Pending upgrade after Naruto.
+- ✅ **Sung Jin-Woo** (Full ABA Wiki 7-stage `[F]` Level Up `+175 HP`: `E Rank Hunter` → `Underdog` → `Necromancer` → `Ant Killer` → `Giant Killer` → `King` → `Shadow Monarch` armor; 6 iconic weapons `Iron`/`Kasaka`/`Knight Killer`/`Baruka`/`Demon King`/`Kamish's Wrath`; full ABA moveset including `Monarch's Domain` spatial `+15% DMG/DEF/Speed`, `Summon: Tank`/`Beru`/`Igris`, `Army of Shadows (8)`, `Arise (18)`, `Temporal Rift`, `Monarch's Wrath`, `Endless Eclipse`, plus 3 shadow soldier classes `Knight`, `Mage`, `Healer`): Upgraded on `feat/jinwoo` merged with `main` v22 (`v23`).
+- ⏳ **Saber**: Pending upgrade.

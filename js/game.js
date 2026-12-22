@@ -480,7 +480,8 @@ class AnimeArenaGame {
         .normalize();
 
       const form = window.AnimeArena.getFighterFormData(p.charId, p.formIndex);
-      const speed = p.config.stats.speed * (form.speedMult || 1.0);
+      const domainSpd = (this.combat && this.combat.isInDomain(p)) ? 1.18 : 1.0;
+      const speed = p.config.stats.speed * (form.speedMult || 1.0) * domainSpd;
       p.pos.addScaledVector(moveDir, speed * dt);
 
       if (p.animTimer <= 0) {
