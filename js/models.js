@@ -2482,21 +2482,25 @@ class CharacterModelFactory {
   createGilgameshMaterials(formIndex = 0) {
     const isForm2 = formIndex >= 1;
 
-    // Using emissiveMap: tex ensures bright gold gleams while BLACK INK ARMOR LINES stay 100% JET-BLACK & BOLD!
+    // Using emissiveMap: tex + real PBR IBL reflections: bright gold gleams with studio gloss while BLACK INK LINES stay 100% JET-BLACK!
     const makeGoldPanel = (drawFn) => {
       const c = document.createElement('canvas');
       c.width = 512; c.height = 512;
       const ctx = c.getContext('2d');
       drawFn(ctx);
       const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
       tex.needsUpdate = true;
       return new THREE.MeshStandardMaterial({
         map: tex,
-        emissive: 0xd99b08,
+        bumpMap: tex,
+        bumpScale: 0.025,
+        emissive: 0xc28606,
         emissiveMap: tex,
-        emissiveIntensity: 0.42,
-        metalness: 0.34,
-        roughness: 0.24
+        emissiveIntensity: 0.32,
+        metalness: 0.56,
+        roughness: 0.24,
+        envMapIntensity: 1.35
       });
     };
 
@@ -2964,91 +2968,127 @@ class CharacterModelFactory {
     botDome.scale.y = 0.22; botDome.position.y = 0.0;
     head.add(topDome, botDome);
 
-    // 2. EXACT FORM 1 & 2 SCULPTED SATIN-GOLD WINGED CROWN HAIR (1:1 Match to close-up reference — NO black outlines!)
-    const hairRootGold = new THREE.MeshPhongMaterial({
-      color: 0xc99c26,
-      emissive: 0x5c4106,
-      emissiveIntensity: 0.22,
-      specular: 0xfef3a8,
-      shininess: 48
+    // 2. 100%-EXACT SCULPTED SILKY-TEXTURED GOLDEN CROWN HAIR (1:1 Match to close-up reference!)
+    //    Procedural root-to-tip honey-to-blonde silky strand texture + bumpMap + real IBL studio gloss!
+    const hairColorCanvas = document.createElement('canvas');
+    hairColorCanvas.width = 512; hairColorCanvas.height = 256;
+    const hctx = hairColorCanvas.getContext('2d');
+    const hg = hctx.createLinearGradient(0, 0, 512, 0); // u = 0 (root) -> u = 1 (tip) along TubeGeometry!
+    hg.addColorStop(0.0, '#9c680b');  // Deep warm honey-amber root at hairline
+    hg.addColorStop(0.24, '#c99618'); // Rich warm gold lower body
+    hg.addColorStop(0.60, '#ebd048'); // Luminous satin-gold mid-upper sheen
+    hg.addColorStop(0.86, '#faeb7c'); // Bright creamy golden highlight near tip
+    hg.addColorStop(1.0, '#e3c036');  // Crisp sculpted golden point
+    hctx.fillStyle = hg;
+    hctx.fillRect(0, 0, 512, 256);
+
+    const hairBumpCanvas = document.createElement('canvas');
+    hairBumpCanvas.width = 512; hairBumpCanvas.height = 256;
+    const bctx = hairBumpCanvas.getContext('2d');
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 512, 256);
+
+    // 48 fine silky hair-fiber streaks running root-to-tip for authentic sculpted Roblox anime hair texture!
+    for (let s = 0; s < 48; s++) {
+      const sy = (s / 48) * 256;
+      const isHi = s % 2 === 0;
+      hctx.strokeStyle = isHi ? 'rgba(255, 252, 210, 0.24)' : 'rgba(120, 74, 6, 0.22)';
+      hctx.lineWidth = isHi ? 2.6 : 3.2;
+      hctx.beginPath(); hctx.moveTo(0, sy); hctx.lineTo(512, sy); hctx.stroke();
+      bctx.strokeStyle = isHi ? '#c8c8c8' : '#404040';
+      bctx.lineWidth = 3.0;
+      bctx.beginPath(); bctx.moveTo(0, sy); bctx.lineTo(512, sy); bctx.stroke();
+    }
+    const hairMap = new THREE.CanvasTexture(hairColorCanvas);
+    hairMap.encoding = THREE.sRGBEncoding;
+    const hairBump = new THREE.CanvasTexture(hairBumpCanvas);
+
+    const hairSilkyMat = new THREE.MeshStandardMaterial({
+      map: hairMap,
+      bumpMap: hairBump,
+      bumpScale: 0.024,
+      roughness: 0.34,
+      metalness: 0.16,
+      envMapIntensity: 1.25
     });
-    const hairTipGold = new THREE.MeshPhongMaterial({
-      color: 0xe6d05e,
-      emissive: 0x6b530c,
-      emissiveIntensity: 0.24,
-      specular: 0xfffce0,
-      shininess: 62
+    const hairCapMat = new THREE.MeshStandardMaterial({
+      color: 0xc28f16,
+      roughness: 0.42,
+      metalness: 0.14,
+      envMapIntensity: 1.1
     });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.39, 18, 14), hairRootGold);
-    cap.position.set(0, 0.56, -0.06);
-    cap.scale.set(1.09, 0.72, 1.06);
+
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.385, 20, 14), hairCapMat);
+    cap.position.set(0, 0.55, -0.05);
+    cap.scale.set(1.07, 0.72, 1.05);
     head.add(cap);
 
-    // Helper: Plump, smooth satin-gold curved hair plume (NO dark cartoon outline — matches Roblox mesh exactly!)
-    const makeGoldPlume = (len, w, curve, bright) => {
+    // Helper: Plump curved golden hair ribbon with BOTH lateral sweep (curveX) & depth sweep (curveZ)!
+    const makeGoldPlume = (len, w, curveX, curveZ) => {
       const pts = [
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, len * 0.34, curve * 0.25),
-        new THREE.Vector3(0, len * 0.70, curve * 0.68),
-        new THREE.Vector3(0, len, curve)
+        new THREE.Vector3(curveX * 0.22, len * 0.34, curveZ * 0.25),
+        new THREE.Vector3(curveX * 0.66, len * 0.72, curveZ * 0.68),
+        new THREE.Vector3(curveX, len, curveZ)
       ];
       const crv = new THREE.CatmullRomCurve3(pts);
-      const geo = new THREE.TubeGeometry(crv, 10, w, 7, false);
+      const geo = new THREE.TubeGeometry(crv, 12, w, 8, false);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const y = pos.getY(i);
         const t = Math.max(0, Math.min(1, y / len));
-        // Plump soft leaf profile: swells smoothly in lower-mid body, tapers cleanly to crisp satin point!
-        const profile = t < 0.22 ? (0.72 + t * 1.3) : Math.pow(Math.max(0.02, 1 - (t - 0.22) / 0.78), 0.78);
+        // Thick silky root swelling slightly in lower-mid, tapering smoothly into a razor-clean curved tip!
+        const profile = t < 0.20 ? (0.85 + t * 0.95) : Math.pow(Math.max(0.018, 1 - (t - 0.20) / 0.80), 0.74);
         const cPt = crv.getPoint(t);
-        pos.setX(i, cPt.x + (pos.getX(i) - cPt.x) * profile * 1.12);
-        pos.setZ(i, cPt.z + (pos.getZ(i) - cPt.z) * profile * 0.88);
+        pos.setX(i, cPt.x + (pos.getX(i) - cPt.x) * profile * 1.15);
+        pos.setZ(i, cPt.z + (pos.getZ(i) - cPt.z) * profile * 0.82);
       }
       geo.computeVertexNormals();
-      return new THREE.Mesh(geo, bright ? hairTipGold : hairRootGold);
+      return new THREE.Mesh(geo, hairSilkyMat);
     };
 
-    // Exact silhouette from close-up: wide fluffy swept-up golden side wings + asymmetrical sweeping flame-plumes!
+    // 1:1 LOCK-FOR-LOCK SILHOUETTE FROM CLOSE-UP REFERENCE:
+    // Left temple flare sweeping up-left + 8 densely packed parallel front-crown locks sweeping UP & RIGHT!
+    // Format: [x, y, z, rx, ry, rz, len, width, curveX, curveZ]
     const gHair = [
-      // FRONT SWEEPING PLUMES rising off the V-widow's peak (sweeping softly upward & slightly rightward like photo!)
-      [-0.04, 0.62, 0.23, -0.06, 0, 0.08, 0.68, 0.125, -0.14, true],
-      [0.08, 0.62, 0.22, -0.08, 0, -0.16, 0.66, 0.125, -0.14, true],
-      [-0.16, 0.60, 0.20, -0.05, 0, 0.28, 0.62, 0.12, -0.12, true],
-      [0.20, 0.59, 0.18, -0.06, 0, -0.38, 0.60, 0.12, -0.12, true],
-      [-0.27, 0.54, 0.14, -0.02, 0, 0.54, 0.56, 0.115, -0.10, true],
-      [0.30, 0.53, 0.13, -0.02, 0, -0.62, 0.55, 0.115, -0.10, true],
+      // --- FRONT HAIRLINE ROW (Packed tightly shoulder-to-shoulder right along V-widow's peak!) ---
+      // Left-side temple locks (viewer's LEFT = -X) sweeping cleanly UP & OUT to 10 o'clock!
+      [-0.35, 0.36, 0.08, 0.04, 0, 0.62, 0.44, 0.115, -0.14, -0.06],
+      [-0.34, 0.46, 0.14, 0.02, 0, 0.46, 0.50, 0.12, -0.15, -0.08],
+      [-0.28, 0.53, 0.19, -0.02, 0, 0.26, 0.56, 0.125, -0.10, -0.10],
 
-      // WIDE FLUFFY SWEPT-UP SIDE WINGS framing both cheeks/temples (signature wide silhouette in reference!)
-      [-0.36, 0.42, 0.08, 0.02, 0, 0.82, 0.52, 0.125, -0.06, false],
-      [0.36, 0.42, 0.08, 0.02, 0, -0.82, 0.52, 0.125, -0.06, false],
-      [-0.37, 0.28, 0.04, 0.05, 0, 0.98, 0.48, 0.12, -0.04, false],
-      [0.37, 0.28, 0.04, 0.05, 0, -0.98, 0.48, 0.12, -0.04, false],
-      [-0.35, 0.18, -0.02, 0.06, 0, 1.12, 0.36, 0.10, -0.02, false],
-      [0.35, 0.18, -0.02, 0.06, 0, -1.12, 0.36, 0.10, -0.02, false],
+      // Signature Unified Parallel Sweeping Wave (Center-Left -> Center -> Right sweeping UP-AND-RIGHT!)
+      [-0.21, 0.56, 0.23, -0.05, 0, 0.08, 0.62, 0.13, 0.06, -0.12],
+      [-0.13, 0.57, 0.25, -0.06, 0, -0.04, 0.65, 0.13, 0.11, -0.13],
+      [-0.04, 0.54, 0.26, -0.06, 0, -0.14, 0.68, 0.135, 0.14, -0.13], // Sweeps right off center V-peak!
+      [0.05, 0.56, 0.25, -0.06, 0, -0.24, 0.70, 0.135, 0.16, -0.13],  // Tallest royal apex (~12:30)!
+      [0.14, 0.57, 0.22, -0.05, 0, -0.38, 0.65, 0.13, 0.18, -0.12],
+      [0.23, 0.55, 0.18, -0.03, 0, -0.54, 0.59, 0.125, 0.18, -0.10],
+      [0.31, 0.49, 0.12, 0.00, 0, -0.72, 0.52, 0.12, 0.16, -0.08],
+      [0.35, 0.38, 0.07, 0.03, 0, -0.88, 0.44, 0.11, 0.14, -0.05],
 
-      // TALL CENTER & UPPER CROWN FLAME PLUMES (tallest crest slightly left-of-center + sweeping right fan!)
-      [-0.08, 0.68, 0.04, -0.14, 0, 0.16, 0.78, 0.14, -0.16, true],
-      [0.05, 0.70, 0.05, -0.15, 0, -0.10, 0.76, 0.14, -0.16, true],
-      [0.18, 0.67, 0.03, -0.15, 0, -0.32, 0.72, 0.135, -0.15, true],
-      [-0.22, 0.65, 0.03, -0.14, 0, 0.42, 0.68, 0.13, -0.14, true],
-      [0.31, 0.59, -0.01, -0.14, 0, -0.58, 0.64, 0.125, -0.13, true],
-      [-0.33, 0.57, -0.02, -0.12, 0, 0.68, 0.62, 0.125, -0.12, true],
-      [0.38, 0.46, -0.06, -0.12, 0, -0.86, 0.54, 0.12, -0.10, false],
-      [-0.38, 0.46, -0.06, -0.12, 0, 0.86, 0.54, 0.12, -0.10, false],
+      // --- MID CROWN SUPPORTING WAVE (Adds thick stepped golden ridges behind front row!) ---
+      [-0.28, 0.58, 0.04, -0.12, 0, 0.36, 0.60, 0.13, -0.08, -0.14],
+      [-0.16, 0.63, 0.06, -0.14, 0, 0.12, 0.67, 0.135, 0.06, -0.15],
+      [-0.03, 0.65, 0.06, -0.15, 0, -0.08, 0.72, 0.14, 0.12, -0.16],
+      [0.11, 0.64, 0.04, -0.15, 0, -0.28, 0.69, 0.135, 0.16, -0.15],
+      [0.24, 0.60, 0.01, -0.14, 0, -0.48, 0.63, 0.13, 0.18, -0.13],
+      [0.34, 0.51, -0.03, -0.10, 0, -0.70, 0.54, 0.12, 0.15, -0.10],
+      [-0.36, 0.48, -0.02, -0.08, 0, 0.68, 0.50, 0.12, -0.12, -0.10],
 
-      // FULL VOLUMETRIC BACK CROWN PLUMES (360° lush golden volume)
-      [0.0, 0.65, -0.16, -0.44, 0, 0.0, 0.68, 0.145, -0.18, false],
-      [0.16, 0.62, -0.15, -0.42, 0, -0.26, 0.64, 0.135, -0.17, true],
-      [-0.16, 0.62, -0.15, -0.42, 0, 0.26, 0.64, 0.135, -0.17, true],
-      [0.30, 0.54, -0.14, -0.40, 0, -0.54, 0.58, 0.125, -0.15, false],
-      [-0.30, 0.54, -0.14, -0.40, 0, 0.54, 0.58, 0.125, -0.15, false],
-      [0.0, 0.48, -0.27, -0.76, 0, 0.0, 0.56, 0.15, -0.14, false],
-      [0.18, 0.44, -0.25, -0.72, 0, -0.32, 0.50, 0.13, -0.13, false],
-      [-0.18, 0.44, -0.25, -0.72, 0, 0.32, 0.50, 0.13, -0.13, false],
-      [0.0, 0.30, -0.31, -1.08, 0, 0.0, 0.42, 0.15, -0.08, false]
+      // --- BACK CROWN VOLUMETRIC FULLNESS (Clean 360° golden hair silhouette from behind!) ---
+      [0.0, 0.62, -0.15, -0.42, 0, -0.06, 0.64, 0.145, 0.08, -0.18],
+      [0.16, 0.59, -0.14, -0.40, 0, -0.32, 0.60, 0.135, 0.12, -0.17],
+      [-0.16, 0.59, -0.14, -0.40, 0, 0.26, 0.60, 0.135, -0.06, -0.17],
+      [0.30, 0.51, -0.14, -0.38, 0, -0.58, 0.54, 0.125, 0.12, -0.15],
+      [-0.30, 0.51, -0.14, -0.38, 0, 0.54, 0.54, 0.125, -0.10, -0.15],
+      [0.0, 0.46, -0.26, -0.74, 0, 0.0, 0.52, 0.15, 0.04, -0.14],
+      [0.18, 0.42, -0.24, -0.70, 0, -0.32, 0.48, 0.13, 0.08, -0.13],
+      [-0.18, 0.42, -0.24, -0.70, 0, 0.32, 0.48, 0.13, -0.06, -0.13],
+      [0.0, 0.28, -0.30, -1.06, 0, 0.0, 0.40, 0.15, 0.0, -0.08]
     ];
-    gHair.forEach(([x, y, z, rx, ry, rz, len, w, curve, bright]) => {
-      const l = makeGoldPlume(len, w, curve, bright);
+    gHair.forEach(([x, y, z, rx, ry, rz, len, w, cxCurve, czCurve]) => {
+      const l = makeGoldPlume(len, w, cxCurve, czCurve);
       l.position.set(x, y, z);
       l.rotation.set(rx, ry, rz);
       head.add(l);
@@ -3062,33 +3102,45 @@ class CharacterModelFactory {
     torso.add(torsoMesh);
     extra.r6TorsoMesh = torsoMesh;
 
-    const pauldronGoldMain = new THREE.MeshPhongMaterial({
-      color: 0xf7c924,
-      emissive: 0x8a5800,
-      emissiveIntensity: 0.34,
-      specular: 0xfffde6,
-      shininess: 105
+    // REAL PBR CLEARCOAT GOLD MATERIALS (Reflects Studio Sky Environment Map like real polished gold!)
+    const pauldronGoldMain = new THREE.MeshPhysicalMaterial({
+      color: 0xffd22b,
+      emissive: 0x7a4e00,
+      emissiveIntensity: 0.20,
+      metalness: 0.72,
+      roughness: 0.20,
+      clearcoat: 0.90,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.45
     });
-    const pauldronGoldRim = new THREE.MeshPhongMaterial({
-      color: 0xd99a0e,
-      emissive: 0x6b3e00,
-      emissiveIntensity: 0.30,
-      specular: 0xfef08a,
-      shininess: 76
+    const pauldronGoldRim = new THREE.MeshPhysicalMaterial({
+      color: 0xd9960c,
+      emissive: 0x5c3600,
+      emissiveIntensity: 0.18,
+      metalness: 0.75,
+      roughness: 0.26,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 1.35
     });
-    const pauldronGoldSpike = new THREE.MeshPhongMaterial({
-      color: 0xffe44d,
-      emissive: 0x996a00,
-      emissiveIntensity: 0.36,
-      specular: 0xffffff,
-      shininess: 120
+    const pauldronGoldSpike = new THREE.MeshPhysicalMaterial({
+      color: 0xffe454,
+      emissive: 0x8a5e00,
+      emissiveIntensity: 0.22,
+      metalness: 0.70,
+      roughness: 0.16,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.10,
+      envMapIntensity: 1.55
     });
-    const navyArmorMat = new THREE.MeshPhongMaterial({
+    const navyArmorMat = new THREE.MeshPhysicalMaterial({
       color: 0x162038,
-      emissive: 0x0a1020,
-      emissiveIntensity: 0.25,
-      specular: 0x60a5fa,
-      shininess: 65
+      emissive: 0x090e1c,
+      emissiveIntensity: 0.18,
+      metalness: 0.60,
+      roughness: 0.28,
+      clearcoat: 0.65,
+      envMapIntensity: 1.25
     });
 
     // 3b. FORM 1 ONLY: REAL 3D SCULPTED EMBOSSED ARMOR PLATES ON CHEST & BACK (hides automatically in Form 2!)

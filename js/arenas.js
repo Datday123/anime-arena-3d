@@ -114,19 +114,23 @@ class ArenaBuilder {
     this.scene.fog = new THREE.FogExp2(0x8bb6cf, 0.0042);
     this.createSkyDome('#1e4e8c', '#6bb6d8', '#d7e9f2', false);
 
-    // Sun & Lighting
-    const hemi = this.addLight(new THREE.HemisphereLight(0xd9f2ff, 0x3b5347, 0.9));
+    // Sun, Sky Fill & Anime Rim Backlight (2048px soft shadows + glossy highlights!)
+    const hemi = this.addLight(new THREE.HemisphereLight(0xe0f5ff, 0x3b5347, 0.95));
     hemi.position.set(0, 80, 0);
-    const sun = this.addLight(new THREE.DirectionalLight(0xfff1d6, 1.35));
+    const sun = this.addLight(new THREE.DirectionalLight(0xfff4dc, 1.5));
     sun.position.set(45, 95, -50);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
     sun.shadow.camera.near = 10;
     sun.shadow.camera.far = 260;
     sun.shadow.camera.left = -75;
     sun.shadow.camera.right = 75;
     sun.shadow.camera.top = 75;
     sun.shadow.camera.bottom = -75;
+    // Crisp Anime Rim Backlight for gleaming armor & hair edge separation!
+    const rimLight = this.addLight(new THREE.DirectionalLight(0xbbeeff, 0.72));
+    rimLight.position.set(-55, 42, 65);
 
     // Glowing Sun disc
     const sunDisc = new THREE.Mesh(
@@ -160,11 +164,17 @@ class ArenaBuilder {
     waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
     waterTex.repeat.set(4, 4);
 
-    const waterMat = new THREE.MeshStandardMaterial({
+    // Glossy Reflective Water Surface with Procedural Ripple Bump & High IBL Env Reflection!
+    const waterMat = new THREE.MeshPhysicalMaterial({
       map: waterTex,
+      bumpMap: waterTex,
+      bumpScale: 0.14,
       color: 0x2692c4,
-      roughness: 0.16,
-      metalness: 0.35,
+      roughness: 0.09,
+      metalness: 0.28,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.65,
       transparent: true,
       opacity: 0.92
     });
@@ -172,6 +182,33 @@ class ArenaBuilder {
     water.rotation.x = -Math.PI / 2;
     water.receiveShadow = true;
     this.group.add(water);
+
+    // Drifting Sunlit Mist & Golden Light Motes across Final Valley!
+    const moteCount = 120;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      motePos[i * 3] = (Math.random() - 0.5) * 115;
+      motePos[i * 3 + 1] = 1 + Math.random() * 26;
+      motePos[i * 3 + 2] = (Math.random() - 0.5) * 115;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const motes = new THREE.Points(
+      moteGeo,
+      new THREE.PointsMaterial({ color: 0xfff8d6, size: 0.42, transparent: true, opacity: 0.65 })
+    );
+    this.group.add(motes);
+    this.updatables.push((dt, t) => {
+      waterTex.offset.x = t * 0.015;
+      waterTex.offset.y = Math.sin(t * 0.25) * 0.02;
+      const arr = moteGeo.attributes.position.array;
+      for (let i = 0; i < moteCount; i++) {
+        arr[i * 3 + 1] += dt * 0.55;
+        arr[i * 3] += Math.sin(t * 0.9 + i) * dt * 0.35;
+        if (arr[i * 3 + 1] > 28) arr[i * 3 + 1] = 1.0;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
+    });
 
     // Subtle riverbed beneath water
     const bed = new THREE.Mesh(
@@ -405,14 +442,18 @@ class ArenaBuilder {
 
     // Dramatic Storm-Sunset Lighting
     this.addLight(new THREE.HemisphereLight(0xffa463, 0x2a1419, 0.85));
-    const sun = this.addLight(new THREE.DirectionalLight(0xff9248, 1.45));
+    const sun = this.addLight(new THREE.DirectionalLight(0xffa458, 1.55));
     sun.position.set(-55, 72, -60);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
     sun.shadow.camera.left = -75;
     sun.shadow.camera.right = 75;
     sun.shadow.camera.top = 75;
     sun.shadow.camera.bottom = -75;
+    // Cool violet-blue rim backlight contrasting the fiery God Valley sky!
+    const gvRim = this.addLight(new THREE.DirectionalLight(0x93c5fd, 0.72));
+    gvRim.position.set(55, 40, 60);
 
     const lightningLight = this.addLight(new THREE.PointLight(0xa5f3fc, 0, 260));
     lightningLight.position.set(0, 95, -55);
@@ -430,8 +471,8 @@ class ArenaBuilder {
       fctx.fillRect(Math.random() * 512, Math.random() * 512, 6 + Math.random() * 14, 6 + Math.random() * 14);
     }
     // Glowing lava/battle cracks
-    fctx.strokeStyle = 'rgba(255,102,26,0.55)';
-    fctx.lineWidth = 2.5;
+    fctx.strokeStyle = 'rgba(255,102,26,0.68)';
+    fctx.lineWidth = 3.0;
     for (let c = 0; c < 14; c++) {
       fctx.beginPath();
       let cx = Math.random() * 512;
@@ -450,7 +491,14 @@ class ArenaBuilder {
 
     const plateau = new THREE.Mesh(
       new THREE.CylinderGeometry(64, 72, 10, 40),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.92 })
+      new THREE.MeshStandardMaterial({
+        map: floorTex,
+        bumpMap: floorTex,
+        bumpScale: 0.22,
+        roughness: 0.72,
+        metalness: 0.14,
+        envMapIntensity: 0.85
+      })
     );
     plateau.position.y = -5;
     plateau.receiveShadow = true;
@@ -555,30 +603,34 @@ class ArenaBuilder {
     this.scene.fog = new THREE.FogExp2(0x09162e, 0.0022);
     this.createSkyDome('#05091a', '#0f254a', '#1d4d7a', true);
 
-    // Crisp Celestial Lighting
-    this.addLight(new THREE.HemisphereLight(0xbbeeff, 0x2b1d52, 0.95));
-    const dir = this.addLight(new THREE.DirectionalLight(0xe0f7ff, 1.35));
+    // Crisp Celestial Lighting (2048px soft shadows + Anime Rim Backlight!)
+    this.addLight(new THREE.HemisphereLight(0xc8f2ff, 0x2b1d52, 1.0));
+    const dir = this.addLight(new THREE.DirectionalLight(0xe8f9ff, 1.5));
     dir.position.set(35, 85, 45);
     dir.castShadow = true;
-    dir.shadow.mapSize.set(1024, 1024);
+    dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.bias = -0.0004;
     dir.shadow.camera.left = -70;
     dir.shadow.camera.right = 70;
     dir.shadow.camera.top = 70;
     dir.shadow.camera.bottom = -70;
+    const glassRim = this.addLight(new THREE.DirectionalLight(0xfef08a, 0.65));
+    glassRim.position.set(-45, 38, -55);
 
     const underGlow = this.addLight(new THREE.PointLight(0x38bdf8, 1.4, 140));
     underGlow.position.set(0, -18, 0);
 
-    // TRANSPARENT GLASS ARENA FLOOR (Crystal clear so sky & clouds show right through!)
+    // TRANSPARENT GLASS ARENA FLOOR (Crystal mirror clearcoat + real IBL reflections!)
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0xb8f3ff,
       transparent: true,
-      opacity: 0.22,
-      roughness: 0.06,
-      metalness: 0.15,
-      reflectivity: 0.95,
+      opacity: 0.24,
+      roughness: 0.04,
+      metalness: 0.18,
+      reflectivity: 1.0,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 2.1,
       side: THREE.DoubleSide
     });
     const glassDisk = new THREE.Mesh(new THREE.CylinderGeometry(this.radius, this.radius, 0.45, 64), glassMat);
