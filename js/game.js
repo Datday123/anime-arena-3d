@@ -104,6 +104,18 @@ class AnimeArenaGame {
     this._loadingFadeTimeout = null;
     this._loadingTipIndex = 0;
 
+    // Sparking! ZERO Character Select & Real 3D Base Portrait Cache
+    this.charSelectOpen = false;
+    this.activePickSlot = 'p1';
+    this.selectedMenuMode = 'solo';
+    this.basePortraits = {};
+    this._refreshedObjPortraits = new Set();
+    this._isSnapshottingPortrait = false;
+    this.previewFighters = [];
+    this.previewSwapFlashes = [];
+    this.previewStageGroup = new THREE.Group();
+    this.scene.add(this.previewStageGroup);
+
     // Preview background arena + iconic planted Hero Sword while on Title Screen
     this.arena.build(this.selectedArena);
     this.titleSwordGroup = null;
@@ -512,6 +524,323 @@ class AnimeArenaGame {
   }
 
   // ============================================================
+  // SPARKING! ZERO 3D BASE-FORM PORTRAIT SNAPSHOTTER & SHOWCASE STAGE
+  // ============================================================
+  ensureBasePortraits() {
+    const needed = Object.keys(window.AnimeArena.CHARACTERS).concat(['dummy']);
+    const missing = needed.filter((id) => !this.basePortraits[id]);
+    if (missing.length === 0) return;
+    this.generateBasePortraits(missing);
+  }
+
+  generateBasePortraits(charIds, hydratedVisualsMap) {
+    const ids = charIds || Object.keys(window.AnimeArena.CHARACTERS).concat(['dummy']);
+    const size = 256;
+    const rt = new THREE.WebGLRenderTarget(size, size, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType
+    });
+    rt.texture.encoding = THREE.sRGBEncoding;
+    if ('colorSpace' in rt.texture && THREE.SRGBColorSpace) {
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+    }
+
+    const miniScene = new THREE.Scene();
+    if (this.scene.environment) {
+      miniScene.environment = this.scene.environment;
+    }
+    const hemi = new THREE.HemisphereLight(0x9ed4ff, 0x3b4a36, 0.65);
+    miniScene.add(hemi);
+    const keyLight = new THREE.DirectionalLight(0xfff4dc, 1.05);
+    keyLight.position.set(2.4, 4.2, 4.6);
+    miniScene.add(keyLight);
+    const coolRim = new THREE.DirectionalLight(0x38bdf8, 0.78);
+    coolRim.position.set(-3.4, 3.0, -3.0);
+    miniScene.add(coolRim);
+    const warmRim = new THREE.DirectionalLight(0xfb923c, 0.68);
+    warmRim.position.set(3.4, 2.5, -3.0);
+    miniScene.add(warmRim);
+
+    const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
+    const pixels = new Uint8Array(size * size * 4);
+    const scratchCanvas = document.createElement('canvas');
+    scratchCanvas.width = size;
+    scratchCanvas.height = size;
+    const scratchCtx = scratchCanvas.getContext('2d');
+    const imgData = scratchCtx.createImageData(size, size);
+
+    const finalCanvas = document.createElement('canvas');
+    finalCanvas.width = size;
+    finalCanvas.height = size;
+    const finalCtx = finalCanvas.getContext('2d');
+
+    const prevRT = this.renderer.getRenderTarget();
+    const prevClearColor = new THREE.Color();
+    this.renderer.getClearColor(prevClearColor);
+    const prevClearAlpha = this.renderer.getClearAlpha();
+    const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
+
+    try {
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.setRenderTarget(rt);
+      this.renderer.setClearColor(0x000000, 0);
+
+      for (const charId of ids) {
+        if (!hydratedVisualsMap && this.basePortraits[charId]) continue;
+        const visual = (hydratedVisualsMap && hydratedVisualsMap[charId])
+          ? hydratedVisualsMap[charId]
+          : window.AnimeArena.modelFactory.createFighterVisual(charId, false, null);
+        if (typeof window.AnimeArena.modelFactory.applyFormVisual === 'function') {
+          window.AnimeArena.modelFactory.applyFormVisual(visual, 0);
+        }
+        if (visual && typeof visual.setFaceExpression === 'function') {
+          visual.setFaceExpression('idle');
+        }
+
+        visual.root.position.set(0, 0, 0);
+        visual.root.rotation.set(0, charId === 'dummy' ? -0.18 : -0.22, 0);
+        miniScene.add(visual.root);
+
+        if (charId === 'dummy') {
+          cam.position.set(0, 2.22, 3.05);
+          cam.lookAt(0, 2.08, 0);
+        } else {
+          cam.position.set(0, 2.38, 2.52);
+          cam.lookAt(0, 2.24, 0);
+        }
+        cam.updateMatrixWorld();
+
+        this.renderer.clear(true, true, true);
+        this.renderer.render(miniScene, cam);
+        this.renderer.readRenderTargetPixels(rt, 0, 0, size, size, pixels);
+
+        miniScene.remove(visual.root);
+
+        // Flip bottom-up WebGL readback vertically so portrait is 100% right-side up
+        const rowBytes = size * 4;
+        for (let y = 0; y < size; y++) {
+          const srcOffset = y * rowBytes;
+          const dstOffset = (size - 1 - y) * rowBytes;
+          imgData.data.set(pixels.subarray(srcOffset, srcOffset + rowBytes), dstOffset);
+        }
+        scratchCtx.putImageData(imgData, 0, 0);
+
+        // Composite over sleek Sparking! ZERO character-accented radial backdrop
+        const ch = window.AnimeArena.CHARACTERS[charId];
+        const accent = (ch && ch.themeColor) ? ch.themeColor : '#4ade80';
+        const grad = finalCtx.createRadialGradient(size * 0.5, size * 0.36, 12, size * 0.5, size * 0.52, size * 0.72);
+        grad.addColorStop(0.0, accent);
+        grad.addColorStop(0.42, '#16213c');
+        grad.addColorStop(1.0, '#070b16');
+        finalCtx.clearRect(0, 0, size, size);
+        finalCtx.fillStyle = grad;
+        finalCtx.fillRect(0, 0, size, size);
+
+        // Subtle diagonal anime speed accent line
+        finalCtx.save();
+        finalCtx.globalAlpha = 0.16;
+        finalCtx.fillStyle = '#ffffff';
+        finalCtx.beginPath();
+        finalCtx.moveTo(size * 0.12, size);
+        finalCtx.lineTo(size * 0.36, 0);
+        finalCtx.lineTo(size * 0.44, 0);
+        finalCtx.lineTo(size * 0.2, size);
+        finalCtx.closePath();
+        finalCtx.fill();
+        finalCtx.restore();
+
+        finalCtx.drawImage(scratchCanvas, 0, 0);
+        this.basePortraits[charId] = finalCanvas.toDataURL('image/png');
+      }
+    } catch (err) {
+      console.warn('[AnimeArena] Base portrait snapshot failed:', err);
+    } finally {
+      this.renderer.setRenderTarget(prevRT);
+      this.renderer.setClearColor(prevClearColor, prevClearAlpha);
+      this.renderer.shadowMap.autoUpdate = prevShadowAuto;
+      rt.dispose();
+    }
+  }
+
+  applyPortraitToDOM(charId) {
+    const src = this.basePortraits[charId];
+    if (!src) return;
+    document.querySelectorAll(`#roster-grid .sz-char-card[data-char-id="${charId}"] .sz-card-portrait`).forEach((img) => {
+      img.src = src;
+    });
+    if (this.selectedP1Char === charId) {
+      const p1Preview = document.getElementById('preview-p1-img');
+      if (p1Preview) p1Preview.src = src;
+    }
+    if (this.selectedMenuMode !== 'training' && this.selectedP2Char === charId) {
+      const p2Preview = document.getElementById('preview-p2-img');
+      if (p2Preview) p2Preview.src = src;
+    }
+    if (this.localPlayer && this.localPlayer.charId === charId) {
+      const p1Hud = document.getElementById('p1-hud-portrait');
+      if (p1Hud) p1Hud.src = src;
+    }
+    if (this.remotePlayer && this.remotePlayer.charId === charId) {
+      const p2Hud = document.getElementById('p2-hud-portrait');
+      if (p2Hud) p2Hud.src = src;
+    }
+  }
+
+  async refreshBasePortraitAsync(charId) {
+    if (!charId || this._isSnapshottingPortrait) return;
+    this._isSnapshottingPortrait = true;
+    try {
+      const visual = window.AnimeArena.modelFactory.createFighterVisual(charId, false, null);
+      if (typeof window.AnimeArena.modelFactory.whenAssetsReady === 'function') {
+        await window.AnimeArena.modelFactory.whenAssetsReady();
+      }
+      // Allow async Promise.all .then() attachment & diffuse PNG uploads to complete cleanly
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      this.generateBasePortraits([charId], { [charId]: visual });
+      this.applyPortraitToDOM(charId);
+    } catch (err) {
+      console.warn('[AnimeArena] Async portrait refresh failed for', charId, err);
+    } finally {
+      this._isSnapshottingPortrait = false;
+    }
+  }
+
+  clearCharacterPreviewStage() {
+    while (this.previewStageGroup.children.length > 0) {
+      const obj = this.previewStageGroup.children[0];
+      this.previewStageGroup.remove(obj);
+    }
+    this.previewFighters = [];
+    this.previewSwapFlashes = [];
+  }
+
+  spawnPreviewSwapFlash(x, z, colorHex) {
+    const ringGeo = new THREE.RingGeometry(0.45, 0.92, 36);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: colorHex || 0xfde047,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const mesh = new THREE.Mesh(ringGeo, ringMat);
+    mesh.position.set(x, 0.08, z);
+    this.previewStageGroup.add(mesh);
+    this.previewSwapFlashes.push({ mesh, life: 0.38, maxLife: 0.38 });
+  }
+
+  updateCharacterPreviewStage(flashSlot) {
+    this.clearCharacterPreviewStage();
+    if (!this.charSelectOpen || this.inMatch) return;
+
+    const specs = [];
+    if (this.selectedMenuMode === 'solo') {
+      specs.push({ slot: 'p1', charId: this.selectedP1Char, x: -1.35, z: 0.15, yaw: 0.26, accent: 0x38bdf8 });
+      specs.push({ slot: 'p2', charId: this.selectedP2Char, x: 1.35, z: 0.15, yaw: -0.26, accent: 0xf97316 });
+    } else if (this.selectedMenuMode === 'training') {
+      specs.push({ slot: 'p1', charId: this.selectedP1Char, x: -1.25, z: 0.15, yaw: 0.24, accent: 0x38bdf8 });
+      specs.push({ slot: 'p2', charId: 'dummy', x: 1.45, z: -0.05, yaw: -0.24, accent: 0x4ade80 });
+    } else {
+      specs.push({ slot: 'p1', charId: this.selectedP1Char, x: 0.0, z: 0.2, yaw: 0.14, accent: 0x38bdf8 });
+    }
+
+    specs.forEach((sp) => {
+      const visual = window.AnimeArena.modelFactory.createFighterVisual(sp.charId, false, null);
+      if (typeof window.AnimeArena.modelFactory.applyFormVisual === 'function') {
+        window.AnimeArena.modelFactory.applyFormVisual(visual, 0);
+      }
+      if (visual && typeof visual.setFaceExpression === 'function') {
+        visual.setFaceExpression('idle');
+      }
+      visual.root.position.set(sp.x, 0, sp.z);
+      visual.root.rotation.set(0, sp.yaw, 0);
+      this.previewStageGroup.add(visual.root);
+
+      // Sleek Sparking! ZERO glowing circular pedestal aura under each preview fighter
+      const pedRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.82, 1.02, 40),
+        new THREE.MeshBasicMaterial({
+          color: sp.accent,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false
+        })
+      );
+      pedRing.rotation.x = -Math.PI / 2;
+      pedRing.position.set(sp.x, 0.04, sp.z);
+      this.previewStageGroup.add(pedRing);
+
+      const dummyState = {
+        charId: sp.charId,
+        isDummy: sp.charId === 'dummy',
+        anim: 'idle',
+        animTimer: 0,
+        stunTimer: 0,
+        blocking: false,
+        charging: false,
+        onGround: true,
+        hp: 1000,
+        maxHp: 1000,
+        formIndex: 0,
+        gilgameshImmortalTimer: 0,
+        vel: new THREE.Vector3()
+      };
+      this.previewFighters.push({
+        slot: sp.slot,
+        charId: sp.charId,
+        visual,
+        fighterDummy: dummyState,
+        pedRing,
+        baseYaw: sp.yaw
+      });
+
+      if (flashSlot === sp.slot || flashSlot === 'both') {
+        this.spawnPreviewSwapFlash(sp.x, sp.z, sp.slot === 'p1' ? 0xfde047 : 0xfb923c);
+      }
+    });
+  }
+
+  updateCharacterPreviewAnim(dt) {
+    if (!this.charSelectOpen || this.inMatch) return;
+    const t = this.elapsed;
+    for (let i = 0; i < this.previewFighters.length; i++) {
+      const pf = this.previewFighters[i];
+      if (pf.visual) {
+        window.AnimeArena.modelFactory.animateFighter(pf.visual, pf.fighterDummy, dt, t);
+        pf.visual.root.rotation.y = pf.baseYaw + Math.sin(t * 0.75 + i * 1.8) * 0.07;
+      }
+      if (pf.pedRing) {
+        pf.pedRing.rotation.z += dt * (pf.slot === 'p1' ? 0.55 : -0.55);
+        const pulse = 0.96 + Math.sin(t * 2.6 + i) * 0.04;
+        pf.pedRing.scale.set(pulse, pulse, 1);
+      }
+    }
+    for (let i = this.previewSwapFlashes.length - 1; i >= 0; i--) {
+      const fl = this.previewSwapFlashes[i];
+      fl.life -= dt;
+      if (fl.life <= 0) {
+        this.previewStageGroup.remove(fl.mesh);
+        if (fl.mesh.geometry) fl.mesh.geometry.dispose();
+        if (fl.mesh.material) fl.mesh.material.dispose();
+        this.previewSwapFlashes.splice(i, 1);
+      } else {
+        const p = 1 - fl.life / fl.maxLife;
+        const s = 1 + p * 2.4;
+        fl.mesh.scale.set(s, s, 1);
+        fl.mesh.material.opacity = (1 - p) * 0.9;
+      }
+    }
+  }
+
+  // ============================================================
   // FIGHTER CREATION & MATCH LIFECYCLE
   // ============================================================
   createFighter(charId, spawnPos, yaw, isLocal) {
@@ -666,12 +995,15 @@ class AnimeArenaGame {
     this._lastP1HpPct = 100;
     this._lastP2HpPct = 100;
 
-    // Hide Title Screen, Modals & Planted Hero Sword immediately
+    // Hide Title Screen, Character Select Stage, Modals & Planted Hero Sword immediately
+    this.charSelectOpen = false;
+    this.clearCharacterPreviewStage();
     this.closeMenuPanels();
     this.setTitleBackdropVisible(false);
     document.getElementById('menu-overlay').classList.add('hidden');
     document.getElementById('ko-overlay').classList.add('hidden');
 
+    this.ensureBasePortraits();
     this.combat.clear();
     this.clearFighters();
     this.arena.build(arenaId);
@@ -1156,6 +1488,16 @@ class AnimeArenaGame {
 
   updateCamera(dt) {
     if (!this.inMatch || !this.localPlayer) {
+      if (this.charSelectOpen) {
+        // Hero-lit Sparking! ZERO Character Showcase camera framing full Base fighter(s)
+        // cleanly in the open upper ~64% above the bottom horizontal roster dock!
+        this.previewAngle += dt * 0.42;
+        const swayX = Math.sin(this.previewAngle * 0.65) * 0.38;
+        const swayY = Math.sin(this.previewAngle * 0.9) * 0.06;
+        this.camera.position.set(swayX, 2.02 + swayY, 5.85);
+        this.camera.lookAt(0, 1.12, 0.1);
+        return;
+      }
       // Sweeping cinematic low golden-hour camera framing the planted Hero Sword on center-right
       // while the left-aligned AAA Title Menu floats cleanly over open sunlit meadow & sky!
       this.previewAngle += dt * 0.24;
@@ -1343,22 +1685,27 @@ class AnimeArenaGame {
     const startBtn = document.getElementById('btn-start-online');
     const peerInfo = document.getElementById('online-peer-info');
     if (!startBtn || !peerInfo) return;
+    const setStartText = (txt) => {
+      const inner = startBtn.querySelector('.sz-unskew');
+      if (inner) inner.textContent = txt;
+      else startBtn.textContent = txt;
+    };
     if (this.net.connected) {
       const oppName = (window.AnimeArena.CHARACTERS[this.remoteChar] || {}).name || 'Đối thủ';
       peerInfo.textContent = `Đối thủ Online đã sẵn sàng — Nhân vật: ${oppName}`;
       peerInfo.style.color = '#4ade80';
       if (this.net.role === 'host') {
         startBtn.disabled = false;
-        startBtn.textContent = '⚔️ BẮT ĐẦU TRẬN ONLINE!';
+        setStartText('BẮT ĐẦU ONLINE!');
       } else {
         startBtn.disabled = true;
-        startBtn.textContent = '⏳ Chờ Chủ Phòng Bắt Đầu...';
+        setStartText('CHỜ CHỦ PHÒNG...');
       }
     } else {
       peerInfo.textContent = 'Chưa có đối thủ kết nối vào phòng.';
       peerInfo.style.color = '#94a3b8';
       startBtn.disabled = true;
-      startBtn.textContent = 'Chờ Bạn Bè Vào Phòng...';
+      setStartText('CHỜ ĐỐI THỦ...');
     }
   }
 
@@ -1566,9 +1913,15 @@ class AnimeArenaGame {
     orbBtn.classList.toggle('rage-max', isMaxed);
   }
 
+  formatCompactFormBadge(badgeText) {
+    const clean = String(badgeText || 'BASE').replace(/\s*\(.*?\)\s*/g, '').trim();
+    return clean.length > 13 ? clean.slice(0, 13) : clean;
+  }
+
   updateHUDNames() {
+    this.ensureBasePortraits();
     const f1 = window.AnimeArena.getFighterFormData(this.localPlayer.charId, this.localPlayer.formIndex);
-    const f2 = this.remotePlayer.isDummy ? { badge: 'HÌNH NHÂN TEST' } : window.AnimeArena.getFighterFormData(this.remotePlayer.charId, this.remotePlayer.formIndex);
+    const f2 = this.remotePlayer.isDummy ? { badge: 'DUMMY' } : window.AnimeArena.getFighterFormData(this.remotePlayer.charId, this.remotePlayer.formIndex);
     document.getElementById('p1-name').textContent = `${this.localPlayer.config.name} (Bạn)`;
     document.getElementById('p1-series').textContent = this.localPlayer.config.forms ? f1.badge : this.localPlayer.config.seriesTag;
     document.getElementById('p2-name').textContent = this.remotePlayer.isDummy
@@ -1577,6 +1930,37 @@ class AnimeArenaGame {
     document.getElementById('p2-series').textContent = this.remotePlayer.isDummy
       ? 'HÌNH NHÂN TEST'
       : (this.remotePlayer.config.forms ? f2.badge : this.remotePlayer.config.seriesTag);
+
+    // Sparking! ZERO Hexagonal Base-Form Portrait Medallions & Form Badges
+    const p1Portrait = document.getElementById('p1-hud-portrait');
+    const p2Portrait = document.getElementById('p2-hud-portrait');
+    if (p1Portrait && this.basePortraits[this.localPlayer.charId]) {
+      p1Portrait.src = this.basePortraits[this.localPlayer.charId];
+    }
+    if (p2Portrait && this.basePortraits[this.remotePlayer.charId]) {
+      p2Portrait.src = this.basePortraits[this.remotePlayer.charId];
+    }
+    const p1FormBadge = document.getElementById('p1-form-badge');
+    const p2FormBadge = document.getElementById('p2-form-badge');
+    if (p1FormBadge) {
+      p1FormBadge.textContent = this.localPlayer.config.forms
+        ? this.formatCompactFormBadge(f1.badge)
+        : 'BASE';
+    }
+    if (p2FormBadge) {
+      p2FormBadge.textContent = this.remotePlayer.isDummy
+        ? 'DUMMY'
+        : (this.remotePlayer.config.forms ? this.formatCompactFormBadge(f2.badge) : 'BASE');
+    }
+  }
+
+  updateSparkingPips(containerId, selector, litCount) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const nodes = el.querySelectorAll(selector);
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].classList.toggle('lit', i < litCount);
+    }
   }
 
   updateHUD(dt, dtVisual) {
@@ -1628,14 +2012,28 @@ class AnimeArenaGame {
     const p1TrailEl = document.getElementById('p1-hp-trail');
     if (p1TrailEl) p1TrailEl.style.width = `${this.p1HpTrailPct.toFixed(2)}%`;
     document.getElementById('p1-hp-text').textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp}`;
-    document.getElementById('p1-en-bar').style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
+    const p1EnRatio = Math.max(0, Math.min(1, p1.energy / Math.max(1, p1.maxEnergy)));
+    const p1EnBar = document.getElementById('p1-en-bar');
+    p1EnBar.style.width = `${(p1EnRatio * 100).toFixed(1)}%`;
+    p1EnBar.classList.toggle('ki-sparking', p1EnRatio >= 0.8);
     document.getElementById('p1-en-text').textContent = `${Math.floor(p1.energy)} / ${p1.maxEnergy}`;
 
     document.getElementById('p2-hp-bar').style.width = `${p2Pct.toFixed(2)}%`;
     const p2TrailEl = document.getElementById('p2-hp-trail');
     if (p2TrailEl) p2TrailEl.style.width = `${this.p2HpTrailPct.toFixed(2)}%`;
     document.getElementById('p2-hp-text').textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp}`;
-    document.getElementById('p2-en-bar').style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
+    const p2EnRatio = Math.max(0, Math.min(1, p2.energy / Math.max(1, p2.maxEnergy)));
+    const p2EnBar = document.getElementById('p2-en-bar');
+    p2EnBar.style.width = `${(p2EnRatio * 100).toFixed(1)}%`;
+    p2EnBar.classList.toggle('ki-sparking', p2EnRatio >= 0.8);
+
+    // Sparking! ZERO HP Stock Pips (4 bars) & 5-Pip Ki Stock Diamonds
+    const p1HpStocks = p1.hp <= 0 ? 0 : Math.ceil((p1Pct / 100) * 4);
+    const p2HpStocks = p2.hp <= 0 ? 0 : Math.ceil((p2Pct / 100) * 4);
+    this.updateSparkingPips('p1-hp-stocks', '.sz-hp-stock', p1HpStocks);
+    this.updateSparkingPips('p2-hp-stocks', '.sz-hp-stock', p2HpStocks);
+    this.updateSparkingPips('p1-stock-pips', '.sz-stock-pip', Math.min(5, Math.floor(p1.energy / 20)));
+    this.updateSparkingPips('p2-stock-pips', '.sz-stock-pip', Math.min(5, Math.floor(p2.energy / 20)));
 
     // Combo Counter
     const comboEl = document.getElementById('combo-counter');
@@ -1720,6 +2118,11 @@ class AnimeArenaGame {
   // ============================================================
   switchMenuTab(target) {
     const tabName = target || 'solo';
+    this.selectedMenuMode = tabName;
+    if (tabName !== 'solo') {
+      this.activePickSlot = 'p1';
+    }
+
     document.querySelectorAll('.mode-tab').forEach((t) => {
       t.classList.toggle('active', t.dataset.tab === tabName);
     });
@@ -1729,31 +2132,129 @@ class AnimeArenaGame {
     if (soloPanel) soloPanel.classList.toggle('hidden', tabName !== 'solo');
     if (trainingPanel) trainingPanel.classList.toggle('hidden', tabName !== 'training');
     if (onlinePanel) onlinePanel.classList.toggle('hidden', tabName !== 'online');
+
+    // Show the active Sparking! ZERO Launch CTA on the bottom-right dock
+    const btnSolo = document.getElementById('btn-start-solo');
+    const btnTrain = document.getElementById('btn-start-training');
+    const btnOnline = document.getElementById('btn-start-online');
+    if (btnSolo) btnSolo.classList.toggle('hidden', tabName !== 'solo');
+    if (btnTrain) btnTrain.classList.toggle('hidden', tabName !== 'training');
+    if (btnOnline) btnOnline.classList.toggle('hidden', tabName !== 'online');
+
+    // Keep right-hand P2 preview card visible in Solo & Training; hide in Online so online drawer has clean space
+    const p2Card = document.getElementById('preview-p2-card');
+    if (p2Card) p2Card.classList.toggle('hidden', tabName === 'online');
+
+    this.renderCharacterGrids();
+    this.updatePreviewInfoCards();
+    if (this.charSelectOpen && !this.inMatch) {
+      this.updateCharacterPreviewStage('both');
+    }
   }
 
   openMenuPanel(tabName) {
     window.AnimeArena.sound.play('ui');
-    this.switchMenuTab(tabName || 'solo');
+    this.charSelectOpen = true;
+    this.setTitleBackdropVisible(false);
+    this.ensureBasePortraits();
+
     const optModal = document.getElementById('options-modal');
     if (optModal) optModal.classList.add('hidden');
+    const titleLayer = document.getElementById('title-screen-layer');
+    if (titleLayer) titleLayer.classList.add('hidden');
     const panelModal = document.getElementById('menu-panel-modal');
     if (panelModal) panelModal.classList.remove('hidden');
+
+    this.switchMenuTab(tabName || 'solo');
   }
 
   openOptionsModal() {
     window.AnimeArena.sound.play('ui');
+    this.charSelectOpen = false;
+    this.clearCharacterPreviewStage();
     const panelModal = document.getElementById('menu-panel-modal');
     if (panelModal) panelModal.classList.add('hidden');
+    const titleLayer = document.getElementById('title-screen-layer');
+    if (titleLayer) titleLayer.classList.remove('hidden');
+    this.setTitleBackdropVisible(true);
     this.syncOptionsUI();
     const optModal = document.getElementById('options-modal');
     if (optModal) optModal.classList.remove('hidden');
   }
 
   closeMenuPanels() {
+    this.charSelectOpen = false;
+    this.clearCharacterPreviewStage();
     const panelModal = document.getElementById('menu-panel-modal');
     const optModal = document.getElementById('options-modal');
+    const titleLayer = document.getElementById('title-screen-layer');
     if (panelModal) panelModal.classList.add('hidden');
     if (optModal) optModal.classList.add('hidden');
+    if (!this.inMatch) {
+      if (titleLayer) titleLayer.classList.remove('hidden');
+      this.setTitleBackdropVisible(true);
+    }
+  }
+
+  setActivePickSlot(slot) {
+    if (this.selectedMenuMode !== 'solo') {
+      this.activePickSlot = 'p1';
+    } else {
+      this.activePickSlot = slot === 'p2' ? 'p2' : 'p1';
+    }
+    this.updatePreviewInfoCards();
+  }
+
+  updatePreviewInfoCards() {
+    this.ensureBasePortraits();
+    const p1Cfg = window.AnimeArena.CHARACTERS[this.selectedP1Char] || window.AnimeArena.CHARACTERS.goku;
+    const isTraining = this.selectedMenuMode === 'training';
+    const p2Id = isTraining ? 'dummy' : this.selectedP2Char;
+    const p2Cfg = isTraining
+      ? { id: 'dummy', name: 'Người Rơm Tập Luyện', seriesTag: 'TRAINING DUMMY', stats: { maxHp: 5000, baseDamage: 0, speed: 0 } }
+      : (window.AnimeArena.CHARACTERS[p2Id] || window.AnimeArena.CHARACTERS.naruto);
+
+    const fillCard = (prefix, cfg, charId, baseTagText) => {
+      const img = document.getElementById(`preview-${prefix}-img`);
+      const series = document.getElementById(`preview-${prefix}-series`);
+      const name = document.getElementById(`preview-${prefix}-name`);
+      const baseTag = document.getElementById(`preview-${prefix}-base-tag`);
+      const hpBar = document.getElementById(`preview-${prefix}-hp`);
+      const atkBar = document.getElementById(`preview-${prefix}-atk`);
+      const spdBar = document.getElementById(`preview-${prefix}-spd`);
+
+      if (img && this.basePortraits[charId]) img.src = this.basePortraits[charId];
+      if (series) series.textContent = cfg.seriesTag || 'FIGHTER';
+      if (name) name.textContent = cfg.name;
+      if (baseTag) baseTag.textContent = baseTagText;
+
+      const hpPct = charId === 'dummy' ? 100 : Math.max(25, Math.min(100, Math.round((cfg.stats.maxHp / 1320) * 100)));
+      const atkPct = charId === 'dummy' ? 12 : Math.max(25, Math.min(100, Math.round((cfg.stats.baseDamage / 46) * 100)));
+      const spdPct = charId === 'dummy' ? 12 : Math.max(25, Math.min(100, Math.round((cfg.stats.speed / 15.8) * 100)));
+      if (hpBar) hpBar.style.width = `${hpPct}%`;
+      if (atkBar) atkBar.style.width = `${atkPct}%`;
+      if (spdBar) spdBar.style.width = `${spdPct}%`;
+    };
+
+    fillCard('p1', p1Cfg, this.selectedP1Char, 'DẠNG BASE');
+    fillCard('p2', p2Cfg, p2Id, isTraining ? 'NGƯỜI RƠM' : 'DẠNG BASE');
+
+    const btnP1 = document.getElementById('btn-pick-p1');
+    const btnP2 = document.getElementById('btn-pick-p2');
+    const cardP1 = document.getElementById('preview-p1-card');
+    const cardP2 = document.getElementById('preview-p2-card');
+    const p1Active = this.activePickSlot === 'p1' || this.selectedMenuMode !== 'solo';
+    const p2Active = this.selectedMenuMode === 'solo' && this.activePickSlot === 'p2';
+
+    if (btnP1) btnP1.classList.toggle('is-active', p1Active);
+    if (cardP1) cardP1.classList.toggle('is-picking', p1Active);
+    if (btnP2) {
+      btnP2.classList.toggle('is-active', p2Active);
+      btnP2.disabled = isTraining;
+      const lbl = btnP2.querySelector('.sz-unskew');
+      if (lbl) lbl.textContent = isTraining ? 'P2 • NGƯỜI RƠM' : 'P2 • ĐỐI THỦ';
+    }
+    if (cardP2) cardP2.classList.toggle('is-picking', p2Active);
   }
 
   syncAudioUI() {
@@ -1786,8 +2287,20 @@ class AnimeArenaGame {
 
   bindUI() {
     this.renderCharacterGrids();
+    this.updatePreviewInfoCards();
     this.renderArenaGrid();
     this.syncOptionsUI();
+
+    // Auto-refresh Base portraits once async Roblox Studio .obj/.mtl/.png accessories finish loading
+    window.addEventListener('anime-assets-ready', (e) => {
+      if (this._isSnapshottingPortrait) return;
+      const charId = (e && e.detail && e.detail.charId) ? e.detail.charId : 'gilgamesh';
+      if (this._refreshedObjPortraits.has(charId)) return;
+      this._refreshedObjPortraits.add(charId);
+      setTimeout(() => {
+        this.refreshBasePortraitAsync(charId);
+      }, 90);
+    });
 
     // AAA Title Screen Left Navigation
     const navPlay = document.getElementById('nav-play');
@@ -1855,6 +2368,23 @@ class AnimeArenaGame {
         this.camModeIndex = Math.max(0, Math.min(CAMERA_MODES.length - 1, Number(e.target.value) || 0));
         this.camOffsetYaw = 0;
         this.updateCameraBadge();
+      });
+    }
+
+    // Sparking! ZERO P1/P2 Slot Pick Toggles
+    const btnPickP1 = document.getElementById('btn-pick-p1');
+    const btnPickP2 = document.getElementById('btn-pick-p2');
+    if (btnPickP1) {
+      btnPickP1.addEventListener('click', () => {
+        window.AnimeArena.sound.play('ui');
+        this.setActivePickSlot('p1');
+      });
+    }
+    if (btnPickP2) {
+      btnPickP2.addEventListener('click', () => {
+        if (this.selectedMenuMode !== 'solo') return;
+        window.AnimeArena.sound.play('ui');
+        this.setActivePickSlot('p2');
       });
     }
 
@@ -1960,49 +2490,49 @@ class AnimeArenaGame {
   }
 
   renderCharacterGrids() {
-    const chars = Object.values(window.AnimeArena.CHARACTERS);
-    const p1Grid = document.getElementById('p1-char-grid');
-    const p2Grid = document.getElementById('p2-char-grid');
-    p1Grid.innerHTML = '';
-    p2Grid.innerHTML = '';
+    const rosterGrid = document.getElementById('roster-grid');
+    if (!rosterGrid) return;
+    this.ensureBasePortraits();
 
-    const makeCard = (ch, isSelected, onClick) => {
-      const form0 = window.AnimeArena.getFighterFormData(ch.id, 0);
-      const card = document.createElement('div');
-      card.className = `char-card ${isSelected ? 'selected' : ''}`;
+    const chars = Object.values(window.AnimeArena.CHARACTERS);
+    rosterGrid.innerHTML = '';
+
+    chars.forEach((ch) => {
+      const isP1 = ch.id === this.selectedP1Char;
+      const isP2 = this.selectedMenuMode === 'solo' && ch.id === this.selectedP2Char;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `sz-char-card ${isP1 ? 'selected-p1' : ''} ${isP2 ? 'selected-p2' : ''}`;
+      card.dataset.charId = ch.id;
       card.style.setProperty('--accent', ch.themeColor);
-      const formNote = ch.forms
-        ? `<span class="form-tag">⚡ [F] ${ch.forms.slice(1).map((f) => f.badge.split(' ')[0] + (f.badge.split(' ')[1] ? ' ' + f.badge.split(' ')[1] : '')).join(' → ')}</span>`
-        : (ch.fAbility === 'summon_shadow_commander'
-          ? '<span class="form-tag">👤 [F] Triệu hồi Igris & Beru (50 EN)</span>'
-          : (ch.passive === 'gilgamesh_immortal_oneshot' ? '<span class="form-tag passive-tag">👑 HP≤30%: Bất Tử 10s + Tất Sát</span>' : ''));
+      const portraitSrc = this.basePortraits[ch.id] || '';
       card.innerHTML = `
-        <div class="char-series">${ch.seriesTag}</div>
-        <div class="char-name">${ch.name}</div>
-        <div class="char-title">${ch.title}</div>
-        <div class="char-skills-preview">
-          ${formNote}
-          <span>[1] ${form0.skills[0].shortName}</span>
-          <span>[6] ${form0.skills[5].shortName}</span>
+        <div class="sz-card-inner">
+          ${isP1 ? '<span class="sz-pick-badge p1-badge">P1</span>' : ''}
+          ${isP2 ? '<span class="sz-pick-badge p2-badge">P2</span>' : ''}
+          <img class="sz-card-portrait" src="${portraitSrc}" alt="${ch.name}" />
+          <div class="sz-card-meta">
+            <div class="sz-card-series">${ch.seriesTag}</div>
+            <div class="sz-card-name">${ch.name}</div>
+          </div>
         </div>
       `;
       card.addEventListener('click', () => {
         window.AnimeArena.sound.play('ui');
-        onClick();
+        if (this.selectedMenuMode === 'solo' && this.activePickSlot === 'p2') {
+          this.selectedP2Char = ch.id;
+          this.renderCharacterGrids();
+          this.updatePreviewInfoCards();
+          this.updateCharacterPreviewStage('p2');
+        } else {
+          this.selectedP1Char = ch.id;
+          this.renderCharacterGrids();
+          this.updatePreviewInfoCards();
+          this.updateCharacterPreviewStage('p1');
+          if (this.net.connected) this.net.sendLobby(this.selectedP1Char, this.selectedArena, true);
+        }
       });
-      return card;
-    };
-
-    chars.forEach((ch) => {
-      p1Grid.appendChild(makeCard(ch, ch.id === this.selectedP1Char, () => {
-        this.selectedP1Char = ch.id;
-        this.renderCharacterGrids();
-        if (this.net.connected) this.net.sendLobby(this.selectedP1Char, this.selectedArena, true);
-      }));
-      p2Grid.appendChild(makeCard(ch, ch.id === this.selectedP2Char, () => {
-        this.selectedP2Char = ch.id;
-        this.renderCharacterGrids();
-      }));
+      rosterGrid.appendChild(card);
     });
   }
 
@@ -2125,7 +2655,11 @@ class AnimeArenaGame {
         }
       }
     } else {
-      this.updateTitleBackdrop(dt);
+      if (this.charSelectOpen) {
+        this.updateCharacterPreviewAnim(dt);
+      } else {
+        this.updateTitleBackdrop(dt);
+      }
     }
 
     this.updateCamera(dt);

@@ -16,6 +16,12 @@ class CharacterModelFactory {
     this.onlineUrlCache = {};
     this.faceCache = {};
     this.jinwooMatCache = {};
+    this.objPartCache = {};
+    this.pendingAssetPromises = [];
+    this.gilFaceImages = {};
+    this.gilFaceLoadPromise = null;
+    this.gilFaceImagesReady = false;
+    this.liveGilgameshVisuals = new Set();
     this.toonGradient = this.createToonGradient();
     this.inkOutlineMat = new THREE.MeshBasicMaterial({ color: 0x09090b, side: THREE.BackSide });
     this.hitFlashMat = new THREE.MeshStandardMaterial({
@@ -38,6 +44,294 @@ class CharacterModelFactory {
     }
     tex.needsUpdate = true;
     return tex;
+  }
+
+  whenAssetsReady() {
+    if (!this.pendingAssetPromises || !this.pendingAssetPromises.length) {
+      return Promise.resolve([]);
+    }
+    return Promise.all(this.pendingAssetPromises.map((p) => p.catch(() => null)));
+  }
+
+  // Reusable cached Roblox Studio OBJ/MTL loader with automatic PBR cleanup:
+  // - Strips Roblox `map_d` alphaMap / transparency bug
+  // - Overrides dark Roblox `Kd` tint to 0xffffff so diffuse PNGs stay crisp & vibrant
+  // - Promotes `_nmap` bump maps to linear normalMap & caps Roblox `Ke 1 1 1` emissive so Bloom never blows out
+  // - Auto-centers vertices at bounding-box center (or custom pivotOffset for weapons)
+  loadRobloxObjPart(dirUrl, objFile, mtlFile, opts = {}) {
+    if (typeof THREE === 'undefined' || !THREE.MTLLoader || !THREE.OBJLoader) {
+      return Promise.resolve(null);
+    }
+    const baseDir = dirUrl.endsWith('/') ? dirUrl : `${dirUrl}/`;
+    const style = opts.style || 'default';
+    const pivKey = opts.pivotOffset ? `${opts.pivotOffset.x},${opts.pivotOffset.y},${opts.pivotOffset.z}` : 'center';
+    const cacheKey = `${baseDir}|${objFile}|${mtlFile}|${style}|${pivKey}`;
+
+    if (!this.objPartCache[cacheKey]) {
+      this.objPartCache[cacheKey] = new Promise((resolve) => {
+        try {
+          const finalizeObj = (rawObj, isMatless) => {
+            const convertMat = (srcMat, meshName) => {
+              if (isMatless && opts.fallbackMaterial) return opts.fallbackMaterial;
+              const diffMap = srcMat && srcMat.map ? this.setSRGB(srcMat.map) : null;
+              let normMap = srcMat && srcMat.normalMap ? srcMat.normalMap : null;
+              let bumpMap = srcMat && srcMat.bumpMap ? srcMat.bumpMap : null;
+              // Roblox MTL writes normal maps under `map_Bump *_nmap.png`; promote them to true normalMap!
+              if (!normMap && bumpMap) {
+                const imgSrc = (bumpMap.image && (bumpMap.image.currentSrc || bumpMap.image.src)) || bumpMap.name || '';
+                if (/_nmap/i.test(imgSrc)) {
+                  normMap = bumpMap;
+                  bumpMap = null;
+                }
+              }
+
+              if (style === 'hair') {
+                return new THREE.MeshStandardMaterial({
+                  map: diffMap,
+                  color: 0xffffff,
+                  emissive: 0x000000,
+                  emissiveIntensity: 0,
+                  metalness: 0.06,
+                  roughness: 0.54,
+                  envMapIntensity: 0.35,
+                  transparent: false,
+                  alphaMap: null,
+                  opacity: 1.0,
+                  side: THREE.DoubleSide
+                });
+              }
+              if (style === 'gold') {
+                const goldOpts = {
+                  map: diffMap,
+                  color: 0xffffff,
+                  emissive: 0x9a6505,
+                  emissiveMap: diffMap,
+                  emissiveIntensity: 0.14,
+                  metalness: 0.58,
+                  roughness: 0.28,
+                  clearcoat: 0.45,
+                  clearcoatRoughness: 0.24,
+                  envMapIntensity: 1.05,
+                  transparent: false,
+                  alphaMap: null,
+                  opacity: 1.0,
+                  side: THREE.DoubleSide
+                };
+                if (normMap) {
+                  goldOpts.normalMap = normMap;
+                  goldOpts.normalScale = new THREE.Vector2(0.75, 0.75);
+                } else if (bumpMap) {
+                  goldOpts.bumpMap = bumpMap;
+                  goldOpts.bumpScale = 0.015;
+                }
+                return new THREE.MeshPhysicalMaterial(goldOpts);
+              }
+              if (style === 'body') {
+                return new THREE.MeshStandardMaterial({
+                  map: diffMap,
+                  color: 0xffffff,
+                  emissive: 0x7c5208,
+                  emissiveMap: diffMap,
+                  emissiveIntensity: 0.10,
+                  metalness: 0.36,
+                  roughness: 0.40,
+                  envMapIntensity: 0.78,
+                  transparent: false,
+                  alphaMap: null,
+                  opacity: 1.0,
+                  side: THREE.DoubleSide
+                });
+              }
+              if (style === 'head') {
+                return new THREE.MeshStandardMaterial({
+                  map: diffMap,
+                  color: 0xffffff,
+                  emissive: 0x000000,
+                  emissiveIntensity: 0,
+                  metalness: 0.0,
+                  roughness: 0.78,
+                  envMapIntensity: 0.22,
+                  transparent: false,
+                  alphaMap: null,
+                  opacity: 1.0,
+                  side: THREE.DoubleSide
+                });
+              }
+              if (style === 'ea') {
+                const isBladeSeg = /sword[123]/i.test(meshName || '');
+                return new THREE.MeshStandardMaterial({
+                  map: diffMap,
+                  color: 0xffffff,
+                  emissive: isBladeSeg ? 0xb91c1c : 0x000000,
+                  emissiveIntensity: isBladeSeg ? 0.30 : 0.0,
+                  metalness: isBladeSeg ? 0.62 : 0.55,
+                  roughness: 0.26,
+                  envMapIntensity: 0.95,
+                  transparent: false,
+                  alphaMap: null,
+                  opacity: 1.0,
+                  side: THREE.DoubleSide
+                });
+              }
+              return new THREE.MeshStandardMaterial({
+                map: diffMap,
+                normalMap: normMap || null,
+                color: 0xffffff,
+                metalness: 0.25,
+                roughness: 0.5,
+                transparent: false,
+                alphaMap: null,
+                opacity: 1.0,
+                side: THREE.DoubleSide
+              });
+            };
+
+            rawObj.traverse((child) => {
+              if (!child.isMesh) return;
+              child.castShadow = true;
+              child.receiveShadow = true;
+              if (child.geometry && !child.geometry.attributes.normal) {
+                child.geometry.computeVertexNormals();
+              }
+              if (Array.isArray(child.material)) {
+                child.material = child.material.map((m) => convertMat(m, child.name));
+              } else {
+                child.material = convertMat(child.material, child.name);
+              }
+            });
+
+            rawObj.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(rawObj);
+            const pivot = opts.pivotOffset ? opts.pivotOffset.clone() : box.getCenter(new THREE.Vector3());
+            rawObj.position.sub(pivot);
+
+            const template = new THREE.Group();
+            template.add(rawObj);
+            resolve(template);
+          };
+
+          if (!mtlFile) {
+            const objLoader = new THREE.OBJLoader();
+            objLoader.setPath(baseDir);
+            objLoader.load(
+              objFile,
+              (rawObj) => finalizeObj(rawObj, true),
+              undefined,
+              (err) => {
+                console.warn(`[OBJLoader] Failed to load ${baseDir}${objFile}:`, err);
+                resolve(null);
+              }
+            );
+            return;
+          }
+
+          const mtlLoader = new THREE.MTLLoader();
+          mtlLoader.setPath(baseDir);
+          mtlLoader.setResourcePath(baseDir);
+          mtlLoader.load(
+            mtlFile,
+            (materials) => {
+              try {
+                materials.preload();
+                const objLoader = new THREE.OBJLoader();
+                objLoader.setMaterials(materials);
+                objLoader.setPath(baseDir);
+                objLoader.load(
+                  objFile,
+                  (rawObj) => finalizeObj(rawObj, false),
+                  undefined,
+                  (err) => {
+                    console.warn(`[OBJLoader] Failed to load ${baseDir}${objFile}:`, err);
+                    resolve(null);
+                  }
+                );
+              } catch (e) {
+                console.warn(`[OBJLoader] Setup error for ${baseDir}${objFile}:`, e);
+                resolve(null);
+              }
+            },
+            undefined,
+            (err) => {
+              console.warn(`[MTLLoader] Failed to load ${baseDir}${mtlFile}:`, err);
+              resolve(null);
+            }
+          );
+        } catch (err) {
+          console.warn(`[RobloxOBJ] Exception loading ${baseDir}${objFile}:`, err);
+          resolve(null);
+        }
+      });
+    }
+
+    return this.objPartCache[cacheKey].then((tpl) => (tpl ? tpl.clone(true) : null));
+  }
+
+  syncGilgameshObjVisibility(ex, formIndex = 0) {
+    if (!ex) return;
+    const awakened = formIndex >= 1;
+    const refs = ex.gilObjRefs || {};
+
+    // Head: real Roblox rounded head.obj (517 verts) replaces procedural cylinder+domes while keeping curved 4-expression face decal!
+    if (refs.headObj) {
+      refs.headObj.visible = true;
+      if (ex.r6HeadMesh) ex.r6HeadMesh.visible = false;
+      if (ex.gilHeadTopDome) ex.gilHeadTopDome.visible = false;
+      if (ex.gilHeadBotDome) ex.gilHeadBotDome.visible = false;
+    }
+
+    // Hair: real hair.obj stays visible in BOTH Form 1 & Form 2 once loaded!
+    if (refs.hair) {
+      refs.hair.visible = true;
+      if (ex.gilProcHair) ex.gilProcHair.visible = false;
+      if (ex.gilHeadTopDome) ex.gilHeadTopDome.visible = false;
+    }
+
+    // Form 1 Full Golden Armor OBJ parts (hidden in Form 2 shirtless!)
+    const hasArmorSkirtObj = !!refs.armorSkirt;
+    if (refs.armorSkirt) refs.armorSkirt.visible = !awakened;
+    if (ex.gilForm1Collar) ex.gilForm1Collar.visible = !awakened && !hasArmorSkirtObj;
+    if (ex.gilRoyalLower) ex.gilRoyalLower.visible = awakened || !hasArmorSkirtObj;
+
+    const hasPauldronsObj = !!(refs.pauldronRight && refs.pauldronLeft);
+    if (refs.pauldronRight) refs.pauldronRight.visible = !awakened;
+    if (refs.pauldronLeft) refs.pauldronLeft.visible = !awakened;
+    if (ex.gilForm1Pauldrons) {
+      ex.gilForm1Pauldrons.forEach((p) => { p.visible = !awakened && !hasPauldronsObj; });
+    }
+
+    // Form 1 Roblox R6 body armor meshes (TO.obj, rightarrm.obj, leftarm.obj) vs Form 2 shirtless procedural tattoo meshes!
+    const hasTorsoBodyObj = !!refs.torsoBody;
+    if (refs.torsoBody) refs.torsoBody.visible = !awakened;
+    if (ex.r6TorsoMesh) ex.r6TorsoMesh.visible = awakened || !hasTorsoBodyObj;
+
+    const hasArmBodyObj = !!(refs.rightArmBody && refs.leftArmBody);
+    if (refs.rightArmBody) refs.rightArmBody.visible = !awakened;
+    if (refs.leftArmBody) refs.leftArmBody.visible = !awakened;
+    if (ex.armMeshes && ex.armMeshes.length >= 2) {
+      ex.armMeshes[0].visible = awakened || !hasArmBodyObj;
+      ex.armMeshes[1].visible = awakened || !hasArmBodyObj;
+    }
+
+    // Golden armored greave legs (rightleg.obj & leftleg.obj): visible in BOTH Form 1 & Form 2!
+    const hasLegBodyObj = !!(refs.rightLegBody && refs.leftLegBody);
+    if (refs.rightLegBody) refs.rightLegBody.visible = true;
+    if (refs.leftLegBody) refs.leftLegBody.visible = true;
+    if (ex.legMeshes && ex.legMeshes.length >= 2) {
+      ex.legMeshes[0].visible = !hasLegBodyObj;
+      ex.legMeshes[1].visible = !hasLegBodyObj;
+    }
+
+    // Form 2 Sword of Rupture — EA.obj (replaces procedural Ea once loaded!)
+    if (refs.ea) {
+      refs.ea.visible = awakened;
+      if (ex.eaWeapon) ex.eaWeapon.visible = false;
+    } else if (ex.eaWeapon) {
+      ex.eaWeapon.visible = awakened;
+    }
+
+    // Form 2 overlays
+    if (ex.gilForm2Collar) ex.gilForm2Collar.visible = awakened;
+    if (ex.gilForm2Chains) ex.gilForm2Chains.visible = awakened;
   }
 
   // Standardized Roblox R6 smooth domed head (radius 0.36, height 0.60) + Curved-Plane Face Decal (+Z, ZERO Z-fighting)
@@ -703,66 +997,258 @@ class CharacterModelFactory {
     });
   }
 
-  // --- 3. GILGAMESH 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (Form 1 Armor & Form 2 Markings) ---
-  createGilgameshFaceOverlay(formIndex = 0, state = 'idle') {
-    return this.createCurvedFaceOverlay((ctx, ectx) => {
-      const cx = 256;
-      const eyeDx = 140;
-      const ey = 258;
-      const isForm2 = formIndex >= 1;
+  // Preload all 4 studio-anime 1024x1024 illustrated Gilgamesh face textures (idle/attack/hurt/win)
+  // Registers in pendingAssetPromises so whenAssetsReady() & 'anime-assets-ready' auto-refresh portraits!
+  loadGilgameshFaceImages() {
+    if (this.gilFaceLoadPromise) return this.gilFaceLoadPromise;
+    if (typeof Image === 'undefined') {
+      this.gilFaceLoadPromise = Promise.resolve(this.gilFaceImages);
+      return this.gilFaceLoadPromise;
+    }
+    const keys = ['idle', 'attack', 'hurt', 'win'];
+    const baseDir = 'assets/textures/gilgamesh/face/';
+    this.gilFaceLoadPromise = Promise.all(
+      keys.map((key) => new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          this.gilFaceImages[key] = img;
+          resolve(img);
+        };
+        img.onerror = () => resolve(null);
+        img.src = `${baseDir}face_${key}.jpg`;
+      }))
+    ).then(() => {
+      this.gilFaceImagesReady = true;
+      // Invalidate any fallback procedural Gilgamesh entries in faceCache so illustrated textures take over immediately
+      Object.keys(this.faceCache).forEach((k) => {
+        if (k.startsWith('gilgamesh_')) delete this.faceCache[k];
+      });
+      // Refresh all live Gilgamesh visuals cleanly and release references
+      this.liveGilgameshVisuals.forEach((v) => {
+        if (!v || !v.extra || !v.extra.faceDecalMesh) return;
+        v._faceCacheKey = '';
+        this.setFaceExpression(v, v.faceState || 'idle');
+        if (v.extra.faceDecalMesh.material) v.extra.faceDecalMesh.material.needsUpdate = true;
+      });
+      this.liveGilgameshVisuals.clear();
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'gilgamesh', source: 'face-images' } }));
+      }
+      return this.gilFaceImages;
+    });
+    this.pendingAssetPromises.push(this.gilFaceLoadPromise);
+    return this.gilFaceLoadPromise;
+  }
 
-      // Crisp golden widow's peak V-hairline along top of forehead
-      ctx.fillStyle = '#c99f2a';
+  // Seamless skin-key composite of studio-anime 1024x1024 Gilgamesh face JPG onto aspect-compensated 512x512 curved overlay
+  createGilgameshIllustratedFaceOverlay(img, isForm2 = false, state = 'idle') {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+
+    const e = document.createElement('canvas');
+    e.width = 512;
+    e.height = 512;
+    const ectx = e.getContext('2d');
+    ectx.fillStyle = '#000000';
+    ectx.fillRect(0, 0, 512, 512);
+
+    // Aspect-compensated framing on curved cylinder (arcWidth 0.8011 vs height 0.54 -> 0.674 horizontal factor)
+    // drawW=345, drawH=512 preserves exact 1:1 physical proportions; drawY=+18 keeps brows cleanly below hair.obj widow's peak!
+    const drawH = 512;
+    const drawW = 345;
+    const drawX = Math.round((512 - drawW) * 0.5);
+    const drawY = 18;
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+    const imgData = ctx.getImageData(0, 0, 512, 512);
+    const d = imgData.data;
+    const emData = ectx.createImageData(512, 512);
+    const ed = emData.data;
+
+    // Sample uniform skin background RGB from 4 clean margin corners inside the drawn face rect
+    const samplePts = [
+      [drawX + 4, drawY + 4],
+      [drawX + drawW - 5, drawY + 4],
+      [drawX + 4, Math.min(507, drawY + drawH - 24)],
+      [drawX + drawW - 5, Math.min(507, drawY + drawH - 24)]
+    ];
+    let bgR = 0, bgG = 0, bgB = 0;
+    for (let i = 0; i < samplePts.length; i++) {
+      const pIdx = (samplePts[i][1] * 512 + samplePts[i][0]) * 4;
+      bgR += d[pIdx];
+      bgG += d[pIdx + 1];
+      bgB += d[pIdx + 2];
+    }
+    bgR /= samplePts.length;
+    bgG /= samplePts.length;
+    bgB /= samplePts.length;
+
+    const halfW = drawW * 0.5;
+    const halfH = drawH * 0.5;
+    const midX = drawX + halfW;
+    const midY = drawY + halfH;
+    const eyeBandTop = drawY + drawH * 0.34;
+    const eyeBandBot = drawY + drawH * 0.54;
+    const drawRight = drawX + drawW;
+    const drawBot = Math.min(512, drawY + drawH);
+    let emissiveCount = 0;
+
+    for (let y = 0; y < 512; y++) {
+      const inY = y >= drawY && y < drawBot;
+      const inEyeY = y >= eyeBandTop && y <= eyeBandBot;
+      const ny = (y - midY) / halfH;
+      for (let x = 0; x < 512; x++) {
+        const idx = (y * 512 + x) * 4;
+        if (!inY || x < drawX || x >= drawRight) {
+          d[idx + 3] = 0;
+          ed[idx] = 0; ed[idx + 1] = 0; ed[idx + 2] = 0; ed[idx + 3] = 255;
+          continue;
+        }
+        const r = d[idx];
+        const g = d[idx + 1];
+        const b = d[idx + 2];
+        const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+        let alpha;
+        if (dist <= 12) {
+          alpha = 0;
+        } else if (dist < 34) {
+          alpha = Math.round(255 * ((dist - 12) / 22));
+        } else {
+          alpha = 255;
+        }
+
+        // Gentle elliptical border feather on outer 12% so zero rectangular edge can ever appear
+        if (alpha > 0) {
+          const nx = (x - midX) / halfW;
+          const rad = Math.hypot(nx, ny);
+          if (rad > 0.88) {
+            const ef = Math.max(0, (1.0 - rad) / 0.12);
+            alpha = Math.round(alpha * ef);
+          }
+        }
+        d[idx + 3] = alpha;
+
+        // Subtle royal crimson glint strictly on ruby-red iris pixels (never skin shadows or open mouth!)
+        if (
+          state !== 'hurt' &&
+          inEyeY &&
+          alpha > 140 &&
+          r > 110 &&
+          (r - g) > 65 &&
+          (r - b) > 60 &&
+          g < 85 &&
+          (g - b) < 16
+        ) {
+          ed[idx] = Math.min(255, Math.round(r * 1.15));
+          ed[idx + 1] = Math.round(g * 0.42);
+          ed[idx + 2] = Math.round(b * 0.42);
+          ed[idx + 3] = 255;
+          emissiveCount++;
+        } else {
+          ed[idx] = 0; ed[idx + 1] = 0; ed[idx + 2] = 0; ed[idx + 3] = 255;
+        }
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    ectx.putImageData(emData, 0, 0);
+
+    // Form 2 shirtless Gilgamesh: crisp subtle vertical crimson Babylonian markings on forehead & cheeks!
+    if (isForm2) {
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = '#c81e24';
+      const cx = 256;
+      // Forehead vertical diamond-taper mark cleanly below hair.obj widow's peak
       ctx.beginPath();
-      ctx.moveTo(cx - 385, 0);
-      ctx.lineTo(cx + 385, 0);
-      ctx.lineTo(cx + 385, 92);
-      ctx.lineTo(cx + 185, 90);
-      ctx.lineTo(cx, 134);
-      ctx.lineTo(cx - 185, 90);
-      ctx.lineTo(cx - 385, 92);
+      ctx.moveTo(cx - 5.5, 148);
+      ctx.lineTo(cx + 5.5, 148);
+      ctx.lineTo(cx, 194);
       ctx.closePath();
       ctx.fill();
+      // Twin tapered vertical crimson streaks beneath each eye
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 72 - 5.2, 278);
+        ctx.lineTo(cx + s * 72 + 5.2, 278);
+        ctx.lineTo(cx + s * 76, 356);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 102 - 3.8, 272);
+        ctx.lineTo(cx + s * 102 + 3.8, 272);
+        ctx.lineTo(cx + s * 106, 330);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.restore();
+    }
 
-      // Eyebrows
-      ctx.fillStyle = isForm2 ? '#7c5310' : '#6e4729';
+    const map = this.setSRGB(new THREE.CanvasTexture(c));
+    const hasGlow = emissiveCount > 20 && state !== 'hurt';
+    const emissiveMap = hasGlow ? this.setSRGB(new THREE.CanvasTexture(e)) : null;
+    const emissiveIntensity = hasGlow ? (isForm2 ? 0.68 : 0.48) + (state === 'attack' ? 0.18 : 0) : 0;
+    return { map, emissiveMap, emissiveIntensity };
+  }
+
+  // --- 3. GILGAMESH 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (Form 1 Armor & Form 2 Markings) ---
+  createGilgameshFaceOverlay(formIndex = 0, state = 'idle') {
+    const isForm2 = formIndex >= 1;
+    const imgKey = (isForm2 && state === 'idle') ? 'win' : state;
+    const img = this.gilFaceImages && this.gilFaceImages[imgKey];
+    if (img && img.complete && img.naturalWidth > 0) {
+      return this.createGilgameshIllustratedFaceOverlay(img, isForm2, state);
+    }
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 148;
+      const ey = 254;
+
+      // Forehead left 100% transparent so real Roblox `hair.obj` & `head.obj` (#e6b993) frame his hairline seamlessly!
+
+      // Eyebrows (refined low calm aristocratic brow harmonized with #e6b993 skin!)
+      ctx.fillStyle = isForm2 ? '#7c5310' : '#7a502f';
       ctx.strokeStyle = '#180c06';
-      ctx.lineWidth = isForm2 ? 4 : 2.5;
+      ctx.lineWidth = isForm2 ? 4 : 2.0;
       [-1, 1].forEach((s) => {
         ctx.beginPath();
         if (state === 'hurt') {
-          ctx.moveTo(cx + s * 36, 206);
-          ctx.lineTo(cx + s * 206, 232);
-          ctx.lineTo(cx + s * 204, 244);
-          ctx.lineTo(cx + s * 34, 220);
+          ctx.moveTo(cx + s * 36, 202);
+          ctx.lineTo(cx + s * 214, 228);
+          ctx.lineTo(cx + s * 212, 240);
+          ctx.lineTo(cx + s * 34, 216);
         } else if (state === 'attack') {
-          ctx.moveTo(cx + s * 24, 244);
-          ctx.lineTo(cx + s * 212, 192);
-          ctx.lineTo(cx + s * 216, 208);
-          ctx.lineTo(cx + s * 28, 258);
+          ctx.moveTo(cx + s * 24, 240);
+          ctx.lineTo(cx + s * 220, 188);
+          ctx.lineTo(cx + s * 224, 204);
+          ctx.lineTo(cx + s * 28, 254);
         } else if (state === 'win') {
           const cock = s === 1 ? -16 : 4;
-          ctx.moveTo(cx + s * 34, 222 + cock * 0.4);
-          ctx.lineTo(cx + s * 208, 196 + cock);
-          ctx.lineTo(cx + s * 210, 210 + cock);
-          ctx.lineTo(cx + s * 38, 234 + cock * 0.4);
+          ctx.moveTo(cx + s * 34, 218 + cock * 0.4);
+          ctx.lineTo(cx + s * 216, 192 + cock);
+          ctx.lineTo(cx + s * 218, 206 + cock);
+          ctx.lineTo(cx + s * 38, 230 + cock * 0.4);
         } else if (!isForm2) {
-          ctx.moveTo(cx + s * 36, 232);
-          ctx.lineTo(cx + s * 206, 214);
-          ctx.lineTo(cx + s * 210, 224);
-          ctx.lineTo(cx + s * 40, 242);
+          ctx.moveTo(cx + s * 34, 226);
+          ctx.lineTo(cx + s * 216, 208);
+          ctx.lineTo(cx + s * 220, 218);
+          ctx.lineTo(cx + s * 38, 236);
         } else {
-          ctx.moveTo(cx + s * 30, 224);
-          ctx.lineTo(cx + s * 214, 188);
-          ctx.lineTo(cx + s * 218, 204);
-          ctx.lineTo(cx + s * 34, 238);
+          ctx.moveTo(cx + s * 30, 220);
+          ctx.lineTo(cx + s * 222, 184);
+          ctx.lineTo(cx + s * 226, 200);
+          ctx.lineTo(cx + s * 34, 234);
         }
         ctx.closePath();
         ctx.fill();
         if (isForm2 || state === 'attack') ctx.stroke();
       });
 
-      // Crimson Piercing Eyes
+      // Sharp Aristocratic Crimson Eyes (1:1 match to close-up reference!)
       let emIntensity = 0;
       if (state === 'hurt') {
         this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#24140e', 10);
@@ -770,70 +1256,79 @@ class CharacterModelFactory {
         const fierce = state === 'attack' || isForm2;
         [-1, 1].forEach((s) => {
           const ex = cx + s * eyeDx;
-          // Soft socket shadow
-          const sg = ctx.createRadialGradient(ex, ey - 8, 8, ex, ey - 8, 72);
-          sg.addColorStop(0, 'rgba(110, 62, 34, 0.36)');
-          sg.addColorStop(1, 'rgba(110, 62, 34, 0)');
+          // Soft warm brown inner-brow socket shading harmonized with #e6b993 skin
+          const sg = ctx.createRadialGradient(ex - s * 18, ey - 10, 10, ex - s * 10, ey - 8, 86);
+          sg.addColorStop(0, 'rgba(118, 68, 38, 0.42)');
+          sg.addColorStop(0.65, 'rgba(118, 68, 38, 0.16)');
+          sg.addColorStop(1, 'rgba(118, 68, 38, 0)');
           ctx.fillStyle = sg;
-          ctx.fillRect(ex - 76, ey - 60, 152, 92);
+          ctx.fillRect(ex - 96, ey - 66, 192, 104);
 
-          // Sclera
-          ctx.fillStyle = '#fbf6f4';
+          // Crisp wider sharp almond sclera
+          ctx.fillStyle = '#fcf7f4';
           ctx.beginPath();
           if (fierce) {
-            ctx.moveTo(ex - s * 66, ey - 4);
-            ctx.lineTo(ex + s * 76, ey - 24);
-            ctx.lineTo(ex + s * 64, ey + 24);
-            ctx.lineTo(ex - s * 56, ey + 20);
+            ctx.moveTo(ex - s * 72, ey - 4);
+            ctx.lineTo(ex + s * 82, ey - 26);
+            ctx.lineTo(ex + s * 70, ey + 26);
+            ctx.lineTo(ex - s * 62, ey + 22);
           } else {
-            ctx.moveTo(ex - s * 64, ey - 2);
-            ctx.lineTo(ex + s * 70, ey - 10);
-            ctx.lineTo(ex + s * 58, ey + 18);
-            ctx.lineTo(ex - s * 52, ey + 18);
+            ctx.moveTo(ex - s * 72, ey - 2);
+            ctx.lineTo(ex + s * 78, ey - 11);
+            ctx.lineTo(ex + s * 66, ey + 21);
+            ctx.lineTo(ex - s * 58, ey + 20);
           }
           ctx.closePath();
           ctx.fill();
 
-          // Piercing Crimson Iris + Slit Pupil
-          const ir = fierce ? 24 : 20;
-          ctx.fillStyle = isForm2 ? '#991b1b' : '#7c1719';
-          ctx.beginPath(); ctx.arc(ex, ey + 4, ir, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = isForm2 ? '#ef4444' : '#dc2626';
-          ctx.beginPath(); ctx.arc(ex, ey + 6, ir * 0.62, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#09090b';
+          // Deep Ruby-Crimson Iris + Pupil + Pinpoint Catchlight
+          const ir = fierce ? 26 : 23;
+          ctx.fillStyle = isForm2 ? '#991b1b' : '#7c1418';
+          ctx.beginPath(); ctx.arc(ex, ey + 5, ir, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isForm2 ? '#ef4444' : '#c41f25';
+          ctx.beginPath(); ctx.arc(ex, ey + 7, ir * 0.62, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0c0606';
           if (isForm2 || state === 'attack') {
-            ctx.fillRect(ex - 3.5, ey - 12, 7, 30);
+            ctx.fillRect(ex - 4, ey - 12, 8, 32);
           } else {
-            ctx.beginPath(); ctx.arc(ex, ey + 4, 7.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(ex, ey + 5, 8.5, 0, Math.PI * 2); ctx.fill();
           }
           ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(ex - s * 9, ey - 4, 4.8, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex - s * 10, ey - 3, 5.0, 0, Math.PI * 2); ctx.fill();
 
-          // Heavy aristocratic dark upper lid
+          // Heavy cold aristocratic dark upper lash line hooding top of iris
           ctx.fillStyle = '#1c0f0a';
           ctx.beginPath();
           if (fierce) {
-            ctx.moveTo(ex - s * 72, ey - 8);
-            ctx.lineTo(ex + s * 82, ey - 30);
-            ctx.lineTo(ex + s * 78, ey - 14);
-            ctx.lineTo(ex - s * 66, ey + 4);
+            ctx.moveTo(ex - s * 78, ey - 8);
+            ctx.lineTo(ex + s * 88, ey - 32);
+            ctx.lineTo(ex + s * 84, ey - 14);
+            ctx.lineTo(ex - s * 72, ey + 4);
           } else {
-            ctx.moveTo(ex - s * 68, ey - 8);
-            ctx.lineTo(ex + s * 74, ey - 16);
-            ctx.lineTo(ex + s * 70, ey + 2);
-            ctx.lineTo(ex - s * 62, ey + 2);
+            ctx.moveTo(ex - s * 76, ey - 8);
+            ctx.lineTo(ex + s * 82, ey - 17);
+            ctx.lineTo(ex + s * 78, ey + 3);
+            ctx.lineTo(ex - s * 68, ey + 3);
           }
           ctx.closePath();
           ctx.fill();
 
-          // Emissive crimson glow for UnrealBloomPass
-          const eg = ectx.createRadialGradient(ex, ey + 4, 3, ex, ey + 4, isForm2 ? 42 : 30);
+          // Subtle fine lower lid line framing bottom of eye
+          ctx.strokeStyle = 'rgba(72, 38, 22, 0.58)';
+          ctx.lineWidth = 3.6;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 56, ey + 21);
+          ctx.lineTo(ex + s * 64, ey + 21);
+          ctx.stroke();
+
+          // Controlled crimson emissive glow for UnrealBloomPass
+          const eg = ectx.createRadialGradient(ex, ey + 5, 3, ex, ey + 5, isForm2 ? 44 : 32);
           eg.addColorStop(0, '#ff8080');
           eg.addColorStop(0.45, '#ef4444');
           eg.addColorStop(0.85, '#991b1b');
           eg.addColorStop(1, '#000000');
           ectx.fillStyle = eg;
-          ectx.beginPath(); ectx.ellipse(ex, ey + 4, isForm2 ? 42 : 32, isForm2 ? 26 : 19, 0, 0, Math.PI * 2); ectx.fill();
+          ectx.beginPath(); ectx.ellipse(ex, ey + 5, isForm2 ? 44 : 34, isForm2 ? 26 : 19, 0, 0, Math.PI * 2); ectx.fill();
         });
         emIntensity = (isForm2 ? 1.55 : 1.25) + (state === 'attack' ? 0.30 : 0);
       }
@@ -855,46 +1350,46 @@ class CharacterModelFactory {
         });
       }
 
-      // Aristocratic vertical shaded nose bridge
-      const ng = ctx.createLinearGradient(cx, 296, cx, 356);
-      ng.addColorStop(0, 'rgba(110, 62, 36, 0.14)');
-      ng.addColorStop(0.55, 'rgba(92, 48, 26, 0.72)');
-      ng.addColorStop(1, 'rgba(84, 42, 22, 0.85)');
+      // Exact slender warm-brown tapered nose bridge harmonized with #e6b993 skin!
+      const ng = ctx.createLinearGradient(cx, 304, cx, 362);
+      ng.addColorStop(0, 'rgba(112, 64, 36, 0.0)');
+      ng.addColorStop(0.55, 'rgba(104, 58, 32, 0.52)');
+      ng.addColorStop(1, 'rgba(92, 48, 26, 0.64)');
       ctx.fillStyle = ng;
       ctx.beginPath();
-      ctx.moveTo(cx - 5, 296); ctx.lineTo(cx + 6, 296); ctx.lineTo(cx + 10, 354); ctx.lineTo(cx - 9, 356); ctx.closePath();
+      ctx.moveTo(cx - 3.5, 304); ctx.lineTo(cx + 3.5, 304); ctx.lineTo(cx + 6.5, 360); ctx.lineTo(cx - 5.5, 362); ctx.closePath();
       ctx.fill();
 
       // Mouth per expression
       if (state === 'attack') {
-        this.drawAttackMouth(ctx, cx, 404, 68, 44, false);
+        this.drawAttackMouth(ctx, cx, 408, 68, 44, false);
       } else if (state === 'hurt') {
-        this.drawHurtMouth(ctx, cx, 404, 56);
+        this.drawHurtMouth(ctx, cx, 408, 56);
       } else if (state === 'win' || isForm2) {
         // Arrogant King smirk!
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = '#240f08';
         ctx.lineWidth = 6.5;
         ctx.beginPath();
-        ctx.moveTo(cx - 68, 398);
-        ctx.quadraticCurveTo(cx + 6, 404, cx + 82, 376);
-        ctx.quadraticCurveTo(cx + 14, 434, cx - 68, 398);
+        ctx.moveTo(cx - 68, 404);
+        ctx.quadraticCurveTo(cx + 6, 410, cx + 82, 382);
+        ctx.quadraticCurveTo(cx + 14, 440, cx - 68, 404);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       } else {
-        // Form 1 poised flat aristocratic mouth
-        ctx.strokeStyle = '#5c331e';
-        ctx.lineWidth = 6.5;
+        // Form 1 poised twin-dash aristocratic mouth + subtle lower-lip shadow
+        ctx.strokeStyle = '#683b24';
+        ctx.lineWidth = 6.2;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(cx - 54, 398); ctx.lineTo(cx - 10, 398);
-        ctx.moveTo(cx + 10, 398); ctx.lineTo(cx + 54, 398);
+        ctx.moveTo(cx - 56, 406); ctx.lineTo(cx - 12, 406);
+        ctx.moveTo(cx + 12, 406); ctx.lineTo(cx + 56, 406);
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(92, 48, 26, 0.72)';
-        ctx.lineWidth = 7;
+        ctx.strokeStyle = 'rgba(102, 56, 32, 0.68)';
+        ctx.lineWidth = 6.8;
         ctx.beginPath();
-        ctx.moveTo(cx - 18, 420); ctx.lineTo(cx + 18, 420);
+        ctx.moveTo(cx - 18, 428); ctx.lineTo(cx + 18, 428);
         ctx.stroke();
       }
 
@@ -2153,6 +2648,10 @@ class CharacterModelFactory {
     visual.setFaceExpression = (state) => this.setFaceExpression(visual, state);
     visual.setHitFlash = (active) => this.setHitFlash(visual, active);
     this.setFaceExpression(visual, 'idle');
+    if (charId === 'gilgamesh') {
+      if (!this.gilFaceImagesReady) this.liveGilgameshVisuals.add(visual);
+      this.loadGilgameshFaceImages();
+    }
 
     return visual;
   }
@@ -4630,7 +5129,7 @@ class CharacterModelFactory {
   }
 
   dressGilgameshR6(torso, head, lArm, rArm, lLeg, rLeg, extra) {
-    const skinMat = new THREE.MeshToonMaterial({ color: 0xcfa17d, gradientMap: this.toonGradient });
+    const skinMat = new THREE.MeshToonMaterial({ color: 0xd3a481, gradientMap: this.toonGradient });
     const matsF1 = this.createGilgameshMaterials(0);
     const blondeMat = new THREE.MeshToonMaterial({ color: 0xecc72e, gradientMap: this.toonGradient });
     const crimsonVelvetMat = new THREE.MeshToonMaterial({ color: 0x8b0a14, gradientMap: this.toonGradient, side: THREE.DoubleSide });
@@ -4651,7 +5150,13 @@ class CharacterModelFactory {
     const tabardMat = this.createGilgameshRuneTabardMaterial();
 
     // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane Gilgamesh Face Decal!
-    this.buildR6Head(head, skinMat, blondeMat, extra);
+    const headParts = this.buildR6Head(head, skinMat, blondeMat, extra);
+    extra.gilHeadTopDome = headParts.topDome;
+    extra.gilHeadBotDome = headParts.botDome;
+    extra.gilSkinMat = skinMat;
+    extra.gilFormIndex = 0;
+    extra.gilObjRefs = {};
+    extra.eaSpinSegments = [];
 
     // 2. 100%-EXACT SCULPTED SILKY-TEXTURED GOLDEN CROWN HAIR (1:1 Match to close-up reference!)
     //    Procedural root-to-tip honey-to-blonde silky strand texture + bumpMap + real IBL studio gloss!
@@ -4702,10 +5207,11 @@ class CharacterModelFactory {
       envMapIntensity: 1.1
     });
 
+    const procHairGrp = new THREE.Group();
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.385, 20, 14), hairCapMat);
     cap.position.set(0, 0.55, -0.05);
     cap.scale.set(1.07, 0.72, 1.05);
-    head.add(cap);
+    procHairGrp.add(cap);
 
     // Helper: Plump curved golden hair ribbon with BOTH lateral sweep (curveX) & depth sweep (curveZ)!
     const makeGoldPlume = (len, w, curveX, curveZ) => {
@@ -4775,8 +5281,10 @@ class CharacterModelFactory {
       const l = makeGoldPlume(len, w, cxCurve, czCurve);
       l.position.set(x, y, z);
       l.rotation.set(rx, ry, rz);
-      head.add(l);
+      procHairGrp.add(l);
     });
+    head.add(procHairGrp);
+    extra.gilProcHair = procHairGrp;
 
     // 3. Flush R6 Torso (Swaps live between Form 1 Full Gold Armor <-> Form 2 Shirtless Babylonian Tattoos!)
     const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.06, 0.52), matsF1.torsoMats);
@@ -5149,6 +5657,7 @@ class CharacterModelFactory {
     this.addInkOutline(backCrimsonDrape, 1.04);
     royalLower.add(frontCrimsonDrape, backCrimsonDrape);
     torso.add(royalLower);
+    extra.gilRoyalLower = royalLower;
 
     // 7. FORM 2 ONLY: ICONIC 3D GOLDEN SPIKED COLLAR / NECKLACE around his bare neck!
     const f2Collar = new THREE.Group();
@@ -5193,6 +5702,112 @@ class CharacterModelFactory {
     torso.add(auraGrp);
     extra.astdBackAura = auraGrp;
     extra.flameMat = flameMat;
+
+    // 8. ASYNC REAL ROBLOX STUDIO .OBJ / .MTL / .PNG MESHES FOR GILGAMESH (1:1 Authentic Geometry & Textures!)
+    // Roblox faces -Z -> rotation.y = Math.PI faces +Z; Roblox Right(+X) -> lArm(-X), Roblox Left(-X) -> rArm(+X)!
+    const eaPivot = new THREE.Vector3(-0.554, 5.40, -0.841);
+    const loadPromise = Promise.all([
+      this.loadRobloxObjPart('assets/models/gilgamesh/hair/', 'hair.obj', 'hair.mtl', { style: 'hair' }),
+      this.loadRobloxObjPart('assets/models/gilgamesh/pauldron_right/', 'Rightshoulder.obj', 'Rightshoulder.mtl', { style: 'gold' }),
+      this.loadRobloxObjPart('assets/models/gilgamesh/pauldron_left/', 'Leftshoulder.obj', 'Leftshoulder.mtl', { style: 'gold' }),
+      this.loadRobloxObjPart('assets/models/gilgamesh/skirt/', 'Torso.obj', 'Torso.mtl', { style: 'gold' }),
+      this.loadRobloxObjPart('assets/models/gilgamesh/ea/', 'EA.obj', 'EA.mtl', { style: 'ea', pivotOffset: eaPivot }),
+      this.loadRobloxObjPart('assets/textures/gilgamesh/torso/', 'TO.obj', 'TO.mtl', { style: 'body' }),
+      this.loadRobloxObjPart('assets/textures/gilgamesh/right_arm/', 'rightarrm.obj', 'rightarrm.mtl', { style: 'body' }),
+      this.loadRobloxObjPart('assets/textures/gilgamesh/left_arm/', 'leftarm.obj', 'leftarm.mtl', { style: 'body' }),
+      this.loadRobloxObjPart('assets/textures/gilgamesh/right_leg/', 'rightleg.obj', 'rightleg.mtl', { style: 'body' }),
+      this.loadRobloxObjPart('assets/textures/gilgamesh/left_leg/', 'leftleg.obj', 'leftleg.mtl', { style: 'body' }),
+      this.loadRobloxObjPart('assets/textures/gilgamesh/face/', 'head.obj', 'head.mtl', { style: 'head' }),
+      this.loadGilgameshFaceImages()
+    ]).then(([hairObj, paulRObj, paulLObj, armorSkirtObj, eaObj, torsoBodyObj, rArmBodyObj, lArmBodyObj, rLegBodyObj, lLegBodyObj, headObj]) => {
+      if (headObj) {
+        // Keep real Roblox head.mtl peach-tan skin texture (#e6b993) + curved-plane 4-expression face overlay cleanly on top!
+        headObj.scale.setScalar(0.60);
+        headObj.rotation.y = Math.PI;
+        headObj.position.set(0, 0.30, 0);
+        head.add(headObj);
+        extra.gilObjRefs.headObj = headObj;
+      }
+      if (hairObj) {
+        hairObj.scale.setScalar(0.58);
+        hairObj.rotation.y = Math.PI;
+        hairObj.position.set(0, 0.49, -0.035);
+        head.add(hairObj);
+        extra.gilObjRefs.hair = hairObj;
+      }
+      if (paulRObj) {
+        paulRObj.scale.set(0.52, 0.53, 0.52);
+        paulRObj.rotation.y = Math.PI;
+        paulRObj.position.set(-0.104, -0.008, 0.002);
+        lArm.add(paulRObj);
+        extra.gilObjRefs.pauldronRight = paulRObj;
+      }
+      if (paulLObj) {
+        paulLObj.scale.set(0.52, 0.53, 0.52);
+        paulLObj.rotation.y = Math.PI;
+        paulLObj.position.set(0.104, -0.008, 0.002);
+        rArm.add(paulLObj);
+        extra.gilObjRefs.pauldronLeft = paulLObj;
+      }
+      if (armorSkirtObj) {
+        armorSkirtObj.scale.set(0.52, 0.53, 0.52);
+        armorSkirtObj.rotation.y = Math.PI;
+        armorSkirtObj.position.set(-0.007, 0.183, -0.033);
+        torso.add(armorSkirtObj);
+        extra.gilObjRefs.armorSkirt = armorSkirtObj;
+      }
+      if (eaObj) {
+        eaObj.scale.setScalar(0.36);
+        eaObj.rotation.set(Math.PI * 0.48, Math.PI, 0);
+        eaObj.position.set(0, -1.04, 0.24);
+        eaObj.visible = false;
+        // Keep all EA.obj segments locked solidly together in their exact Roblox relative positions!
+        extra.eaSpinSegments = [];
+        lArm.add(eaObj);
+        extra.gilObjRefs.ea = eaObj;
+      }
+      if (torsoBodyObj) {
+        torsoBodyObj.scale.set(0.52, 0.53, 0.52);
+        torsoBodyObj.rotation.y = Math.PI;
+        torsoBodyObj.position.set(0, 0.53, 0);
+        torso.add(torsoBodyObj);
+        extra.gilObjRefs.torsoBody = torsoBodyObj;
+      }
+      if (rArmBodyObj) {
+        rArmBodyObj.scale.set(0.52, 0.53, 0.52);
+        rArmBodyObj.rotation.y = Math.PI;
+        rArmBodyObj.position.set(0, -0.51, 0);
+        lArm.add(rArmBodyObj);
+        extra.gilObjRefs.rightArmBody = rArmBodyObj;
+      }
+      if (lArmBodyObj) {
+        lArmBodyObj.scale.set(0.52, 0.53, 0.52);
+        lArmBodyObj.rotation.y = Math.PI;
+        lArmBodyObj.position.set(0, -0.51, 0);
+        rArm.add(lArmBodyObj);
+        extra.gilObjRefs.leftArmBody = lArmBodyObj;
+      }
+      if (rLegBodyObj) {
+        rLegBodyObj.scale.set(0.52, 0.53, 0.52);
+        rLegBodyObj.rotation.y = Math.PI;
+        rLegBodyObj.position.set(0, -0.53, 0);
+        lLeg.add(rLegBodyObj);
+        extra.gilObjRefs.rightLegBody = rLegBodyObj;
+      }
+      if (lLegBodyObj) {
+        lLegBodyObj.scale.set(0.52, 0.53, 0.52);
+        lLegBodyObj.rotation.y = Math.PI;
+        lLegBodyObj.position.set(0, -0.53, 0);
+        rLeg.add(lLegBodyObj);
+        extra.gilObjRefs.leftLegBody = lLegBodyObj;
+      }
+
+      this.syncGilgameshObjVisibility(extra, extra.gilFormIndex || 0);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'gilgamesh' } }));
+      }
+    });
+    this.pendingAssetPromises.push(loadPromise);
   }
 
   // ---- 5. SUNG JIN-WOO — 1:1 ABA HEAD (GLOWING VIOLET EYES + SHAGGY BLACK HAIR) + FULL 7-STAGE R6 BODY! ----
@@ -6850,10 +7465,11 @@ class CharacterModelFactory {
     // --- GILGAMESH FORM 1 (FULL GOLDEN ARMOR) <-> FORM 2 (SHIRTLESS BABYLONIAN KING!) ---
     if (visual.charId === 'gilgamesh') {
       const awakened = formIndex >= 1;
+      ex.gilFormIndex = formIndex;
       const gMats = this.createGilgameshMaterials(awakened ? 1 : 0);
 
       if (ex.r6HeadMesh && ex.r6HeadMesh.material) {
-        ex.r6HeadMesh.material.color.setHex(awakened ? 0xdbb08e : 0xcfa17d);
+        ex.r6HeadMesh.material.color.setHex(awakened ? 0xdbb08e : 0xd3a481);
       }
       if (ex.r6TorsoMesh) ex.r6TorsoMesh.material = gMats.torsoMats;
       if (ex.armMeshes.length >= 2) {
@@ -6861,13 +7477,8 @@ class CharacterModelFactory {
         ex.armMeshes[1].material = gMats.leftArmMat;  // rArm (+X, viewer's RIGHT = bare + chains)
       }
 
-      // Toggle Form 1 Pauldrons & V-Collar vs Form 2 Spiked Necklace, Coiled Chains & Ea!
-      // (Shared royal golden waist belt, center crest, rune tabard & flowing crimson skirt stay on BOTH forms!)
-      if (ex.gilForm1Pauldrons) ex.gilForm1Pauldrons.forEach((p) => { p.visible = !awakened; });
-      if (ex.gilForm1Collar) ex.gilForm1Collar.visible = !awakened;
-      if (ex.gilForm2Collar) ex.gilForm2Collar.visible = awakened;
-      if (ex.gilForm2Chains) ex.gilForm2Chains.visible = awakened;
-      if (ex.eaWeapon) ex.eaWeapon.visible = awakened;
+      // Sync real Roblox OBJ meshes + Form 1/2 overlays cleanly!
+      this.syncGilgameshObjVisibility(ex, formIndex);
       if (ex.astdBackAura) ex.astdBackAura.visible = awakened;
       visual.auraShell.material.opacity = 0;
     }
@@ -7054,7 +7665,7 @@ class CharacterModelFactory {
         pt.rotation.z = elapsed * (idx % 2 === 0 ? 2.4 : -2.4);
       });
     }
-    if (visual.extra.eaWeapon) {
+    if (visual.extra.eaWeapon && visual.extra.eaWeapon.visible) {
       visual.extra.eaWeapon.rotation.y += dt * 3.2;
     }
 

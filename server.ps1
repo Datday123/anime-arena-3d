@@ -24,6 +24,8 @@ $mime = @{
   ".json" = "application/json; charset=utf-8"
   ".glb"  = "model/gltf-binary"
   ".gltf" = "model/gltf+json"
+  ".obj"  = "text/plain; charset=utf-8"
+  ".mtl"  = "text/plain; charset=utf-8"
   ".png"  = "image/png"
   ".jpg"  = "image/jpeg"
   ".svg"  = "image/svg+xml"

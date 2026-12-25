@@ -1,0 +1,98 @@
+newmtl Meshesoutsidedecor1Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka Meshesoutsidedecor1_diff.png
+map_Kd Meshesoutsidedecor1_diff.png
+map_d Meshesoutsidedecor1_diff.png
+
+newmtl Insidedecor1Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka Insidedecor1_diff.png
+map_Kd Insidedecor1_diff.png
+map_d Insidedecor1_diff.png
+
+newmtl Sword11Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka Sword11_diff.png
+map_Kd Sword11_diff.png
+map_d Sword11_diff.png
+
+newmtl Sword31Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka Sword31_diff.png
+map_Kd Sword31_diff.png
+map_d Sword31_diff.png
+
+newmtl Insidehandle1Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka Insidehandle1_diff.png
+map_Kd Insidehandle1_diff.png
+map_d Insidehandle1_diff.png
+
+newmtl Sword21Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka Sword21_diff.png
+map_Kd Sword21_diff.png
+map_d Sword21_diff.png
+
+newmtl Topdecor1Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka Topdecor1_diff.png
+map_Kd Topdecor1_diff.png
+map_d Topdecor1_diff.png
+

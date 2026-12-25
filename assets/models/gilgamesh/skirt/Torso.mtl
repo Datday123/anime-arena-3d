@@ -1,0 +1,65 @@
+newmtl Armor1Mtl
+Material Color
+Ka 0.867136 0.487765 0.0356144
+Kd 0.867136 0.487765 0.0356144
+Ke 1 1 1
+Ks 0.0748117 0.0420817 0.00307261 
+
+d 1
+
+Ns 255
+
+map_Ka Armor1_diff.png
+map_Kd Armor1_diff.png
+map_d Armor1_diff.png
+
+map_Bump Armor1_nmap.png
+
+map_Ns Armor1_spec.png
+
+map_Ke Armor1_emap.png
+
+rbx_alphamode overlay
+
+newmtl Armor2Mtl
+Material Color
+Ka 0.867136 0.487765 0.0356144
+Kd 0.867136 0.487765 0.0356144
+Ke 1 1 1
+Ks 0.0748117 0.0420817 0.00307261 
+
+d 1
+
+Ns 255
+
+map_Ka Armor2_diff.png
+map_Kd Armor2_diff.png
+map_d Armor2_diff.png
+
+map_Ns Armor2_spec.png
+
+map_Ke Armor2_emap.png
+
+rbx_alphamode overlay
+
+newmtl Armor3Mtl
+Material Color
+Ka 0.867136 0.487765 0.0356144
+Kd 0.867136 0.487765 0.0356144
+Ke 1 1 1
+Ks 0.0748117 0.0420817 0.00307261 
+
+d 1
+
+Ns 255
+
+map_Ka Armor3_diff.png
+map_Kd Armor3_diff.png
+map_d Armor3_diff.png
+
+map_Ns Armor3_spec.png
+
+map_Ke Armor3_emap.png
+
+rbx_alphamode overlay
+
