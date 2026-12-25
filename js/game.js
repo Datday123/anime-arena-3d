@@ -20,7 +20,7 @@ const LOADING_TIPS = [
   'Khi đủ 50 Năng Lượng, Quả Cầu Nộ [F] ở góc phải sẽ phát sáng rực rỡ — bấm ngay để Biến Hình!',
   'Nhấn [R] bất kỳ lúc nào để chuyển giữa 4 góc quay điện ảnh (Khóa Mục Tiêu, 360°, 2.5D, Cận Cảnh).',
   'Giữ [Shift] để Phòng Thủ chặn đòn nặng — phản công đúng nhịp để nối chuỗi Hit Combo cực đại!',
-  'Kết hợp đánh thường [M1 / 5] cùng kỹ năng [1–4] và Tuyệt Kỹ [6] để phá giáp và dứt điểm đối thủ!'
+  'Kết hợp đánh thường [Chuột Trái / M1] cùng kỹ năng [1–4] và Tuyệt Chiêu [5] để phá giáp và dứt điểm đối thủ!'
 ];
 
 class AnimeArenaGame {
@@ -1066,7 +1066,7 @@ class AnimeArenaGame {
     this.hudChargeHeld = false;
     this.hideLoadingOverlayImmediate();
     if (document.pointerLockElement) {
-      document.exitPointerLock();
+      try { document.exitPointerLock(); } catch (_) {}
     }
     this.combat.clear();
     this.clearFighters();
@@ -1132,13 +1132,12 @@ class AnimeArenaGame {
 
       if (!this.inMatch || this.matchOver) return;
 
-      // Skills 1 - 6 (Numbers 1..6 and Numpad 1..6)
+      // Skills 1 - 4 (Normal Skills), 5 = Ultimate (slot 6), Left Click (M1) = Basic Attack (slot 5)
       if (code === 'Digit1' || code === 'Numpad1') this.useLocalSkill(1);
       else if (code === 'Digit2' || code === 'Numpad2') this.useLocalSkill(2);
       else if (code === 'Digit3' || code === 'Numpad3') this.useLocalSkill(3);
       else if (code === 'Digit4' || code === 'Numpad4') this.useLocalSkill(4);
-      else if (code === 'Digit5' || code === 'Numpad5') this.useLocalSkill(5);
-      else if (code === 'Digit6' || code === 'Numpad6') this.useLocalSkill(6);
+      else if (code === 'Digit5' || code === 'Numpad5') this.useLocalSkill(6);
       else if (code === 'KeyF') {
         this.combat.transformFighter(this.localPlayer, false);
       } else if (code === 'KeyR') {
@@ -1149,7 +1148,7 @@ class AnimeArenaGame {
       } else if (code === 'KeyL') {
         this.togglePointerLock();
       } else if (code === 'Escape' && document.pointerLockElement) {
-        document.exitPointerLock();
+        try { document.exitPointerLock(); } catch (_) {}
       }
     });
 
@@ -1157,13 +1156,8 @@ class AnimeArenaGame {
       this.keys[e.code] = false;
     });
 
-    // Mouse: Left Click (M1) on canvas = Basic Attack [5], Right Click drag = Free 360 Camera Orbit
+    // Mouse: Left Click (M1) on canvas = Basic Attack (slot 5), Right Click drag = Free 360 Camera Orbit
     this.canvas.addEventListener('mousedown', (e) => {
-      if (code === 'Escape' && !this.inMatch) {
-        this.closeMenuPanels();
-        return;
-      }
-
       if (!this.inMatch || this.matchOver) return;
       if (e.button === 0) {
         this.useLocalSkill(5);
@@ -1217,10 +1211,18 @@ class AnimeArenaGame {
 
   togglePointerLock() {
     if (!this.inMatch) return;
-    if (document.pointerLockElement === this.canvas) {
-      document.exitPointerLock();
-    } else if (this.canvas.requestPointerLock) {
-      this.canvas.requestPointerLock();
+    try {
+      if (document.pointerLockElement === this.canvas) {
+        if (document.exitPointerLock) {
+          const res = document.exitPointerLock();
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        }
+      } else if (this.canvas && this.canvas.requestPointerLock) {
+        const res = this.canvas.requestPointerLock();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {
+      // Ignore WrongDocumentError / pointer lock rejection cleanly
     }
   }
 
@@ -1770,20 +1772,27 @@ class AnimeArenaGame {
     const form = window.AnimeArena.getFighterFormData(this.localPlayer.charId, this.localPlayer.formIndex);
     const skills = (form.skills || []).slice().sort((a, b) => a.slot - b.slot);
 
-    // Strictly clockwise radial slots: 1 (12h) -> 2 (2h) -> 3 (4h) -> 4 (6h) -> 5/M1 (8h) -> 6 Ult (10h)
+    // Strictly clockwise radial slots: 1 (12h) -> 2 (2h) -> 3 (4h) -> 4 (6h) -> 5 Ult [slot 6] (8h) -> M1 Basic [slot 5] (10h)
     skills.forEach((sk) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `wheel-slot wheel-pos-${sk.slot} ${sk.slot === 6 ? 'ultimate-slot' : ''} ${sk.slot === 5 ? 'attack-slot' : ''}`;
       btn.dataset.slot = String(sk.slot);
       btn.style.setProperty('--sk-color', sk.color || '#38bdf8');
-      btn.title = `[${sk.key}] ${sk.name} — ${sk.desc} (Năng lượng: ${sk.energyCost})`;
-      const badgeKey = sk.slot === 5 ? 'M1' : sk.key;
+      const badgeKey = sk.slot === 6 ? '5' : (sk.slot === 5 ? 'M1' : sk.key);
+      const tooltipText = sk.slot === 6
+        ? `[5] ${sk.shortName}`
+        : (sk.slot === 5 ? '[Chuột Trái / M1] Đánh Thường' : `[${sk.key}] ${sk.shortName}`);
+      btn.title = sk.slot === 6
+        ? `[5] ${sk.name} — ${sk.desc} (Năng lượng: ${sk.energyCost})`
+        : (sk.slot === 5
+          ? `[Chuột Trái / M1] ${sk.name} — ${sk.desc}`
+          : `[${sk.key}] ${sk.name} — ${sk.desc} (Năng lượng: ${sk.energyCost})`);
       btn.innerHTML = `
         <span class="key-badge">${badgeKey}</span>
         <span class="skill-svg-icon">${this.getSkillSvgIcon(sk, sk.slot)}</span>
         <span class="cost-badge ${sk.energyCost > 0 ? '' : 'free'}">${sk.energyCost > 0 ? sk.energyCost : 'M1'}</span>
-        <span class="wheel-tooltip">[${sk.key}] ${sk.shortName}</span>
+        <span class="wheel-tooltip">${tooltipText}</span>
         <span class="cd-mask"><span class="cd-text"></span></span>
       `;
       btn.addEventListener('mousedown', (e) => e.stopPropagation());

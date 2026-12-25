@@ -999,48 +999,133 @@ class CombatEngine {
     this.game.addShake(0.75);
     this.game.showSkillBanner(`${fighter.config.name}: ${form.name.toUpperCase()} (${form.badge})${healNote}!`, form.auraColor || '#fde047');
 
-    // Exact ABA Awakening Cutscene for Gilgamesh ("Pathetic Mongrels..." on King's Throne: Yellow/Blue Seat + Tall Dark-Red Canopy!)
+    // Exact ABA Awakening Cutscene for Gilgamesh ("Pathetic Mongrels..." on King's Throne: Burnished Gold/Royal Sapphire Seat + Velvet Crimson Canopy + Giant Babylonian Seal!)
     if (fighter.charId === 'gilgamesh' && nextIdx >= 1) {
       const throne = new THREE.Group();
-      const yellowThroneMat = new THREE.MeshPhysicalMaterial({ color: 0xffe033, emissive: 0x8a6500, emissiveIntensity: 0.28, metalness: 0.45, roughness: 0.25, clearcoat: 0.7 });
-      const royalBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x1e3a8a, emissiveIntensity: 0.35, roughness: 0.3 });
-      const darkRedCanopyMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x450a0a, emissiveIntensity: 0.3, roughness: 0.65, side: THREE.DoubleSide });
+      const imperialGoldMat = new THREE.MeshPhysicalMaterial({ color: 0xeab308, emissive: 0x92400e, emissiveIntensity: 0.42, metalness: 0.72, roughness: 0.18, clearcoat: 0.9 });
+      const brightTrimMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.65, roughness: 0.16 });
+      const royalSapphireMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, emissive: 0x1d4ed8, emissiveIntensity: 0.48, metalness: 0.35, roughness: 0.24 });
+      const velvetCrimsonMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0x450a0a, emissiveIntensity: 0.42, roughness: 0.58, side: THREE.DoubleSide });
 
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.75, 2.2), yellowThroneMat);
-      seat.position.y = 0.45;
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.55, 2.2), yellowThroneMat);
-      armL.position.set(-1.35, 0.95, 0);
-      const armR = armL.clone(); armR.position.x = 1.35;
-      const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.62, 2.26), royalBlueMat);
-      stripeL.position.set(-1.35, 0.96, 0);
-      const stripeR = stripeL.clone(); stripeR.position.x = 1.35;
-      const backRest = new THREE.Mesh(new THREE.BoxGeometry(2.7, 3.0, 0.35), yellowThroneMat);
-      backRest.position.set(0, 1.85, -0.95);
-      const backBlueL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.05, 0.42), royalBlueMat);
-      backBlueL.position.set(-1.22, 1.85, -0.95);
-      const backBlueR = backBlueL.clone(); backBlueR.position.x = 1.22;
+      const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.65, 0.28, 8), imperialGoldMat);
+      dais.position.y = 0.14;
+      const daisTrim = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.07, 6, 24), brightTrimMat);
+      daisTrim.rotation.x = Math.PI / 2;
+      daisTrim.position.y = 0.28;
 
-      const canopyL = new THREE.Mesh(new THREE.ConeGeometry(1.15, 4.4, 4), darkRedCanopyMat);
-      canopyL.position.set(-0.92, 2.95, -0.82);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.78, 2.25), imperialGoldMat);
+      seat.position.y = 0.56;
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.22, 1.85), velvetCrimsonMat);
+      cushion.position.y = 1.0;
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.6, 2.25), imperialGoldMat);
+      armL.position.set(-1.38, 1.05, 0);
+      const armR = armL.clone(); armR.position.x = 1.38;
+      const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.66, 2.32), royalSapphireMat);
+      stripeL.position.set(-1.38, 1.06, 0);
+      const stripeR = stripeL.clone(); stripeR.position.x = 1.38;
+      const backRest = new THREE.Mesh(new THREE.BoxGeometry(2.75, 3.15, 0.36), imperialGoldMat);
+      backRest.position.set(0, 1.98, -0.96);
+      const backBlueL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.22, 0.44), royalSapphireMat);
+      backBlueL.position.set(-1.24, 1.98, -0.96);
+      const backBlueR = backBlueL.clone(); backBlueR.position.x = 1.24;
+      const crownCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), brightTrimMat);
+      crownCrest.position.set(0, 3.72, -0.96);
+
+      const canopyL = new THREE.Mesh(new THREE.ConeGeometry(1.18, 4.6, 4), velvetCrimsonMat);
+      canopyL.position.set(-0.96, 3.1, -0.82);
       canopyL.rotation.z = -0.26;
-      const canopyR = new THREE.Mesh(new THREE.ConeGeometry(1.15, 4.4, 4), darkRedCanopyMat);
-      canopyR.position.set(0.92, 2.95, -0.82);
+      const canopyR = new THREE.Mesh(new THREE.ConeGeometry(1.18, 4.6, 4), velvetCrimsonMat);
+      canopyR.position.set(0.96, 3.1, -0.82);
       canopyR.rotation.z = 0.26;
-      const canopyMid = new THREE.Mesh(new THREE.ConeGeometry(0.85, 4.6, 4), darkRedCanopyMat);
-      canopyMid.position.set(0, 3.1, -1.05);
+      const canopyMid = new THREE.Mesh(new THREE.ConeGeometry(0.92, 4.9, 4), velvetCrimsonMat);
+      canopyMid.position.set(0, 3.28, -1.06);
+      const finialMid = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 4), brightTrimMat);
+      finialMid.position.set(0, 5.85, -1.06);
 
-      throne.add(seat, armL, armR, stripeL, stripeR, backRest, backBlueL, backBlueR, canopyL, canopyR, canopyMid);
+      // Giant Rotating Babylonian Imperial Magic Circle on the ground beneath the throne!
+      const sealDisc = new THREE.Mesh(
+        new THREE.PlaneGeometry(14.5, 14.5),
+        new THREE.MeshBasicMaterial({
+          map: this.getBabylonSealTexture('imperial'),
+          transparent: true,
+          opacity: 0.94,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
+      );
+      sealDisc.rotation.x = -Math.PI / 2;
+      sealDisc.position.y = 0.12;
+
+      const outerHalo = new THREE.Mesh(
+        new THREE.PlaneGeometry(16.2, 16.2),
+        new THREE.MeshBasicMaterial({
+          map: this.getBabylonRuneRingTexture(true),
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
+      );
+      outerHalo.rotation.x = -Math.PI / 2;
+      outerHalo.position.y = 0.16;
+
+      // 6 Golden Vertical Pillar Rays rising around the King's Throne
+      const rayRingGrp = new THREE.Group();
+      const rayMat = new THREE.MeshBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      });
+      for (let ri = 0; ri < 6; ri++) {
+        const ra = (ri / 6) * Math.PI * 2;
+        const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.48, 16, 8, 1, true), rayMat);
+        ray.position.set(Math.cos(ra) * 5.2, 8.0, Math.sin(ra) * 5.2);
+        rayRingGrp.add(ray);
+      }
+
+      throne.add(
+        dais, daisTrim, seat, cushion, armL, armR, stripeL, stripeR,
+        backRest, backBlueL, backBlueR, crownCrest,
+        canopyL, canopyR, canopyMid, finialMid,
+        sealDisc, outerHalo, rayRingGrp
+      );
       throne.position.set(fighter.pos.x, fighter.pos.y, fighter.pos.z);
       throne.rotation.y = fighter.yaw;
       this.scene.add(throne);
+      let emberAccum = 0;
       this.effects.push({
         mesh: throne,
-        life: 1.65,
-        maxLife: 1.65,
-        update: (e) => {
+        life: 1.75,
+        maxLife: 1.75,
+        update: (e, dt) => {
           const p = 1 - e.life / e.maxLife;
+          const fade = p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1.0;
           throne.position.set(fighter.pos.x, fighter.pos.y + Math.sin(p * Math.PI) * 0.55, fighter.pos.z);
           throne.rotation.y = fighter.yaw;
+          sealDisc.rotation.z += dt * 1.4;
+          outerHalo.rotation.z -= dt * 2.2;
+          rayRingGrp.rotation.y += dt * 0.9;
+          sealDisc.material.opacity = 0.94 * fade;
+          outerHalo.material.opacity = 0.88 * fade;
+          rayMat.opacity = (0.34 + Math.sin(p * 18) * 0.1) * fade;
+          emberAccum += dt;
+          if (emberAccum >= 0.09 && this.vfxPool) {
+            emberAccum = 0;
+            this.vfxPool.spawnRadialSparks(
+              fighter.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 4.5, 0.8 + Math.random() * 2.5, (Math.random() - 0.5) * 4.5)),
+              Math.random() < 0.45 ? '#dc2626' : '#f59e0b',
+              5,
+              0.72
+            );
+          }
         }
       });
     }
@@ -3085,115 +3170,599 @@ class CombatEngine {
   }
 
   // =========================================================================
-  // ANIME BATTLE ARENA (ABA) GILGAMESH HYPER-ACCURATE MOVESET & VFX!
+  // ANIME BATTLE ARENA (ABA) GILGAMESH HYPER-ACCURATE MOVESET & ORNATE VFX!
   // Reference: https://animebattlearenaaba.fandom.com/wiki/Gilgamesh
   // =========================================================================
 
-  // Helper: Build ornate varied 3D Noble Phantasm weapon (Greatsword, Crimson Spear, Halberd, Scimitar)
-  buildABANoblePhantasm(variant = 0) {
-    const wep = new THREE.Group();
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xc98a00, emissiveIntensity: 0.65, metalness: 0.4, roughness: 0.2 });
-    const tipMat = new THREE.MeshBasicMaterial({ color: variant % 3 === 0 ? 0xfef08a : (variant % 3 === 1 ? 0xfacc15 : 0xf87171) });
-    const guardMat = new THREE.MeshBasicMaterial({ color: variant % 2 === 0 ? 0xdc2626 : 0x38bdf8 });
-
-    if (variant % 3 === 0) {
-      // Broad Royal Greatsword
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 2.5), tipMat);
-      blade.position.z = 0.25;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.8, 4), tipMat);
-      tip.rotation.x = Math.PI / 2; tip.position.z = 1.85;
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.16), guardMat);
-      guard.position.z = -1.0;
-      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.65, 6), goldMat);
-      hilt.rotation.x = Math.PI / 2; hilt.position.z = -1.35;
-      wep.add(blade, tip, guard, hilt);
-    } else if (variant % 3 === 1) {
-      // Long Crimson-Gold War Spear / Lance
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.6, 6), goldMat);
-      shaft.rotation.x = Math.PI / 2; shaft.position.z = -0.2;
-      const head = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.25, 4), tipMat);
-      head.rotation.x = Math.PI / 2; head.position.z = 1.65;
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 6, 10), guardMat);
-      collar.position.z = 1.02;
-      wep.add(shaft, head, collar);
-    } else {
-      // Ornate Golden Halberd / Axe-Lance
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), goldMat);
-      shaft.rotation.x = Math.PI / 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.95, 4), tipMat);
-      spike.rotation.x = Math.PI / 2; spike.position.z = 1.55;
-      const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.62), tipMat);
-      axeBlade.position.set(0.24, 0, 0.85);
-      wep.add(shaft, spike, axeBlade);
-    }
-    return wep;
-  }
-
-  // Helper: Cached ABA Luminous Radiant Yellow-Gold Portal Texture (White-hot center + blazing golden halo!)
-  getABAPortalTexture() {
-    if (this._abaPortalTex) return this._abaPortalTex;
+  // Helper: Cached trailing energy streak texture for flying Noble Phantasms
+  getWeaponTrailTexture() {
+    if (this._wepTrailTex) return this._wepTrailTex;
     const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
+    c.width = 64; c.height = 128;
     const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 124);
-    g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    g.addColorStop(0.28, 'rgba(255, 252, 200, 0.96)');
-    g.addColorStop(0.55, 'rgba(254, 224, 52, 0.88)');
-    g.addColorStop(0.80, 'rgba(250, 204, 21, 0.42)');
-    g.addColorStop(1.0, 'rgba(250, 204, 21, 0.0)');
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0.0, 'rgba(255, 247, 204, 0.95)');
+    g.addColorStop(0.28, 'rgba(245, 158, 11, 0.82)');
+    g.addColorStop(0.65, 'rgba(220, 38, 38, 0.45)');
+    g.addColorStop(1.0, 'rgba(153, 27, 27, 0.0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(128, 128, 66, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(128, 128, 92, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(32, 0);
+    ctx.lineTo(60, 26);
+    ctx.lineTo(44, 128);
+    ctx.lineTo(20, 128);
+    ctx.lineTo(4, 26);
+    ctx.closePath();
+    ctx.fill();
     const tex = new THREE.CanvasTexture(c);
     tex.needsUpdate = true;
-    this._abaPortalTex = tex;
+    this._wepTrailTex = tex;
     return tex;
   }
 
-  // Helper: Spawn authentic ABA luminous golden-white glowing Gate of Babylon portal disc!
-  spawnBabylonPortal(pos, lookAtPos, scale = 1.0, duration = 0.85) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: this.getABAPortalTexture(),
+  // Helper: Build ornate varied 3D Noble Phantasm weapon (Royal Greatsword, Crimson War Lance, Imperial Halberd, Winged Sabre)
+  buildABANoblePhantasm(variant = 0, isAwakened = false) {
+    const wep = new THREE.Group();
+    const royalGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xeab308,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.58,
+      metalness: 0.72,
+      roughness: 0.18
+    });
+    const obsidianMat = new THREE.MeshStandardMaterial({
+      color: 0x1e1b2e,
+      emissive: isAwakened ? 0x991b1b : 0x78350f,
+      emissiveIntensity: 0.45,
+      metalness: 0.82,
+      roughness: 0.22
+    });
+    const edgeColor = variant % 4 === 0
+      ? 0xfef08a
+      : (variant % 4 === 1 ? 0xdc2626 : (variant % 4 === 2 ? 0xf59e0b : 0xfb7185));
+    const bladeEdgeMat = new THREE.MeshBasicMaterial({ color: edgeColor, toneMapped: false });
+    const gemColor = variant % 2 === 0 ? 0xdc2626 : 0x1d4ed8;
+    const gemMat = new THREE.MeshStandardMaterial({
+      color: gemColor,
+      emissive: gemColor,
+      emissiveIntensity: 1.15,
+      metalness: 0.25,
+      roughness: 0.15
+    });
+
+    const archetype = variant % 4;
+    if (archetype === 0) {
+      // Broad Imperial Greatsword with fuller groove, winged crossguard & ruby pommel
+      const coreBlade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 2.55), obsidianMat);
+      coreBlade.position.z = 0.28;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 2.5), royalGoldMat);
+      blade.position.z = 0.28;
+      const edgeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 2.42), bladeEdgeMat);
+      edgeTrim.position.z = 0.30;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.92, 4), bladeEdgeMat);
+      tip.rotation.x = Math.PI / 2; tip.position.z = 1.98;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 0.18), royalGoldMat);
+      guard.position.z = -0.98;
+      const guardWingL = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 4), royalGoldMat);
+      guardWingL.rotation.z = Math.PI / 2 - 0.35; guardWingL.position.set(-0.56, 0, -0.88);
+      const guardWingR = guardWingL.clone();
+      guardWingR.rotation.z = -(Math.PI / 2 - 0.35); guardWingR.position.x = 0.56;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), gemMat);
+      gem.position.set(0, 0, -0.98);
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.72, 6), obsidianMat);
+      hilt.rotation.x = Math.PI / 2; hilt.position.z = -1.38;
+      const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), royalGoldMat);
+      pommel.position.z = -1.78;
+      wep.add(coreBlade, blade, edgeTrim, tip, guard, guardWingL, guardWingR, gem, hilt, pommel);
+    } else if (archetype === 1) {
+      // Ornate Crimson-Gold War Lance (Gae Bolg / Babylonian Spear)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 2.85, 8), obsidianMat);
+      shaft.rotation.x = Math.PI / 2; shaft.position.z = -0.22;
+      const goldBand = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.42, 8), royalGoldMat);
+      goldBand.rotation.x = Math.PI / 2; goldBand.position.z = 0.85;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.45, 4), bladeEdgeMat);
+      head.rotation.x = Math.PI / 2; head.position.z = 1.85;
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.055, 6, 12), royalGoldMat);
+      collar.position.z = 1.12;
+      const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), gemMat);
+      jewel.position.z = 1.12;
+      wep.add(shaft, goldBand, head, collar, jewel);
+    } else if (archetype === 2) {
+      // Imperial Twin-Crest Halberd / Axe-Lance
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 2.65, 8), royalGoldMat);
+      shaft.rotation.x = Math.PI / 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.20, 1.05, 4), bladeEdgeMat);
+      spike.rotation.x = Math.PI / 2; spike.position.z = 1.72;
+      const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.72), obsidianMat);
+      axeBlade.position.set(0.32, 0, 0.92);
+      const axeEdge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.78), bladeEdgeMat);
+      axeEdge.position.set(0.68, 0, 0.92);
+      const counterSpike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.55, 4), royalGoldMat);
+      counterSpike.rotation.z = Math.PI / 2; counterSpike.position.set(-0.28, 0, 0.92);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), gemMat);
+      gem.position.set(0, 0, 0.92);
+      wep.add(shaft, spike, axeBlade, axeEdge, counterSpike, gem);
+    } else {
+      // Royal Winged Twin-Edge Babylonian Sabre
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 2.35), obsidianMat);
+      blade.position.z = 0.25;
+      const goldSpine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 2.3), royalGoldMat);
+      goldSpine.position.z = 0.25;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 4), bladeEdgeMat);
+      tip.rotation.x = Math.PI / 2; tip.position.z = 1.82;
+      const ringGuard = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 6, 14), royalGoldMat);
+      ringGuard.rotation.y = Math.PI / 2; ringGuard.position.z = -0.92;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), gemMat);
+      gem.position.z = -0.92;
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 6), royalGoldMat);
+      hilt.rotation.x = Math.PI / 2; hilt.position.z = -1.3;
+      wep.add(blade, goldSpine, tip, ringGuard, gem, hilt);
+    }
+
+    // Blazing Deep-Gold & Crimson-Amber Trailing Energy Ribbons attached behind weapon!
+    const trailMat = new THREE.MeshBasicMaterial({
+      map: this.getWeaponTrailTexture(),
+      color: isAwakened ? 0xf97316 : 0xf59e0b,
+      transparent: true,
+      opacity: isAwakened ? 0.92 : 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const trailGeo = new THREE.PlaneGeometry(isAwakened ? 0.95 : 0.78, isAwakened ? 3.8 : 3.0);
+    const trailH = new THREE.Mesh(trailGeo, trailMat);
+    trailH.rotation.x = Math.PI / 2;
+    trailH.position.z = -1.65;
+    const trailV = new THREE.Mesh(trailGeo, trailMat);
+    trailV.rotation.x = Math.PI / 2;
+    trailV.rotation.y = Math.PI / 2;
+    trailV.position.z = -1.65;
+    wep.add(trailH, trailV);
+
+    return wep;
+  }
+
+  // Helper: Draw intricate Babylonian cuneiform wedges around a circle
+  _drawBabylonCuneiformBand(ctx, cx, cy, rInner, rOuter, count, strokeStyle, fillStyle) {
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.fillStyle = fillStyle;
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const rMid = (rInner + rOuter) * 0.5;
+      const h = (rOuter - rInner) * 0.42;
+      ctx.save();
+      ctx.translate(cx + Math.cos(a) * rMid, cy + Math.sin(a) * rMid);
+      ctx.rotate(a + Math.PI / 2);
+      // Authentic Sumerian wedge glyphs (alternating double-wedge, chevron, triple-nail)
+      const gType = i % 3;
+      if (gType === 0) {
+        ctx.beginPath();
+        ctx.moveTo(0, -h);
+        ctx.lineTo(5.5, -h * 0.35);
+        ctx.lineTo(1.2, h);
+        ctx.lineTo(-1.2, h);
+        ctx.lineTo(-5.5, -h * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-7, 2);
+        ctx.lineTo(7, 2);
+        ctx.stroke();
+      } else if (gType === 1) {
+        ctx.beginPath();
+        ctx.moveTo(-6, -h * 0.85);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(-6, h * 0.85);
+        ctx.moveTo(2, -h * 0.85);
+        ctx.lineTo(8, 0);
+        ctx.lineTo(2, h * 0.85);
+        ctx.stroke();
+      } else {
+        for (let k = -1; k <= 1; k++) {
+          ctx.beginPath();
+          ctx.moveTo(k * 5.2, -h * 0.85);
+          ctx.lineTo(k * 5.2 + 2.2, -h * 0.25);
+          ctx.lineTo(k * 5.2, h * 0.85);
+          ctx.lineTo(k * 5.2 - 2.2, -h * 0.25);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Helper: Draw 8-Point Ancient Ishtar Star geometry
+  _drawIshtarStar(ctx, cx, cy, outerR, innerR, strokeCol, fillCol, lineW = 3.5) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    // Two interlocking sacred squares (octagram)
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = lineW * 0.85;
+    for (let s = 0; s < 2; s++) {
+      ctx.save();
+      ctx.rotate(s * (Math.PI / 4));
+      const side = outerR * 1.18;
+      ctx.strokeRect(-side * 0.5, -side * 0.5, side, side);
+      ctx.restore();
+    }
+    // Sharp 8-point radiant Ishtar Star
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    if (fillCol) {
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+    }
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = lineW;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Helper: Cached Ornate Deep Molten-Gold / Royal Crimson-Gold Babylonian Gate Portal Texture (512x512!)
+  getABAPortalTexture(crimsonVariant = false) {
+    if (!crimsonVariant && this._abaPortalTex) return this._abaPortalTex;
+    if (crimsonVariant && this._abaPortalCrimsonTex) return this._abaPortalCrimsonTex;
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const cx = 256, cy = 256;
+
+    // 1. Rich Molten Imperial Gold -> Burnt Amber -> Deep Burnished Gold -> Bronze/Crimson Halo
+    const g = ctx.createRadialGradient(cx, cy, 12, cx, cy, 248);
+    if (crimsonVariant) {
+      g.addColorStop(0.0, 'rgba(255, 247, 204, 1.0)');
+      g.addColorStop(0.20, 'rgba(245, 158, 11, 0.98)');
+      g.addColorStop(0.45, 'rgba(217, 119, 6, 0.92)');
+      g.addColorStop(0.68, 'rgba(185, 28, 28, 0.78)');
+      g.addColorStop(0.86, 'rgba(127, 29, 29, 0.42)');
+      g.addColorStop(1.0, 'rgba(127, 29, 29, 0.0)');
+    } else {
+      g.addColorStop(0.0, 'rgba(255, 247, 204, 1.0)');
+      g.addColorStop(0.24, 'rgba(245, 158, 11, 0.98)');
+      g.addColorStop(0.52, 'rgba(217, 119, 6, 0.90)');
+      g.addColorStop(0.76, 'rgba(146, 64, 14, 0.62)');
+      g.addColorStop(0.90, 'rgba(120, 53, 15, 0.25)');
+      g.addColorStop(1.0, 'rgba(120, 53, 15, 0.0)');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // 2. Swirling liquid golden ripple arcs inside the spatial rift
+    ctx.save();
+    for (let r = 52; r <= 122; r += 22) {
+      ctx.strokeStyle = crimsonVariant ? 'rgba(255, 230, 150, 0.45)' : 'rgba(255, 247, 204, 0.52)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, (r * 0.04), (r * 0.04) + Math.PI * 1.45);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. 8-Point Ancient Ishtar Star geometry
+    this._drawIshtarStar(
+      ctx, cx, cy, 142, 62,
+      crimsonVariant ? 'rgba(255, 243, 176, 0.92)' : 'rgba(255, 250, 210, 0.95)',
+      crimsonVariant ? 'rgba(220, 38, 38, 0.22)' : 'rgba(245, 158, 11, 0.20)',
+      3.5
+    );
+
+    // 4. Concentric engraved imperial gold rings
+    const ringSpecs = [
+      [108, 4.5, 'rgba(255, 247, 204, 0.92)'],
+      [146, 5.5, crimsonVariant ? 'rgba(254, 215, 102, 0.95)' : 'rgba(255, 243, 176, 0.96)'],
+      [190, 5.0, crimsonVariant ? 'rgba(239, 68, 68, 0.90)' : 'rgba(245, 158, 11, 0.92)'],
+      [204, 2.5, 'rgba(255, 247, 204, 0.72)']
+    ];
+    for (let i = 0; i < ringSpecs.length; i++) {
+      const [rad, lw, col] = ringSpecs[i];
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 5. 24 Painted Babylonian cuneiform glyphs in the sacred rune band
+    this._drawBabylonCuneiformBand(
+      ctx, cx, cy, 150, 186, 24,
+      crimsonVariant ? 'rgba(255, 238, 170, 0.95)' : 'rgba(255, 250, 220, 0.96)',
+      crimsonVariant ? 'rgba(254, 215, 102, 0.95)' : 'rgba(255, 247, 204, 0.96)'
+    );
+
+    // 6. Blazing jewel nodes on the 8 cardinal star tips
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const jx = cx + Math.cos(a) * 146;
+      const jy = cy + Math.sin(a) * 146;
+      ctx.fillStyle = crimsonVariant ? '#ef4444' : '#fff7cc';
+      ctx.beginPath();
+      ctx.arc(jx, jy, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    if (crimsonVariant) this._abaPortalCrimsonTex = tex;
+    else this._abaPortalTex = tex;
+    return tex;
+  }
+
+  // Helper: Cached Counter-Rotating Thin Ornate Babylonian Filigree Rune Ring Texture
+  getBabylonRuneRingTexture(crimsonVariant = false) {
+    if (!crimsonVariant && this._babylonRingTex) return this._babylonRingTex;
+    if (crimsonVariant && this._babylonRingCrimsonTex) return this._babylonRingCrimsonTex;
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const cx = 256, cy = 256;
+    ctx.clearRect(0, 0, 512, 512);
+
+    const primary = crimsonVariant ? 'rgba(248, 113, 113, 0.95)' : 'rgba(251, 191, 36, 0.95)';
+    const bright = 'rgba(255, 247, 204, 0.98)';
+
+    // Thin double outer filigree rings
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(cx, cy, 232, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = bright;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(cx, cy, 218, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 186, 0, Math.PI * 2); ctx.stroke();
+
+    // 16 Ornate golden diamond studs & cuneiform notches along outer perimeter
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      ctx.save();
+      ctx.translate(cx + Math.cos(a) * 202, cy + Math.sin(a) * 202);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.fillStyle = i % 2 === 0 ? bright : primary;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(7, 0);
+      ctx.lineTo(0, 13);
+      ctx.lineTo(-7, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    this._drawBabylonCuneiformBand(ctx, cx, cy, 218, 244, 16, bright, primary);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    if (crimsonVariant) this._babylonRingCrimsonTex = tex;
+    else this._babylonRingTex = tex;
+    return tex;
+  }
+
+  // Helper: Cached Ornate Babylonian Ground / Axis Magic Seal ('gold' | 'imperial' | 'emerald' | 'enuma')
+  getBabylonSealTexture(theme = 'gold') {
+    this._babylonSealCache = this._babylonSealCache || {};
+    if (this._babylonSealCache[theme]) return this._babylonSealCache[theme];
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const cx = 256, cy = 256;
+    ctx.clearRect(0, 0, 512, 512);
+
+    const palettes = {
+      gold: {
+        c0: 'rgba(255, 247, 204, 0.52)',
+        c1: 'rgba(245, 158, 11, 0.36)',
+        c2: 'rgba(180, 83, 9, 0.16)',
+        ring: '#fbbf24',
+        bright: '#fff7cc',
+        accent: '#ea580c'
+      },
+      imperial: {
+        c0: 'rgba(255, 243, 176, 0.55)',
+        c1: 'rgba(220, 38, 38, 0.38)',
+        c2: 'rgba(146, 64, 14, 0.20)',
+        ring: '#f59e0b',
+        bright: '#fff7cc',
+        accent: '#dc2626'
+      },
+      emerald: {
+        c0: 'rgba(236, 253, 245, 0.56)',
+        c1: 'rgba(16, 185, 129, 0.42)',
+        c2: 'rgba(217, 119, 6, 0.20)',
+        ring: '#34d399',
+        bright: '#fef08a',
+        accent: '#f59e0b'
+      },
+      enuma: {
+        c0: 'rgba(255, 243, 176, 0.48)',
+        c1: 'rgba(185, 28, 28, 0.52)',
+        c2: 'rgba(69, 10, 10, 0.34)',
+        ring: '#ef4444',
+        bright: '#fde047',
+        accent: '#991b1b'
+      }
+    };
+    const pal = palettes[theme] || palettes.gold;
+
+    // Soft glowing radial field
+    const g = ctx.createRadialGradient(cx, cy, 18, cx, cy, 246);
+    g.addColorStop(0.0, pal.c0);
+    g.addColorStop(0.55, pal.c1);
+    g.addColorStop(0.84, pal.c2);
+    g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, 246, 0, Math.PI * 2); ctx.fill();
+
+    // Outer & inner engraved concentric circles
+    [[240, 6, pal.ring], [228, 3, pal.bright], [188, 5, pal.accent], [176, 2.5, pal.bright], [116, 4, pal.ring], [68, 3, pal.bright]].forEach(([rad, lw, col]) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+    });
+
+    // 32 Babylonian cuneiform wedges in outer band
+    this._drawBabylonCuneiformBand(ctx, cx, cy, 192, 224, 32, pal.bright, pal.ring);
+
+    // 8-Point Ishtar Star + Octagram inside
+    this._drawIshtarStar(ctx, cx, cy, 174, 78, pal.bright, 'rgba(245, 158, 11, 0.14)', 4.0);
+    this._drawIshtarStar(ctx, cx, cy, 114, 52, pal.accent, null, 2.6);
+
+    // 16 Radial solar spokes & jewel studs
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      ctx.strokeStyle = i % 2 === 0 ? pal.bright : pal.ring;
+      ctx.lineWidth = i % 2 === 0 ? 3 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 68, cy + Math.sin(a) * 68);
+      ctx.lineTo(cx + Math.cos(a) * 176, cy + Math.sin(a) * 176);
+      ctx.stroke();
+
+      if (i % 2 === 0) {
+        const jx = cx + Math.cos(a) * 182;
+        const jy = cy + Math.sin(a) * 182;
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.arc(jx, jy, 8.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = pal.bright;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    this._babylonSealCache[theme] = tex;
+    return tex;
+  }
+
+  // Helper: Spawn Ornate Molten-Gold / Crimson-Rimmed Babylonian Gate Portal + Counter-Rotating Rune Ring + Pooled Embers!
+  spawnBabylonPortal(pos, lookAtPos, scale = 1.0, duration = 0.85, opts = {}) {
+    const isCrimson = !!opts.crimson;
+    const portalGrp = new THREE.Group();
+    portalGrp.position.copy(pos);
+    if (lookAtPos) portalGrp.lookAt(lookAtPos);
+
+    const discMat = new THREE.MeshBasicMaterial({
+      map: this.getABAPortalTexture(isCrimson),
       transparent: true,
       opacity: 0.98,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      toneMapped: false
     });
-    const disc = new THREE.Mesh(new THREE.PlaneGeometry(2.35 * scale, 2.35 * scale), mat);
-    disc.position.copy(pos);
-    if (lookAtPos) disc.lookAt(lookAtPos);
-    this.scene.add(disc);
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(2.55 * scale, 2.55 * scale), discMat);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonRuneRingTexture(isCrimson),
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const runeRing = new THREE.Mesh(new THREE.PlaneGeometry(2.92 * scale, 2.92 * scale), ringMat);
+    runeRing.position.z = 0.04;
+
+    portalGrp.add(disc, runeRing);
+    this.scene.add(portalGrp);
+
+    // Subtle burst of pooled golden/crimson ember sparks when each Gate opens!
+    if (this.vfxPool && !opts.skipEmbers) {
+      this.vfxPool.spawnRadialSparks(pos, isCrimson ? '#f97316' : '#f59e0b', opts.emberCount || 4, 0.52);
+    }
+
     this.effects.push({
-      mesh: disc,
+      mesh: portalGrp,
       life: duration,
       maxLife: duration,
       update: (e, dt) => {
         const p = 1 - e.life / e.maxLife;
         const sc = p < 0.14 ? (p / 0.14) : (p > 0.78 ? Math.max(0.01, (1 - p) / 0.22) : 1.0);
-        disc.scale.setScalar(sc);
-        disc.rotation.z += dt * 4.5;
-        mat.opacity = p > 0.78 ? (1 - p) / 0.22 : 0.98;
+        portalGrp.scale.setScalar(sc);
+        disc.rotation.z += dt * 4.2;
+        runeRing.rotation.z -= dt * 6.4;
+        const fade = p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1.0;
+        discMat.opacity = 0.98 * fade;
+        ringMat.opacity = 0.92 * fade;
       }
     });
-    return disc;
+    return portalGrp;
   }
 
-  // 1. PINPOINT SHOT (EXACT 16 GATES in Wide Semicircle Arc) & AWAKENING GATES OF BABYLON (EXACT 37 GATES 360° Sky Halo!)
+  // 1. PINPOINT SHOT (EXACT 16 GATES in Wide Semicircle Arc) & AWAKENING GATES OF BABYLON (EXACT 37 GATES 360° Sky Constellation!)
   doABAGatesBarrage(attacker, target, fwd, skill, dmgScale) {
     const count = skill.count || 16;
     const isWall = count >= 24;
-    this.game.showSkillBanner(isWall ? 'GATES OF BABYLON — 37 CỔNG VƯƠNG KHỐ!' : 'PINPOINT SHOT — 16 CỔNG BABYLON!', '#facc15');
+    this.game.showSkillBanner(isWall ? 'GATES OF BABYLON — 37 CỔNG VƯƠNG KHỐ!' : 'PINPOINT SHOT — 16 CỔNG BABYLON!', isWall ? '#f97316' : '#f59e0b');
     attacker.anim = 'skill';
     attacker.animTimer = isWall ? 1.55 : 0.95;
     window.AnimeArena.sound.play('arise');
     const basePos = attacker.pos.clone();
     const baseYaw = attacker.yaw;
+
+    // Form 2 (37 Gates): Imperial Sky Constellation Halo + Ground Babylonian Seal!
+    if (isWall) {
+      const skySeal = new THREE.Mesh(
+        new THREE.PlaneGeometry(16.5, 16.5),
+        new THREE.MeshBasicMaterial({
+          map: this.getBabylonSealTexture('imperial'),
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
+      );
+      skySeal.rotation.x = -Math.PI / 2;
+      skySeal.position.set(basePos.x, 7.6, basePos.z);
+      const groundSeal = new THREE.Mesh(
+        new THREE.PlaneGeometry(12.0, 12.0),
+        new THREE.MeshBasicMaterial({
+          map: this.getBabylonSealTexture('imperial'),
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
+      );
+      groundSeal.rotation.x = -Math.PI / 2;
+      groundSeal.position.set(basePos.x, 0.14, basePos.z);
+      const grpHalo = new THREE.Group();
+      grpHalo.add(skySeal, groundSeal);
+      this.scene.add(grpHalo);
+      this.effects.push({
+        mesh: grpHalo,
+        life: 1.75,
+        maxLife: 1.75,
+        update: (e, dt) => {
+          const p = 1 - e.life / e.maxLife;
+          const fade = p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1.0;
+          skySeal.rotation.z += dt * 1.6;
+          groundSeal.rotation.z -= dt * 2.1;
+          skySeal.material.opacity = 0.85 * fade;
+          groundSeal.material.opacity = 0.72 * fade;
+        }
+      });
+    }
 
     const portals = [];
     for (let i = 0; i < count; i++) {
@@ -3221,7 +3790,11 @@ class CombatEngine {
         ? target.pos.clone().add(new THREE.Vector3(0, 1.6, 0))
         : basePos.clone().addScaledVector(fwd, 28).add(new THREE.Vector3(0, 1.6, 0));
 
-      this.spawnBabylonPortal(origin, aim, isWall ? 1.12 : 1.05, isWall ? 1.75 : 1.15);
+      this.spawnBabylonPortal(origin, aim, isWall ? 1.18 : 1.08, isWall ? 1.85 : 1.25, {
+        crimson: isWall && (i % 2 === 0),
+        skipEmbers: isWall ? (i % 3 !== 0) : (i % 2 !== 0),
+        emberCount: 4
+      });
       portals.push({ origin, i });
     }
 
@@ -3230,7 +3803,7 @@ class CombatEngine {
       setTimeout(() => {
         if (attacker.hp <= 0) return;
         if (i % 2 === 0) window.AnimeArena.sound.play('slash');
-        const wep = this.buildABANoblePhantasm(i);
+        const wep = this.buildABANoblePhantasm(i, isWall);
         wep.position.copy(origin);
         const dir = fwd.clone();
         if (target && target.hp > 0) {
@@ -3242,6 +3815,11 @@ class CombatEngine {
         wep.lookAt(origin.clone().add(dir));
         this.scene.add(wep);
 
+        // Staggered glowing launch rings from the Gate mouth!
+        if (this.vfxPool && (isWall ? (i % 4 === 0) : (i % 3 === 0))) {
+          this.vfxPool.spawnShockwaveRing(origin, isWall ? 0xdc2626 : 0xf59e0b, 2.4, 0.24, dir);
+        }
+
         this.projectiles.push({
           mesh: wep,
           owner: attacker,
@@ -3250,7 +3828,11 @@ class CombatEngine {
           homing: 2.6,
           radius: 1.55,
           damage: skill.damage * dmgScale,
-          color: '#facc15',
+          color: isWall ? '#f97316' : '#f59e0b',
+          impactAccent: isWall ? '#dc2626' : '#fbbf24',
+          ringColor: isWall ? 0xdc2626 : 0xf59e0b,
+          babylonImpact: true,
+          groundDetonate: isWall,
           life: 1.45,
           kbForce: 4.5
         });
@@ -3258,67 +3840,161 @@ class CombatEngine {
     });
   }
 
-  // 2. EXTERMINATE (EXACT ABA: Looks away pointing forward -> Blazing Dense Golden Portal Dome + Crisp White Hemisphere Shockwave -> Guardbreak Slam-Down!)
+  // 2. EXTERMINATE (Rich Amber-Gold & Crimson-Orange Blast + Double Concentric Babylonian Ground Seals + Bursting Rune Shards!)
   doABAExterminate(attacker, target, fwd, skill, dmgScale) {
-    this.game.showSkillBanner('GILGAMESH: EXTERMINATE! (PHÁ GIÁP)', '#f97316');
+    this.game.showSkillBanner('GILGAMESH: EXTERMINATE! (PHÁ GIÁP)', '#ea580c');
     attacker.anim = 'gil_point_away';
     attacker.animTimer = 1.1;
     window.AnimeArena.sound.play('arise');
     const center = attacker.pos.clone().addScaledVector(fwd, 7.2);
 
-    const whiteDomeMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+    const extermGrp = new THREE.Group();
+    extermGrp.position.set(center.x, 0.12, center.z);
+
+    // Double Concentric Engraved Babylonian Ground Magic Circles!
+    const outerSealMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonSealTexture('gold'),
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.94,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const outerSeal = new THREE.Mesh(new THREE.PlaneGeometry(14.8, 14.8), outerSealMat);
+    outerSeal.rotation.x = -Math.PI / 2;
+
+    const innerSealMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonSealTexture('imperial'),
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const innerSeal = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 9.4), innerSealMat);
+    innerSeal.rotation.x = -Math.PI / 2;
+    innerSeal.position.y = 0.04;
+
+    // Layered Hemispherical Blast Dome: Fiery Crimson-Orange Outer + Deep Amber-Gold Mid + Crisp Golden-White Shockwave Rim!
+    const crimsonDomeMat = new THREE.MeshBasicMaterial({
+      color: 0xea580c,
+      transparent: true,
+      opacity: 0.44,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
-      depthWrite: false
+      depthWrite: false,
+      toneMapped: false
     });
-    const whiteDome = new THREE.Mesh(new THREE.SphereGeometry(6.4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), whiteDomeMat);
-    whiteDome.position.set(center.x, 0.1, center.z);
-    const whiteRing = new THREE.Mesh(
-      new THREE.RingGeometry(6.1, 6.65, 36),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
-    );
-    whiteRing.rotation.x = -Math.PI / 2;
-    whiteRing.position.set(center.x, 0.14, center.z);
-    this.scene.add(whiteDome, whiteRing);
+    const crimsonDome = new THREE.Mesh(new THREE.SphereGeometry(6.8, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), crimsonDomeMat);
+
+    const goldWhiteDomeMat = new THREE.MeshBasicMaterial({
+      color: 0xfff7cc,
+      transparent: true,
+      opacity: 0.46,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const goldWhiteDome = new THREE.Mesh(new THREE.SphereGeometry(5.6, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), goldWhiteDomeMat);
+
+    const shockRimMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const shockRim = new THREE.Mesh(new THREE.RingGeometry(6.2, 6.95, 36), shockRimMat);
+    shockRim.rotation.x = -Math.PI / 2;
+    shockRim.position.y = 0.06;
+
+    // 8 Glowing Babylonian Rune Shards bursting outward from the blast!
+    const shards = [];
+    const shardGeo = new THREE.OctahedronGeometry(0.45, 0);
+    shardGeo.scale(0.48, 2.2, 0.48);
+    for (let si = 0; si < 8; si++) {
+      const sa = (si / 8) * Math.PI * 2 + 0.2;
+      const sm = new THREE.Mesh(
+        shardGeo,
+        new THREE.MeshBasicMaterial({
+          color: si % 2 === 0 ? 0xf59e0b : 0xdc2626,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false
+        })
+      );
+      sm.position.set(Math.cos(sa) * 1.4, 0.8, Math.sin(sa) * 1.4);
+      extermGrp.add(sm);
+      shards.push({
+        mesh: sm,
+        vel: new THREE.Vector3(Math.cos(sa) * 9.5, 4.2 + (si % 3) * 1.6, Math.sin(sa) * 9.5)
+      });
+    }
+
+    extermGrp.add(outerSeal, innerSeal, crimsonDome, goldWhiteDome, shockRim);
+    this.scene.add(extermGrp);
     this.effects.push({
-      mesh: whiteDome,
-      life: 1.05,
-      maxLife: 1.05,
-      update: (e) => {
+      mesh: extermGrp,
+      life: 1.15,
+      maxLife: 1.15,
+      update: (e, dt) => {
         const r = e.life / e.maxLife;
-        whiteDomeMat.opacity = r * 0.45;
-        whiteDome.scale.setScalar(0.85 + (1 - r) * 0.3);
+        const p = 1 - r;
+        outerSeal.rotation.z += dt * 1.8;
+        innerSeal.rotation.z -= dt * 3.1;
+        outerSealMat.opacity = r * 0.94;
+        innerSealMat.opacity = r * 0.92;
+        crimsonDomeMat.opacity = r * 0.46;
+        goldWhiteDomeMat.opacity = r * 0.44;
+        shockRimMat.opacity = r * 0.95;
+        crimsonDome.scale.setScalar(0.84 + p * 0.34);
+        goldWhiteDome.scale.setScalar(0.82 + p * 0.28);
+        shockRim.scale.setScalar(0.85 + p * 0.42);
+        for (let k = 0; k < shards.length; k++) {
+          const sh = shards[k];
+          sh.mesh.position.addScaledVector(sh.vel, dt);
+          sh.vel.multiplyScalar(Math.max(0, 1 - dt * 1.8));
+          sh.mesh.rotation.x += dt * 7.5;
+          sh.mesh.rotation.y += dt * 6.0;
+          sh.mesh.material.opacity = r * 0.95;
+          sh.mesh.scale.setScalar(0.55 + r * 0.65);
+        }
       }
     });
-    this.effects.push({
-      mesh: whiteRing,
-      life: 1.05,
-      maxLife: 1.05,
-      update: (e) => {
-        const r = e.life / e.maxLife;
-        whiteRing.material.opacity = r * 0.9;
-        whiteRing.scale.setScalar(0.85 + (1 - r) * 0.35);
-      }
-    });
+
+    if (this.vfxPool) {
+      this.vfxPool.spawnShockwaveRing(new THREE.Vector3(center.x, 0.2, center.z), 0xdc2626, 13.5, 0.55);
+      this.vfxPool.spawnRadialSparks(center.clone().add(new THREE.Vector3(0, 1.5, 0)), '#f59e0b', 18, 1.1);
+    }
 
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const ringRad = i < 7 ? 4.6 : 2.3;
       const ringY = i < 7 ? 3.8 : 5.6;
       const pPos = new THREE.Vector3(center.x + Math.cos(a) * ringRad, ringY, center.z + Math.sin(a) * ringRad);
-      this.spawnBabylonPortal(pPos, center.clone().add(new THREE.Vector3(0, 0.5, 0)), 1.35, 1.15);
+      this.spawnBabylonPortal(pPos, center.clone().add(new THREE.Vector3(0, 0.5, 0)), 1.38, 1.2, {
+        crimson: i % 2 === 1,
+        skipEmbers: i % 2 === 1
+      });
 
       setTimeout(() => {
         if (attacker.hp <= 0) return;
         window.AnimeArena.sound.play('slash');
         const strikePt = center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 4.8, 0.4, (Math.random() - 0.5) * 4.8));
-        this.spawnExplosionDome(strikePt.clone().add(new THREE.Vector3(0, 0.6, 0)), i % 2 === 0 ? '#fef08a' : '#facc15', 5.6);
+        this.spawnExplosionDome(strikePt.clone().add(new THREE.Vector3(0, 0.6, 0)), i % 2 === 0 ? '#f59e0b' : '#dc2626', 5.8);
+        if (this.vfxPool) {
+          this.vfxPool.spawnRadialSparks(strikePt.clone().add(new THREE.Vector3(0, 1.2, 0)), i % 2 === 0 ? '#fbbf24' : '#ea580c', 8, 1.0);
+        }
         if (i % 3 === 0) {
-          this.spawnCrater(strikePt, 4.4, 0xfacc15);
-          this.spawnSmokeCloud(strikePt, 4, 2.2, 0x92400e);
+          this.spawnCrater(strikePt, 4.6, 0xea580c);
+          this.spawnSmokeCloud(strikePt, 4, 2.2, 0x7c2d12);
         }
         if (target && target.hp > 0 && target.pos.distanceTo(center) <= 10.5) {
           target.blocking = false;
@@ -3329,38 +4005,97 @@ class CombatEngine {
     }
   }
 
-  // 3. RAPID FIRE (EXACT ABA: Looks away pointing forward -> Tight Cluster of 6 Blazing Golden Portals right in front spinning & firing!)
+  // 3. RAPID FIRE (Rotating Ornate Golden Clockwork Magic Circle behind 6 Deep-Gold Portals firing Crimson-Gold Blades!)
   doABARapidFire(attacker, target, fwd, skill, dmgScale) {
-    this.game.showSkillBanner('GILGAMESH: RAPID FIRE! (6 CỔNG XOAY)', '#fde047');
+    this.game.showSkillBanner('GILGAMESH: RAPID FIRE! (6 CỔNG XOAY)', '#f59e0b');
     attacker.anim = 'gil_point_away';
     attacker.animTimer = 1.45;
     window.AnimeArena.sound.play('arise');
 
     const wheelGrp = new THREE.Group();
-    const pMat = new THREE.MeshBasicMaterial({
-      map: this.getABAPortalTexture(),
+    const clockSealMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonSealTexture('gold'),
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const clockSeal = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6), clockSealMat);
+    clockSeal.position.z = -0.14;
+
+    const clockRingMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonRuneRingTexture(false),
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const clockOuterRing = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), clockRingMat);
+    clockOuterRing.position.z = -0.10;
+
+    // 12 Gilded Clockwork Gear Teeth around the rotating circle
+    const gearGrp = new THREE.Group();
+    const gearMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    for (let gi = 0; gi < 12; gi++) {
+      const ga = (gi / 12) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.04), gearMat);
+      tooth.position.set(Math.cos(ga) * 2.55, Math.sin(ga) * 2.55, -0.08);
+      tooth.rotation.z = ga + Math.PI / 2;
+      gearGrp.add(tooth);
+    }
+
+    const portalCluster = new THREE.Group();
+    const pMat = new THREE.MeshBasicMaterial({
+      map: this.getABAPortalTexture(false),
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const pRingMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonRuneRingTexture(true),
+      transparent: true,
+      opacity: 0.86,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
     });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 1.85), pMat);
-      disc.position.set(Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0);
-      wheelGrp.add(disc);
+      const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 1.92), pMat);
+      disc.position.set(Math.cos(a) * 1.42, Math.sin(a) * 1.42, 0);
+      const miniRing = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), pRingMat);
+      miniRing.position.set(Math.cos(a) * 1.42, Math.sin(a) * 1.42, 0.03);
+      portalCluster.add(disc, miniRing);
     }
+    wheelGrp.add(clockSeal, clockOuterRing, gearGrp, portalCluster);
     this.scene.add(wheelGrp);
     this.effects.push({
       mesh: wheelGrp,
-      life: 1.65,
-      maxLife: 1.65,
+      life: 1.68,
+      maxLife: 1.68,
       update: (e, dt) => {
+        const p = 1 - e.life / e.maxLife;
+        const fade = p > 0.82 ? Math.max(0, (1 - p) / 0.18) : 1.0;
         const liveFwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
-        wheelGrp.position.copy(attacker.pos).addScaledVector(liveFwd, 2.2).add(new THREE.Vector3(0, 2.35, 0));
+        wheelGrp.position.copy(attacker.pos).addScaledVector(liveFwd, 2.25).add(new THREE.Vector3(0, 2.38, 0));
         wheelGrp.rotation.y = attacker.yaw;
-        wheelGrp.rotation.z += dt * 6.5;
+        portalCluster.rotation.z += dt * 6.5;
+        clockSeal.rotation.z -= dt * 3.2;
+        clockOuterRing.rotation.z += dt * 4.4;
+        gearGrp.rotation.z -= dt * 5.0;
+        clockSealMat.opacity = 0.92 * fade;
+        clockRingMat.opacity = 0.95 * fade;
+        pMat.opacity = 0.98 * fade;
+        pRingMat.opacity = 0.86 * fade;
+        gearMat.opacity = 0.85 * fade;
       }
     });
 
@@ -3373,17 +4108,20 @@ class CombatEngine {
         const right = new THREE.Vector3(Math.cos(attacker.yaw), 0, -Math.sin(attacker.yaw));
         const ang = (i / 6) * Math.PI * 2 + i * 0.5;
         const origin = attacker.pos.clone()
-          .addScaledVector(liveFwd, 2.2)
-          .addScaledVector(right, Math.cos(ang) * 1.25)
-          .add(new THREE.Vector3(0, 2.35 + Math.sin(ang) * 1.25, 0));
+          .addScaledVector(liveFwd, 2.25)
+          .addScaledVector(right, Math.cos(ang) * 1.32)
+          .add(new THREE.Vector3(0, 2.38 + Math.sin(ang) * 1.32, 0));
 
-        const wep = this.buildABANoblePhantasm(i);
+        const wep = this.buildABANoblePhantasm(i, i % 3 === 0);
         wep.position.copy(origin);
         const dir = target && target.hp > 0
           ? new THREE.Vector3().subVectors(target.pos.clone().add(new THREE.Vector3(0, 1.55, 0)), origin).normalize()
           : liveFwd.clone();
         wep.lookAt(origin.clone().add(dir));
         this.scene.add(wep);
+        if (this.vfxPool && i % 2 === 0) {
+          this.vfxPool.spawnRadialSparks(origin, i % 4 === 0 ? '#dc2626' : '#f59e0b', 4, 0.55);
+        }
         this.projectiles.push({
           mesh: wep,
           owner: attacker,
@@ -3392,7 +4130,10 @@ class CombatEngine {
           homing: 2.3,
           radius: 1.45,
           damage: (skill.damage * 0.72) * dmgScale,
-          color: '#fde047',
+          color: '#f59e0b',
+          impactAccent: '#dc2626',
+          ringColor: 0xf59e0b,
+          babylonImpact: true,
           life: 1.35,
           kbForce: 3.5
         });
@@ -3400,35 +4141,118 @@ class CombatEngine {
     }
   }
 
-  // 4. ZASSHU! (EXACT ABA: Turns 180° around calling "ZASSHU!" with Radiant Golden Portal Aura -> Counter triggers Enkidu!)
+  // 4. ZASSHU! (Intricate Rotating Babylonian Ground Seal + 4 Rising Golden Rune Light Pillars + Deep Gold-Crimson Counter Burst!)
   doABAZasshuCounter(attacker, target, skill, dmgScale) {
     window.AnimeArena.sound.play('ui');
-    this.game.showSkillBanner('GILGAMESH: "ZASSHU!!" (TẠP CHỦNG — PHẢN ĐÒN)', '#fde047');
-    this.game.spawnDamagePopup(attacker.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), '👑 "ZASSHU!!"', '#fde047');
+    this.game.showSkillBanner('GILGAMESH: "ZASSHU!!" (TẠP CHỦNG — PHẢN ĐÒN)', '#f59e0b');
+    this.game.spawnDamagePopup(attacker.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), '👑 "ZASSHU!!"', '#f59e0b');
     attacker.anim = 'gil_zasshu_turn';
     attacker.animTimer = 2.4;
     attacker.zasshuCounterTimer = 2.4;
     attacker.zasshuSkill = skill;
     attacker.zasshuDmgScale = dmgScale;
 
-    const glowMat = new THREE.MeshBasicMaterial({
-      map: this.getABAPortalTexture(),
+    const sealGrp = new THREE.Group();
+    const groundSealMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonSealTexture('gold'),
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.96,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
+      toneMapped: false
     });
-    const ring = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), glowMat);
-    ring.rotation.x = -Math.PI / 2;
-    this.scene.add(ring);
+    const groundSeal = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), groundSealMat);
+    groundSeal.rotation.x = -Math.PI / 2;
+
+    const outerRuneMat = new THREE.MeshBasicMaterial({
+      map: this.getBabylonRuneRingTexture(true),
+      transparent: true,
+      opacity: 0.90,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const outerRune = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 8.4), outerRuneMat);
+    outerRune.rotation.x = -Math.PI / 2;
+    outerRune.position.y = 0.04;
+
+    // 4 Rising Golden Rune Light Pillars orbiting around Gilgamesh!
+    const pillarRing = new THREE.Group();
+    const pillarMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const pillarCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xfff7cc,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const pillarBases = [];
+    for (let pi = 0; pi < 4; pi++) {
+      const pa = (pi / 4) * Math.PI * 2;
+      const px = Math.cos(pa) * 3.1;
+      const pz = Math.sin(pa) * 3.1;
+      const pOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.36, 6.2, 8, 1, true), pillarMat);
+      pOuter.position.set(px, 3.1, pz);
+      const pCore = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14, 6.2, 6, 1, true), pillarCoreMat);
+      pCore.position.set(px, 3.1, pz);
+      const pBase = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.5, 1.5),
+        new THREE.MeshBasicMaterial({
+          map: this.getBabylonRuneRingTexture(false),
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
+      );
+      pBase.rotation.x = -Math.PI / 2;
+      pBase.position.set(px, 0.06, pz);
+      pillarRing.add(pOuter, pCore, pBase);
+      pillarBases.push(pBase);
+    }
+
+    sealGrp.add(groundSeal, outerRune, pillarRing);
+    this.scene.add(sealGrp);
+
+    if (this.vfxPool) {
+      this.vfxPool.spawnShockwaveRing(attacker.pos.clone().add(new THREE.Vector3(0, 0.18, 0)), 0xf59e0b, 8.2, 0.42);
+      this.vfxPool.spawnRadialSparks(attacker.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), '#f59e0b', 12, 0.85);
+    }
+
+    let sparkAccum = 0;
     this.effects.push({
-      mesh: ring,
+      mesh: sealGrp,
       life: 2.4,
       maxLife: 2.4,
       update: (e, dt) => {
-        ring.position.set(attacker.pos.x, attacker.pos.y + 0.14, attacker.pos.z);
-        ring.rotation.z += dt * 4.0;
+        sealGrp.position.set(attacker.pos.x, attacker.pos.y + 0.14, attacker.pos.z);
+        groundSeal.rotation.z += dt * 2.4;
+        outerRune.rotation.z -= dt * 3.6;
+        pillarRing.rotation.y += dt * 1.4;
+        for (let k = 0; k < pillarBases.length; k++) pillarBases[k].rotation.z += dt * 4.5;
+        sparkAccum += dt;
+        if (sparkAccum >= 0.14 && this.vfxPool) {
+          sparkAccum = 0;
+          this.vfxPool.spawnRadialSparks(
+            attacker.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3.5, 0.6 + Math.random() * 2.2, (Math.random() - 0.5) * 3.5)),
+            Math.random() < 0.35 ? '#dc2626' : '#f59e0b',
+            4,
+            0.55
+          );
+        }
         if (attacker.zasshuCounterTimer <= 0) e.life = 0;
       }
     });
@@ -3439,51 +4263,129 @@ class CombatEngine {
           attacker.zasshuCounterTimer = 0;
           attacker.anim = 'skill';
           attacker.animTimer = 0.65;
+          if (this.vfxPool) {
+            const cPt = attacker.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+            this.vfxPool.spawnShockwaveRing(attacker.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0xdc2626, 12.0, 0.45);
+            this.vfxPool.spawnShockwaveRing(attacker.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xf59e0b, 8.6, 0.36);
+            this.vfxPool.spawnRadialSparks(cPt, '#f59e0b', 16, 1.1);
+            this.vfxPool.spawnRadialSparks(cPt, '#dc2626', 12, 1.0);
+            this.vfxPool.spawnImpactFlash(cPt, 0xffd166, true);
+          }
           this.doABAEnkiduPierce(attacker, target, skill, dmgScale);
         }
       }, 650);
     }
   }
 
-  // 5. AWAKENING ENUMA ELISH — EXACT ABA 3-STAGE SEQUENCE + ICONIC TEARDROP 3-LAYER CRIMSON-ORANGE-WHITE BLAST!
+  // 5. AWAKENING ENUMA ELISH — DEEP ANTI-WORLD REALITY CRACKS, 3 PULSING BABYLONIAN SEALS, 4-LAYER CRIMSON-GOLD BLAST & HELICAL LIGHTNING!
   doABAEnumaElishAir(attacker, target, fwd, skill, dmgScale) {
     window.AnimeArena.sound.play('arise');
-    this.game.showSkillBanner('ENUMA ELISH!! — THIÊN ĐỊA KHAI TỊCH!', '#ef4444');
+    this.game.showSkillBanner('ENUMA ELISH!! — THIÊN ĐỊA KHAI TỊCH!', '#dc2626');
     attacker.anim = 'skill';
     attacker.animTimer = 2.15;
     attacker.invulnerable = Math.max(attacker.invulnerable, 1.95);
 
-    const groundGate = this.spawnBabylonPortal(
-      attacker.pos.clone().add(new THREE.Vector3(0, 0.14, 0)),
-      attacker.pos.clone().add(new THREE.Vector3(0, 10, 0)),
-      1.6,
-      1.2
+    // Ornate anti-world Babylonian Ground Seal beneath Gilgamesh during ascension
+    const chargeSealGrp = new THREE.Group();
+    chargeSealGrp.position.set(attacker.pos.x, 0.14, attacker.pos.z);
+    const groundSeal = new THREE.Mesh(
+      new THREE.PlaneGeometry(16.0, 16.0),
+      new THREE.MeshBasicMaterial({
+        map: this.getBabylonSealTexture('enuma'),
+        transparent: true,
+        opacity: 0.96,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      })
     );
-    groundGate.rotation.x = -Math.PI / 2;
+    groundSeal.rotation.x = -Math.PI / 2;
+    const groundHalo = new THREE.Mesh(
+      new THREE.PlaneGeometry(18.2, 18.2),
+      new THREE.MeshBasicMaterial({
+        map: this.getBabylonRuneRingTexture(true),
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      })
+    );
+    groundHalo.rotation.x = -Math.PI / 2;
+    groundHalo.position.y = 0.04;
+    chargeSealGrp.add(groundSeal, groundHalo);
+    this.scene.add(chargeSealGrp);
+    this.effects.push({
+      mesh: chargeSealGrp,
+      life: 1.45,
+      maxLife: 1.45,
+      update: (e, dt) => {
+        const r = e.life / e.maxLife;
+        groundSeal.rotation.z += dt * 2.2;
+        groundHalo.rotation.z -= dt * 3.4;
+        groundSeal.material.opacity = Math.min(1, r * 1.4) * 0.96;
+        groundHalo.material.opacity = Math.min(1, r * 1.4) * 0.92;
+      }
+    });
 
     const giantEa = new THREE.Group();
-    const eaGold = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xc98a00, emissiveIntensity: 0.7 });
-    const eaCylMat = new THREE.MeshStandardMaterial({ color: 0x18181b, emissive: 0xef4444, emissiveIntensity: 1.15 });
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8), eaGold);
-    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), eaGold);
-    guard.position.y = 0.36;
+    const eaGold = new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0xb45309, emissiveIntensity: 0.72, metalness: 0.75, roughness: 0.18 });
+    const eaCylMat = new THREE.MeshStandardMaterial({ color: 0x09050a, emissive: 0xdc2626, emissiveIntensity: 1.45, metalness: 0.6, roughness: 0.22 });
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.78, 8), eaGold);
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 16), eaGold);
+    guard.position.y = 0.38;
     giantEa.add(hilt, guard);
     const eaCyls = [];
     for (let s = 0; s < 3; s++) {
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.24 - s * 0.025, 0.26 - s * 0.025, 0.85, 8), eaCylMat);
-      seg.position.y = 0.95 + s * 0.88;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28 - s * 0.02, 0.05, 6, 12), eaGold);
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.26 - s * 0.025, 0.28 - s * 0.025, 0.88, 8), eaCylMat);
+      seg.position.y = 0.96 + s * 0.90;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.31 - s * 0.02, 0.055, 6, 14), eaGold);
       ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.95 + s * 0.88;
+      ring.position.y = 0.96 + s * 0.90;
       giantEa.add(seg, ring);
       eaCyls.push(seg);
     }
+
+    // Dark Crimson-Black Reality-Tearing Space Cracks swirling around Gilgamesh & Ea during charge!
+    const cracksGrp = new THREE.Group();
+    const cracks = [];
+    for (let ci = 0; ci < 8; ci++) {
+      const ca = (ci / 8) * Math.PI * 2;
+      const cRad = 2.6 + (ci % 3) * 1.1;
+      const crackHolder = new THREE.Group();
+      const voidCore = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 2.8 + (ci % 2) * 0.9, 3),
+        new THREE.MeshBasicMaterial({ color: 0x060108, side: THREE.DoubleSide })
+      );
+      const crimsonRim = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 3.25 + (ci % 2) * 0.9, 3),
+        new THREE.MeshBasicMaterial({
+          color: ci % 2 === 0 ? 0xdc2626 : 0x991b1b,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
+      );
+      crackHolder.add(crimsonRim, voidCore);
+      crackHolder.position.set(Math.cos(ca) * cRad, 1.4 + (ci % 3) * 1.2, Math.sin(ca) * cRad);
+      crackHolder.rotation.set((Math.random() - 0.5) * 1.4, ca, (Math.random() - 0.5) * 1.4);
+      cracksGrp.add(crackHolder);
+      cracks.push(crackHolder);
+    }
+    giantEa.add(cracksGrp);
+
     const tipOrb = new THREE.Group();
-    const orbCore = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    const orbMid = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.82 }));
-    const orbOuter = new THREE.Mesh(new THREE.SphereGeometry(1.85, 16, 16), new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.65 }));
-    tipOrb.add(orbCore, orbMid, orbOuter);
-    tipOrb.position.y = 3.55;
+    const orbVoid = new THREE.Mesh(new THREE.SphereGeometry(0.82, 16, 16), new THREE.MeshBasicMaterial({ color: 0x1a0308 }));
+    const orbCore = new THREE.Mesh(new THREE.SphereGeometry(1.02, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff7cc, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const orbMid = new THREE.Mesh(new THREE.SphereGeometry(1.48, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const orbOuter = new THREE.Mesh(new THREE.SphereGeometry(2.05, 16, 16), new THREE.MeshBasicMaterial({ color: 0x991b1b, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    tipOrb.add(orbVoid, orbCore, orbMid, orbOuter);
+    tipOrb.position.y = 3.6;
     tipOrb.scale.setScalar(0.05);
     giantEa.add(tipOrb);
     this.scene.add(giantEa);
@@ -3500,6 +4402,7 @@ class CombatEngine {
           const p = tAcc / 0.32;
           giantEa.position.set(attacker.pos.x + liveFwd.x * 1.1, -1.2 + p * 3.4, attacker.pos.z + liveFwd.z * 1.1);
           giantEa.rotation.set(0, attacker.yaw, 0);
+          cracksGrp.scale.setScalar(0.15 + p * 0.85);
         } else {
           const p = (tAcc - 0.32) / 0.83;
           attacker.anim = 'gil_enuma_charge';
@@ -3507,15 +4410,25 @@ class CombatEngine {
           attacker.vel.set(0, 0, 0);
           giantEa.position.set(attacker.pos.x, attacker.pos.y + 3.45, attacker.pos.z);
           giantEa.rotation.set(0, attacker.yaw, 0);
-          eaCyls.forEach((cyl, ci) => { cyl.rotation.y += dt * (ci % 2 === 0 ? 22 : -22); });
-          tipOrb.scale.setScalar(0.22 + p * 1.5);
-          if (Math.random() < 0.35) {
-            this.spawnBurst(giantEa.position.clone().add(new THREE.Vector3(0, 3.2, 0)), '#ef4444', 4);
+          eaCyls.forEach((cyl, ci) => { cyl.rotation.y += dt * (ci % 2 === 0 ? 24 : -24); });
+          cracksGrp.rotation.y += dt * 4.8;
+          for (let ci = 0; ci < cracks.length; ci++) {
+            cracks[ci].rotation.z += dt * (ci % 2 === 0 ? 6.5 : -6.5);
+            cracks[ci].scale.setScalar(0.75 + Math.sin(tAcc * 26 + ci) * 0.35 + p * 0.4);
+          }
+          tipOrb.scale.setScalar(0.24 + p * 1.65);
+          if (Math.random() < 0.45 && this.vfxPool) {
+            this.vfxPool.spawnRadialSparks(
+              giantEa.position.clone().add(new THREE.Vector3(0, 3.2, 0)),
+              Math.random() < 0.6 ? '#dc2626' : '#f59e0b',
+              5,
+              1.05
+            );
           }
         }
       }
     });
-    this.spawnSkyLightning(attacker.pos.clone(), 0xef4444);
+    this.spawnSkyLightning(attacker.pos.clone(), 0xdc2626);
 
     setTimeout(() => {
       if (attacker.hp <= 0) return;
@@ -3525,42 +4438,128 @@ class CombatEngine {
       const liveFwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
       if (target && target.hp > 0) target.blocking = false;
 
-      const blastLen = Math.min(skill.range || 52, 42);
+      const blastLen = Math.min(skill.range || 54, 44);
       const blastGrp = new THREE.Group();
-      const origin = attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)).addScaledVector(liveFwd, 2.0);
+      const origin = attacker.pos.clone().add(new THREE.Vector3(0, 1.85, 0)).addScaledVector(liveFwd, 2.0);
       blastGrp.position.copy(origin);
       blastGrp.lookAt(origin.clone().add(liveFwd));
 
-      const makeTeardropLayer = (rx, ry, len, col, op) => {
+      const makeTeardropLayer = (rx, ry, len, col, op, additive = false) => {
         const g = new THREE.SphereGeometry(1, 24, 16);
         const pos = g.attributes.position;
         for (let i = 0; i < pos.count; i++) {
           const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
           const t = (z + 1) * 0.5;
-          const swell = Math.pow(Math.sin(Math.pow(t, 0.72) * Math.PI), 0.75);
+          const swell = Math.pow(Math.sin(Math.pow(t, 0.70) * Math.PI), 0.72);
           pos.setXYZ(i, x * rx * swell, y * ry * swell, t * len);
         }
         g.computeVertexNormals();
-        return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide }));
+        return new THREE.Mesh(
+          g,
+          new THREE.MeshBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: op,
+            side: THREE.DoubleSide,
+            blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+            depthWrite: !additive,
+            toneMapped: false
+          })
+        );
       };
 
-      const outerRed = makeTeardropLayer(6.8, 5.2, blastLen, 0xdc2626, 0.88);
-      const midOrange = makeTeardropLayer(5.0, 3.8, blastLen * 0.94, 0xf59e0b, 0.92);
-      const innerWhite = makeTeardropLayer(3.4, 2.5, blastLen * 0.86, 0xfffbeb, 0.98);
-      blastGrp.add(outerRed, midOrange, innerWhite);
+      // 4-Layer Deep Anti-World Tapered Blast: Deep Blood-Crimson -> Intense Scarlet -> Molten Orange-Gold -> Blinding White-Gold Core!
+      const voidCrimson = makeTeardropLayer(7.6, 5.9, blastLen * 1.02, 0x991b1b, 0.84, false);
+      const scarletMid = makeTeardropLayer(5.9, 4.5, blastLen * 0.97, 0xdc2626, 0.88, true);
+      const moltenGold = makeTeardropLayer(4.3, 3.2, blastLen * 0.91, 0xf59e0b, 0.92, true);
+      const whiteGoldCore = makeTeardropLayer(2.7, 2.0, blastLen * 0.84, 0xfff7cc, 0.98, true);
+      blastGrp.add(voidCrimson, scarletMid, moltenGold, whiteGoldCore);
+
+      // 3 Pulsing Engraved Crimson-Gold Babylonian Seal Rings arrayed along the firing axis!
+      const axisSeals = [];
+      const sealDistances = [2.4, 9.6, 18.8];
+      const sealSizes = [8.2, 11.4, 13.6];
+      for (let si = 0; si < 3; si++) {
+        const sHolder = new THREE.Group();
+        sHolder.position.z = sealDistances[si];
+        const sDisc = new THREE.Mesh(
+          new THREE.PlaneGeometry(sealSizes[si], sealSizes[si]),
+          new THREE.MeshBasicMaterial({
+            map: this.getBabylonSealTexture('enuma'),
+            transparent: true,
+            opacity: 0.94,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            toneMapped: false
+          })
+        );
+        const sHalo = new THREE.Mesh(
+          new THREE.PlaneGeometry(sealSizes[si] * 1.18, sealSizes[si] * 1.18),
+          new THREE.MeshBasicMaterial({
+            map: this.getBabylonRuneRingTexture(true),
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            toneMapped: false
+          })
+        );
+        sHalo.position.z = 0.08;
+        sHolder.add(sDisc, sHalo);
+        blastGrp.add(sHolder);
+        axisSeals.push({ holder: sHolder, disc: sDisc, halo: sHalo, idx: si });
+      }
+
+      // 4 Jagged Dark-Crimson & Molten-Gold Helical Lightning Arcs spiraling around the beam!
+      const boltGrp = new THREE.Group();
+      for (let bi = 0; bi < 4; bi++) {
+        const pts = [];
+        const baseAng = (bi / 4) * Math.PI * 2;
+        for (let k = 0; k <= 18; k++) {
+          const t = k / 18;
+          const swell = Math.pow(Math.sin(Math.pow(t, 0.72) * Math.PI), 0.75);
+          const rad = (2.6 + swell * 5.6) + (Math.random() - 0.5) * 1.1;
+          const ang = baseAng + t * Math.PI * 4.5;
+          pts.push(new THREE.Vector3(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.78, t * blastLen * 0.96));
+        }
+        const boltMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, bi % 2 === 0 ? 0.24 : 0.18, 5, false),
+          new THREE.MeshBasicMaterial({
+            color: bi % 2 === 0 ? 0xdc2626 : 0xf59e0b,
+            transparent: true,
+            opacity: 0.94,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            toneMapped: false
+          })
+        );
+        boltGrp.add(boltMesh);
+      }
+      blastGrp.add(boltGrp);
       this.scene.add(blastGrp);
 
       let hitTick = 0;
       this.effects.push({
         mesh: blastGrp,
-        life: 1.35,
-        maxLife: 1.35,
+        life: 1.4,
+        maxLife: 1.4,
         update: (e, dt) => {
           const p = 1 - e.life / e.maxLife;
           const sc = p < 0.12 ? (p / 0.12) : (p > 0.78 ? Math.max(0.05, (1 - p) / 0.22) : 1.0);
           blastGrp.scale.set(sc, sc, p < 0.15 ? (p / 0.15) : 1.0);
-          outerRed.rotation.z += dt * 9;
-          midOrange.rotation.z -= dt * 12;
+          voidCrimson.rotation.z += dt * 7.5;
+          scarletMid.rotation.z -= dt * 11.0;
+          moltenGold.rotation.z += dt * 14.0;
+          boltGrp.rotation.z -= dt * 15.0;
+          for (let si = 0; si < axisSeals.length; si++) {
+            const as = axisSeals[si];
+            as.disc.rotation.z += dt * (as.idx % 2 === 0 ? 4.8 : -4.8);
+            as.halo.rotation.z -= dt * (as.idx % 2 === 0 ? 7.2 : -7.2);
+            const pulse = 1.0 + Math.sin(p * 26 + as.idx * 1.4) * 0.14;
+            as.holder.scale.setScalar(pulse);
+          }
 
           hitTick += dt;
           if (hitTick >= 0.18 && target && target.hp > 0) {
@@ -3579,49 +4578,74 @@ class CombatEngine {
       });
 
       this.game.addShake(1.4);
-      for (let d = 6; d <= 36; d += 10) {
+      for (let d = 6; d <= 38; d += 8) {
         const p = new THREE.Vector3(attacker.pos.x + liveFwd.x * d, 0, attacker.pos.z + liveFwd.z * d);
-        this.spawnCrater(p, 8.2, 0xef4444);
+        this.spawnCrater(p, 8.6, 0xdc2626);
         this.spawnRockDebris(p, 10, 18);
-        this.spawnSmokeCloud(p, 8, 4.0, 0x7f1d1d);
-        this.spawnSkyLightning(p, 0xef4444);
+        this.spawnSmokeCloud(p, 8, 4.2, 0x450a0a);
+        if (this.vfxPool) {
+          this.vfxPool.spawnShockwaveRing(new THREE.Vector3(p.x, 0.18, p.z), 0xdc2626, 16.5, 0.58);
+          this.vfxPool.spawnShockwaveRing(new THREE.Vector3(p.x, 0.24, p.z), 0xf59e0b, 11.2, 0.45);
+          this.vfxPool.spawnRadialSparks(new THREE.Vector3(p.x, 1.4, p.z), '#dc2626', 10, 1.25);
+        }
+        if (d % 16 === 6) this.spawnSkyLightning(p, 0xdc2626);
       }
     }, 1150);
   }
 
-  // 6. HEAVEN'S THRONE (EXACT ABA: Ride Long-Winged Golden Vimana firing emerald-gold beams & Gates of Babylon directly below!)
+  // 6. HEAVEN'S THRONE (Burnished Gold + Royal Sapphire Vimana, Emerald-Gold Wingtip Trails & Underside Rune Emitter, Fiery Raining Swords!)
   doABAHeavensThrone(attacker, target, fwd, skill, dmgScale) {
     window.AnimeArena.sound.play('transform');
-    this.game.showSkillBanner('HEAVEN\'S THRONE — VIMANA OANH TẠC!', '#facc15');
+    this.game.showSkillBanner('HEAVEN\'S THRONE — VIMANA OANH TẠC!', '#f59e0b');
     attacker.anim = 'ultimate';
     attacker.animTimer = 1.75;
     attacker.invulnerable = Math.max(attacker.invulnerable, 1.55);
 
     const vimana = new THREE.Group();
-    const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xffe033, emissive: 0xb88600, emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.20, clearcoat: 0.85 });
-    const brightGoldMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const greenBeamMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.78 });
+    const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xeab308, emissive: 0xb45309, emissiveIntensity: 0.52, metalness: 0.72, roughness: 0.18, clearcoat: 0.9 });
+    const brightGoldMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.15 });
+    const sapphireMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, emissive: 0x1d4ed8, emissiveIntensity: 0.55, metalness: 0.38, roughness: 0.22 });
+    const crimsonVelvetMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x450a0a, emissiveIntensity: 0.4, roughness: 0.55 });
+    const emeraldBeamMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const wingTrailMat = new THREE.MeshBasicMaterial({
+      map: this.getWeaponTrailTexture(),
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
 
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.55, 5.6), goldMat);
-    const prow = new THREE.Mesh(new THREE.ConeGeometry(1.55, 3.4, 4), goldMat);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.58, 5.8), goldMat);
+    const hullSapphireDeck = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.62, 4.9), sapphireMat);
+    const throneSeat = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.45, 1.35), crimsonVelvetMat);
+    throneSeat.position.set(0, 0.46, -0.4);
+    const prow = new THREE.Mesh(new THREE.ConeGeometry(1.62, 3.6, 4), goldMat);
     prow.rotation.x = Math.PI / 2;
-    prow.position.z = 4.2;
+    prow.position.z = 4.35;
+    const prowJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0x34d399, toneMapped: false }));
+    prowJewel.position.set(0, 0.25, 3.15);
 
     const buildLongWing = (side) => {
       const wGrp = new THREE.Group();
-      wGrp.position.set(side * 1.35, 0.18, 0.2);
+      wGrp.position.set(side * 1.38, 0.18, 0.2);
 
-      const mainSpar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 1.65), goldMat);
-      mainSpar.position.set(side * 3.4, 0.15, -0.55);
+      const mainSpar = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.24, 1.72), goldMat);
+      mainSpar.position.set(side * 3.5, 0.15, -0.55);
       mainSpar.rotation.y = -side * 0.26;
-      wGrp.add(mainSpar);
+      const sapphireInlay = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.28, 0.62), sapphireMat);
+      sapphireInlay.position.set(side * 3.2, 0.16, -0.55);
+      sapphireInlay.rotation.y = -side * 0.26;
+      wGrp.add(mainSpar, sapphireInlay);
 
       const feathers = [
-        [2.2, -1.1, 3.8, 0.65, -0.22],
-        [3.6, -1.35, 4.8, 0.60, -0.26],
-        [5.0, -1.55, 5.8, 0.54, -0.30],
-        [6.3, -1.75, 6.4, 0.46, -0.34],
-        [7.4, -1.95, 5.6, 0.36, -0.38]
+        [2.2, -1.1, 3.9, 0.68, -0.22],
+        [3.6, -1.35, 4.9, 0.62, -0.26],
+        [5.0, -1.55, 5.9, 0.56, -0.30],
+        [6.3, -1.75, 6.6, 0.48, -0.34],
+        [7.5, -1.95, 5.8, 0.38, -0.38]
       ];
       feathers.forEach(([fx, fz, flen, fw, sweep], fi) => {
         const fMesh = new THREE.Mesh(new THREE.ConeGeometry(fw, flen, 4), fi >= 3 ? brightGoldMat : goldMat);
@@ -3631,29 +4655,66 @@ class CombatEngine {
         fMesh.rotation.y = side * sweep;
         wGrp.add(fMesh);
       });
+
+      // Ornate Wingtip Emerald-Gold Energy Ribbon Trails!
+      const tipTrail = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 6.8), wingTrailMat);
+      tipTrail.rotation.x = Math.PI / 2;
+      tipTrail.position.set(side * 7.6, 0.35, -5.2);
+      const tipTrailGold = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.65, 5.6),
+        new THREE.MeshBasicMaterial({
+          map: this.getWeaponTrailTexture(),
+          color: 0xfbbf24,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
+      );
+      tipTrailGold.rotation.x = Math.PI / 2;
+      tipTrailGold.position.set(side * 7.6, 0.38, -4.6);
+      wGrp.add(tipTrail, tipTrailGold);
       return wGrp;
     };
 
     const wingL = buildLongWing(-1);
     const wingR = buildLongWing(1);
 
+    // Glowing Emerald-Gold Underside Babylonian Rune Emitter Circle!
+    const underSeal = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.8, 6.8),
+      new THREE.MeshBasicMaterial({
+        map: this.getBabylonSealTexture('emerald'),
+        transparent: true,
+        opacity: 0.94,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      })
+    );
+    underSeal.rotation.x = Math.PI / 2;
+    underSeal.position.set(0, -0.42, 0.2);
+
     [-1.4, 0, 1.4].forEach((bx) => {
-      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.45, 7.2, 6), greenBeamMat);
-      ray.position.set(bx, -3.5, 0.4);
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.52, 7.6, 8), emeraldBeamMat);
+      ray.position.set(bx, -3.7, 0.4);
       ray.rotation.z = bx * -0.18;
       vimana.add(ray);
     });
 
     const tailGrp = new THREE.Group();
     [-0.32, 0, 0.32].forEach((ang, ti) => {
-      const tf = new THREE.Mesh(new THREE.ConeGeometry(0.55, ti === 1 ? 3.8 : 3.1, 4), goldMat);
+      const tf = new THREE.Mesh(new THREE.ConeGeometry(0.58, ti === 1 ? 4.0 : 3.2, 4), ti === 1 ? brightGoldMat : goldMat);
       tf.scale.set(1.0, 1.0, 0.25);
       tf.rotation.x = -Math.PI / 2;
       tf.rotation.z = ang;
-      tf.position.set(Math.sin(ang) * 1.4, 0.1, -3.9);
+      tf.position.set(Math.sin(ang) * 1.45, 0.1, -4.0);
       tailGrp.add(tf);
     });
-    vimana.add(hull, prow, wingL, wingR, tailGrp);
+    vimana.add(hull, hullSapphireDeck, throneSeat, prow, prowJewel, wingL, wingR, underSeal, tailGrp);
     this.scene.add(vimana);
 
     attacker.pos.y = 6.2;
@@ -3675,6 +4736,7 @@ class CombatEngine {
         const flap = Math.sin(flapTime * 8.5) * 0.22;
         wingL.rotation.z = -flap;
         wingR.rotation.z = flap;
+        underSeal.rotation.z += dt * 4.5;
 
         bombTick += dt;
         if (bombTick >= 0.14) {
@@ -3687,8 +4749,8 @@ class CombatEngine {
             attacker.pos.z + (Math.random() - 0.5) * 3.4
           );
           const dropPos = new THREE.Vector3(underPos.x + fwd.x * 2.2, 0.2, underPos.z + fwd.z * 2.2);
-          this.spawnBabylonPortal(underPos, dropPos, 1.0, 0.48);
-          const fallingWep = this.buildABANoblePhantasm(swordIdx);
+          this.spawnBabylonPortal(underPos, dropPos, 1.08, 0.52, { crimson: swordIdx % 2 === 0, skipEmbers: true });
+          const fallingWep = this.buildABANoblePhantasm(swordIdx, true);
           fallingWep.position.copy(underPos);
           fallingWep.lookAt(dropPos);
           this.scene.add(fallingWep);
@@ -3699,9 +4761,19 @@ class CombatEngine {
             update: (fe) => { fallingWep.position.lerpVectors(underPos, dropPos, 1 - fe.life / fe.maxLife); }
           });
 
+          // Emerald-gold wingtip sparkles during Vimana flight
+          if (this.vfxPool) {
+            const sideRight = new THREE.Vector3(Math.cos(attacker.yaw), 0, -Math.sin(attacker.yaw));
+            this.vfxPool.spawnRadialSparks(attacker.pos.clone().addScaledVector(sideRight, 6.2), '#34d399', 3, 0.55);
+            this.vfxPool.spawnRadialSparks(attacker.pos.clone().addScaledVector(sideRight, -6.2), '#fbbf24', 3, 0.55);
+          }
+
           setTimeout(() => {
-            this.spawnExplosionDome(dropPos.clone().add(new THREE.Vector3(0, 0.5, 0)), '#facc15', 5.4);
-            if (swordIdx % 2 === 0) this.spawnCrater(dropPos, 4.2, 0xfacc15);
+            this.spawnExplosionDome(dropPos.clone().add(new THREE.Vector3(0, 0.5, 0)), swordIdx % 2 === 0 ? '#ea580c' : '#f59e0b', 5.6);
+            if (this.vfxPool) {
+              this.vfxPool.spawnShockwaveRing(new THREE.Vector3(dropPos.x, 0.18, dropPos.z), swordIdx % 2 === 0 ? 0xdc2626 : 0xf59e0b, 8.2, 0.38);
+            }
+            if (swordIdx % 2 === 0) this.spawnCrater(dropPos, 4.5, 0xea580c);
             if (target && target.hp > 0 && target.pos.distanceTo(dropPos) <= 9.5) {
               target.blocking = false;
               this.applyDamage(attacker, target, (skill.damage / 5.5) * dmgScale, new THREE.Vector3(0, 5.5, 0), 0.35, true);
@@ -3712,29 +4784,84 @@ class CombatEngine {
     });
   }
 
-  // 7. ENKIDU: CHAINS OF HEAVEN (EXACT ABA: 5 Radiant Golden Portals around & above target fire taut white-gold chains inward + blinding golden burst!)
+  // 7. ENKIDU: CHAINS OF HEAVEN (Ornate Deep-Gold Portals, Antique-Gold & White-Hot Chains, Rotating Babylonian Binding Seals & Crimson-Gold Spears!)
   doABAEnkiduPierce(attacker, target, skill, dmgScale) {
     window.AnimeArena.sound.play('arise');
-    this.game.showSkillBanner('ENKIDU: THIÊN CHI TỎA! (XUYÊN CHẶN)', '#fde047');
+    this.game.showSkillBanner('ENKIDU: THIÊN CHI TỎA! (XUYÊN CHẶN)', '#f59e0b');
     attacker.anim = 'skill';
     attacker.animTimer = 0.75;
     const center = target && target.hp > 0
       ? target.pos.clone()
       : attacker.pos.clone().add(new THREE.Vector3(Math.sin(attacker.yaw) * 14, 0, Math.cos(attacker.yaw) * 14));
 
-    const chainMat = new THREE.MeshBasicMaterial({ color: 0xfffce0 });
+    const antiqueGoldChainMat = new THREE.MeshStandardMaterial({
+      color: 0xeab308,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.78,
+      metalness: 0.76,
+      roughness: 0.18
+    });
+    const whiteHotChainMat = new THREE.MeshBasicMaterial({ color: 0xfff7cc, toneMapped: false });
     const bindGrp = new THREE.Group();
     bindGrp.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
 
-    const coreFlash = this.spawnBabylonPortal(center.clone().add(new THREE.Vector3(0, 1.6, 0)), attacker.pos.clone().add(new THREE.Vector3(0, 2, 0)), 1.45, 2.0);
+    // Rotating Babylonian Binding Seal on the ground + 2 Tilted Locking Rune Rings around target!
+    const groundBindSeal = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 7.2),
+      new THREE.MeshBasicMaterial({
+        map: this.getBabylonSealTexture('gold'),
+        transparent: true,
+        opacity: 0.94,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      })
+    );
+    groundBindSeal.rotation.x = -Math.PI / 2;
+    groundBindSeal.position.y = -1.36;
+
+    const lockRingA = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 4.4),
+      new THREE.MeshBasicMaterial({
+        map: this.getBabylonRuneRingTexture(true),
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      })
+    );
+    lockRingA.rotation.set(Math.PI / 2 + 0.38, 0, 0);
+
+    const lockRingB = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 3.8),
+      new THREE.MeshBasicMaterial({
+        map: this.getBabylonRuneRingTexture(false),
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      })
+    );
+    lockRingB.rotation.set(Math.PI / 2 - 0.42, 0.5, 0);
+    bindGrp.add(groundBindSeal, lockRingA, lockRingB);
+
+    const coreFlash = this.spawnBabylonPortal(center.clone().add(new THREE.Vector3(0, 1.6, 0)), attacker.pos.clone().add(new THREE.Vector3(0, 2, 0)), 1.48, 2.0, { crimson: false });
     coreFlash.scale.setScalar(1.1);
 
     for (let c = 0; c < 4; c++) {
-      const cy = -0.75 + c * 0.52;
+      const cy = -0.78 + c * 0.54;
       for (let li = 0; li < 12; li++) {
         const a = (li / 12) * Math.PI * 2;
-        const link = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.042, 6, 10), chainMat);
-        link.position.set(Math.cos(a) * 1.08, cy, Math.sin(a) * 1.08);
+        const link = new THREE.Mesh(
+          new THREE.TorusGeometry(0.15, 0.048, 6, 10),
+          (li + c) % 3 === 0 ? whiteHotChainMat : antiqueGoldChainMat
+        );
+        link.position.set(Math.cos(a) * 1.12, cy, Math.sin(a) * 1.12);
         link.rotation.y = -a + Math.PI / 2;
         link.rotation.x = li % 2 === 0 ? 0.3 : (Math.PI / 2 + 0.3);
         bindGrp.add(link);
@@ -3748,31 +4875,37 @@ class CombatEngine {
       [3.2, 5.2, -3.2],
       [0.0, 6.2, 0.2]
     ];
-    anchorDirs.forEach(([ax, ay, az]) => {
+    anchorDirs.forEach(([ax, ay, az], idx) => {
       const pPos = center.clone().add(new THREE.Vector3(ax, ay + 1.4, az));
-      this.spawnBabylonPortal(pPos, center.clone().add(new THREE.Vector3(0, 1.5, 0)), 1.15, 2.0);
+      this.spawnBabylonPortal(pPos, center.clone().add(new THREE.Vector3(0, 1.5, 0)), 1.22, 2.0, { crimson: idx % 2 === 1 });
       const vec = new THREE.Vector3(ax, ay, az);
       const len = vec.length();
-      const tether = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, len, 6), chainMat);
+      const tether = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, len, 6), antiqueGoldChainMat);
       tether.position.copy(vec.clone().multiplyScalar(0.5));
       tether.lookAt(vec);
       tether.rotateX(Math.PI / 2);
-      bindGrp.add(tether);
+      const tetherCore = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, len, 5), whiteHotChainMat);
+      tetherCore.position.copy(tether.position);
+      tetherCore.quaternion.copy(tether.quaternion);
+      bindGrp.add(tether, tetherCore);
     });
     this.scene.add(bindGrp);
     this.effects.push({
       mesh: bindGrp,
       life: 2.0,
       maxLife: 2.0,
-      update: (e) => {
+      update: (e, dt) => {
         if (target && target.hp > 0) bindGrp.position.copy(target.pos).add(new THREE.Vector3(0, 1.45, 0));
+        groundBindSeal.rotation.z += dt * 2.5;
+        lockRingA.rotation.z += dt * 5.2;
+        lockRingB.rotation.z -= dt * 6.4;
       }
     });
 
     if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= (skill.range || 44)) {
       target.blocking = false;
       target.stunTimer = Math.max(target.stunTimer, 2.0);
-      this.game.spawnDamagePopup(target.pos, '⛓️ ENKIDU TRÓI CHẶT!', '#fde047');
+      this.game.spawnDamagePopup(target.pos, '⛓️ ENKIDU TRÓI CHẶT!', '#f59e0b');
 
       for (let i = 0; i < 6; i++) {
         setTimeout(() => {
@@ -3781,8 +4914,8 @@ class CombatEngine {
           const a = (i / 6) * Math.PI * 2;
           const pPos = target.pos.clone().add(new THREE.Vector3(Math.cos(a) * 5.6, 2.7, Math.sin(a) * 5.6));
           const hitPt = target.pos.clone().add(new THREE.Vector3(0, 1.6, 0));
-          this.spawnBabylonPortal(pPos, hitPt, 0.95, 0.45);
-          const spear = this.buildABANoblePhantasm(i + 1);
+          this.spawnBabylonPortal(pPos, hitPt, 1.05, 0.48, { crimson: true, skipEmbers: true });
+          const spear = this.buildABANoblePhantasm(i + 1, true);
           spear.position.copy(pPos);
           spear.lookAt(hitPt);
           this.scene.add(spear);
@@ -3792,14 +4925,20 @@ class CombatEngine {
             maxLife: 0.14,
             update: (se) => { spear.position.lerpVectors(pPos, hitPt, 1 - se.life / se.maxLife); }
           });
-          this.spawnBurst(hitPt, '#fef08a', 12);
+          if (this.vfxPool) {
+            const pierceDir = new THREE.Vector3().subVectors(hitPt, pPos).normalize();
+            this.vfxPool.spawnHitSparks(hitPt, pierceDir, i % 2 === 0 ? '#dc2626' : '#f59e0b', 12, 1.05);
+            this.vfxPool.spawnShockwaveRing(hitPt, i % 2 === 0 ? 0xdc2626 : 0xf59e0b, 3.8, 0.26, pierceDir);
+          } else {
+            this.spawnBurst(hitPt, '#f59e0b', 12);
+          }
           this.applyDamage(attacker, target, (skill.damage / 6) * dmgScale, new THREE.Vector3(0, 1, 0), 0.4, i === 5);
         }, 180 + i * 115);
       }
     }
   }
 
-  // 8. GILGAMESH ABA M1: SHOOT GOLDEN ENKIDU CHAINS FROM SPATIAL GATE OF BABYLON PORTALS!
+  // 8. GILGAMESH ABA M1: SHOOT ANTIQUE-GOLD & CRIMSON-EDGED ENKIDU CHAINS FROM ORNATE BABYLONIAN RUNE PORTALS!
   doABAChainM1(attacker, target, skill, fwd, dmgScale) {
     attacker.comboStep = ((attacker.comboStep || 0) % 4) + 1;
     attacker.anim = 'attack';
@@ -3811,13 +4950,13 @@ class CombatEngine {
     window.AnimeArena.sound.play(isFinisher ? 'arise' : 'slash');
     this.spawnLimbTrail(attacker, {
       comboStep: step,
-      color: isAwakened ? '#ef4444' : '#fde047',
-      radius: isFinisher ? 2.5 : 1.85,
+      color: isAwakened ? '#dc2626' : '#f59e0b',
+      radius: isFinisher ? 2.55 : 1.9,
       duration: 0.15,
       isFinisher
     });
     if (isFinisher) {
-      this.triggerHeavyAttackGroundVFX(attacker, isAwakened ? 0xef4444 : 0xfacc15, 1.0);
+      this.triggerHeavyAttackGroundVFX(attacker, isAwakened ? 0xdc2626 : 0xf59e0b, 1.08);
     }
 
     const right = new THREE.Vector3(fwd.z, 0, -fwd.x).normalize();
@@ -3849,8 +4988,8 @@ class CombatEngine {
           ? [{ side: -1.65, up: 2.05, back: -0.25 }]
           : [{ side: 0.45, up: 3.15, back: -0.45 }];
 
-    const chainColor = isAwakened ? 0xffe066 : 0xfacc15;
-    const coreColor = isAwakened ? 0xef4444 : 0xfef08a;
+    const chainColor = isAwakened ? 0xeab308 : 0xd97706;
+    const coreColor = isAwakened ? 0xdc2626 : 0xf59e0b;
 
     portalConfigs.forEach((cfg) => {
       const origin = attacker.pos.clone()
@@ -3860,62 +4999,94 @@ class CombatEngine {
 
       const dirVec = new THREE.Vector3().subVectors(aimPoint, origin);
       const chainLen = Math.max(3.5, Math.min(reach + 1.5, dirVec.length() + 1.2));
+      const chainDir = dirVec.clone().normalize();
 
       // Root container oriented from spatial portal straight toward aimPoint (+Z)
       const rootGrp = new THREE.Group();
       rootGrp.position.copy(origin);
       rootGrp.lookAt(aimPoint);
 
-      // 1. Shimmering Golden Gate of Babylon Spatial Portal!
+      // 1. Ornate Rune-Etched Deep-Gold Gate of Babylon Spatial Portal + Counter-Rotating Filigree Ring!
       const portalGrp = new THREE.Group();
-      const outerRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.68, 0.94, 24),
-        new THREE.MeshBasicMaterial({ color: chainColor, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+      const portalDisc = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.35, 2.35),
+        new THREE.MeshBasicMaterial({
+          map: this.getABAPortalTexture(isAwakened),
+          transparent: true,
+          opacity: 0.98,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
       );
       const innerRuneRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.42, 0.54, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        new THREE.PlaneGeometry(2.68, 2.68),
+        new THREE.MeshBasicMaterial({
+          map: this.getBabylonRuneRingTexture(isAwakened),
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        })
       );
-      const vortexCore = new THREE.Mesh(
-        new THREE.CircleGeometry(0.66, 20),
-        new THREE.MeshBasicMaterial({ color: coreColor, transparent: true, opacity: 0.58, side: THREE.DoubleSide })
-      );
-      vortexCore.position.z = -0.02;
-      portalGrp.add(outerRing, innerRuneRing, vortexCore);
+      innerRuneRing.position.z = 0.04;
+      portalGrp.add(portalDisc, innerRuneRing);
       rootGrp.add(portalGrp);
 
-      // 2. 3D Interlocking Metallic Golden Chain shooting out of the portal (+Z)!
+      // 2. 3D Interlocking Antique-Gold & Crimson-Edged Metallic Chain shooting out of the portal (+Z)!
       const chainGrp = new THREE.Group();
       const linkMat = new THREE.MeshStandardMaterial({
         color: chainColor,
-        emissive: isAwakened ? 0xdc2626 : 0xc98a00,
-        emissiveIntensity: 0.65,
-        metalness: 0.42,
-        roughness: 0.2
+        emissive: isAwakened ? 0xb91c1c : 0xb45309,
+        emissiveIntensity: 0.72,
+        metalness: 0.76,
+        roughness: 0.18
       });
-      const tipMat = new THREE.MeshBasicMaterial({ color: isAwakened ? 0xfca5a5 : 0xfef9c3 });
+      const crimsonAccentMat = new THREE.MeshStandardMaterial({
+        color: 0x991b1b,
+        emissive: 0xdc2626,
+        emissiveIntensity: 0.85,
+        metalness: 0.65,
+        roughness: 0.22
+      });
+      const tipMat = new THREE.MeshBasicMaterial({ color: isAwakened ? 0xfef08a : 0xfff7cc, toneMapped: false });
 
       const linkCount = Math.max(8, Math.floor(chainLen * 1.45));
       const spacing = (chainLen - 0.85) / linkCount;
       for (let i = 0; i < linkCount; i++) {
-        const link = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.055, 6, 10), linkMat);
+        const link = new THREE.Mesh(
+          new THREE.TorusGeometry(0.19, 0.058, 6, 10),
+          (isAwakened && i % 4 === 0) ? crimsonAccentMat : linkMat
+        );
         link.position.z = 0.25 + i * spacing;
-        link.scale.set(0.75, 1.35, 1.0);
+        link.scale.set(0.75, 1.38, 1.0);
         // Alternate 90-degree orientation so links visibly interlock like a real chain!
         link.rotation.y = Math.PI / 2;
         if (i % 2 === 1) link.rotation.z = Math.PI / 2;
         chainGrp.add(link);
       }
-      // Razor-sharp Golden Enkidu Spearhead Tip at front of chain!
-      const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.05, 4), tipMat);
+      // Razor-sharp Ornate Enkidu Spearhead Tip + Crimson Collar at front of chain!
+      const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.15, 4), tipMat);
       spearTip.rotation.x = Math.PI / 2;
       spearTip.position.z = chainLen;
-      chainGrp.add(spearTip);
+      const tipCollar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 6, 12), crimsonAccentMat);
+      tipCollar.position.z = chainLen - 0.52;
+      chainGrp.add(spearTip, tipCollar);
 
-      // Subtle energy streak core along chain
+      // Glowing golden-crimson energy streak core along chain path
       const streak = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.06, 0.06, chainLen, 6),
-        new THREE.MeshBasicMaterial({ color: coreColor, transparent: true, opacity: 0.55 })
+        new THREE.CylinderGeometry(0.075, 0.055, chainLen, 6),
+        new THREE.MeshBasicMaterial({
+          color: coreColor,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false
+        })
       );
       streak.rotation.x = Math.PI / 2;
       streak.position.z = chainLen * 0.5;
@@ -3925,16 +5096,23 @@ class CombatEngine {
       rootGrp.add(chainGrp);
       this.scene.add(rootGrp);
 
+      // Pooled Golden-Crimson Spark Bursts along the chain exit & midpoint!
+      if (this.vfxPool) {
+        this.vfxPool.spawnHitSparks(origin, chainDir, isAwakened ? '#dc2626' : '#f59e0b', 5, 0.72);
+        const midPt = origin.clone().addScaledVector(chainDir, chainLen * 0.52);
+        this.vfxPool.spawnHitSparks(midPt, chainDir, '#fbbf24', 5, 0.65);
+      }
+
       this.effects.push({
         mesh: rootGrp,
-        life: isFinisher ? 0.36 : 0.28,
-        maxLife: isFinisher ? 0.36 : 0.28,
+        life: isFinisher ? 0.38 : 0.30,
+        maxLife: isFinisher ? 0.38 : 0.30,
         update: (e, dt) => {
           const p = 1 - e.life / e.maxLife;
-          // Portal pops open, spins rapidly, then closes
+          // Portal pops open, counter-rotates rapidly, then closes
           const portalScale = p < 0.18 ? (p / 0.18) : (p > 0.78 ? Math.max(0.01, (1 - p) / 0.22) : 1.0);
-          portalGrp.scale.setScalar(portalScale * (isFinisher ? 1.2 : 1.0));
-          outerRing.rotation.z += dt * 7.5;
+          portalGrp.scale.setScalar(portalScale * (isFinisher ? 1.24 : 1.04));
+          portalDisc.rotation.z += dt * 7.5;
           innerRuneRing.rotation.z -= dt * 11.0;
 
           // Chain shoots straight out in first 25%, holds pierce flash, then snaps cleanly back into portal!
@@ -3947,16 +5125,16 @@ class CombatEngine {
       });
     });
 
-    // Apply Hit Damage + Golden Chain Impact Sparks + Energy Regen!
+    // Apply Hit Damage + Deep Golden-Crimson Chain Impact Sparks + Energy Regen!
     if (canHit) {
       const dmg = skill.damage * (isFinisher ? 1.45 : 1.0) * dmgScale;
       const kb = fwd.clone().multiplyScalar(isFinisher ? 18 : 6.5);
       kb.y = isFinisher ? 7.0 : 1.8;
       this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.35 : 0.12, isFinisher);
-      this.spawnBurst(aimPoint, isAwakened ? '#ef4444' : '#fde047', isFinisher ? 16 : 8);
+      this.spawnBurst(aimPoint, isAwakened ? '#dc2626' : '#f59e0b', isFinisher ? 18 : 10);
       if (isFinisher) {
-        this.spawnRingWave(aimPoint, chainColor, 7.5, 0.35);
-        this.game.addShake(0.32);
+        this.spawnRingWave(aimPoint, isAwakened ? 0xdc2626 : 0xf59e0b, 8.2, 0.38);
+        this.game.addShake(0.35);
       }
       attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 9);
     }
@@ -5420,7 +6598,15 @@ class CombatEngine {
     // GILGAMESH ZASSHU COUNTER CHECK!
     if ((target.zasshuCounterTimer || 0) > 0 && attacker && attacker !== target) {
       target.zasshuCounterTimer = 0;
-      this.game.spawnDamagePopup(target.pos, '👑 ZASSHU!! PHẢN ĐÒN!', '#fde047');
+      this.game.spawnDamagePopup(target.pos, '👑 ZASSHU!! PHẢN ĐÒN!', '#f59e0b');
+      if (this.vfxPool) {
+        const counterPt = target.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+        this.vfxPool.spawnShockwaveRing(target.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0xdc2626, 12.5, 0.45);
+        this.vfxPool.spawnShockwaveRing(target.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xf59e0b, 8.8, 0.36);
+        this.vfxPool.spawnRadialSparks(counterPt, '#f59e0b', 18, 1.15);
+        this.vfxPool.spawnRadialSparks(counterPt, '#dc2626', 12, 1.0);
+        this.vfxPool.spawnImpactFlash(counterPt, 0xffd166, true);
+      }
       this.doABAEnkiduPierce(target, attacker, target.zasshuSkill || { damage: 165, range: 50 }, target.zasshuDmgScale || 1.0);
       return;
     }
@@ -5622,6 +6808,9 @@ class CombatEngine {
       }
 
       p.mesh.position.addScaledVector(p.vel, dt);
+      if (p.babylonImpact && p.vel.lengthSq() > 0.01) {
+        p.mesh.lookAt(p.mesh.position.x + p.vel.x, p.mesh.position.y + p.vel.y, p.mesh.position.z + p.vel.z);
+      }
       if (p.spinY) p.mesh.rotation.y += dt * p.spinY;
       if (p.spinZ) p.mesh.rotation.z += dt * p.spinZ;
       if (p.dragonUndulate && p.mesh.userData && p.mesh.userData.segments) {
@@ -5643,9 +6832,29 @@ class CombatEngine {
         }
       }
 
-      if (hit || p.life <= 0 || p.mesh.position.y < -0.5) {
+      const groundHit = p.babylonImpact && p.mesh.position.y < 0.28;
+      if (hit || groundHit || p.life <= 0 || p.mesh.position.y < -0.5) {
         if (p.giantExplosion) {
           this.spawnExplosionDome(p.mesh.position.clone(), p.color, p.giantExplosion);
+        } else if (p.babylonImpact && (hit || groundHit)) {
+          const hitPt = p.mesh.position.clone();
+          if (this.vfxPool) {
+            this.vfxPool.spawnRadialSparks(hitPt, p.color || '#f59e0b', 8, 0.92);
+            this.vfxPool.spawnRadialSparks(hitPt, p.impactAccent || '#dc2626', 6, 0.85);
+            const ringPt = groundHit ? new THREE.Vector3(hitPt.x, 0.16, hitPt.z) : hitPt;
+            this.vfxPool.spawnShockwaveRing(
+              ringPt,
+              p.ringColor || 0xf59e0b,
+              p.groundDetonate ? 4.6 : 2.9,
+              p.groundDetonate ? 0.34 : 0.24,
+              groundHit ? null : p.vel
+            );
+            if (p.groundDetonate && groundHit) {
+              this.vfxPool.spawnDustBurst(ringPt, 4, { spread: 0.9, speed: 6.2, colorHex: 0xb45309, scale: 0.72, duration: 0.42 });
+            }
+          } else {
+            this.spawnBurst(hitPt, p.color || '#f59e0b', 12);
+          }
         } else if (hit || p.explodeOnHit) {
           this.spawnBurst(p.mesh.position.clone(), p.color, 14);
         }

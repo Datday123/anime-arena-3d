@@ -1970,7 +1970,7 @@ select:focus, input[type="text"]:focus {
 
 /* ============================================================
    6. BOTTOM-LEFT SPARKING! ZERO CIRCULAR CLOCKWISE SKILL WHEEL
-      212px x 212px — 12h (1), 2h (2), 4h (3), 6h (4), 8h (5/M1), 10h (6) + Center (G)
+      212px x 212px — 12h (1), 2h (2), 4h (3), 6h (4), 8h (5 Ultimate / slot 6), 10h (M1 / slot 5) + Center (G)
    ============================================================ */
 .skill-wheel-wrap {
   position: absolute;
@@ -2078,16 +2078,16 @@ select:focus, input[type="text"]:focus {
   top: calc(50% + 76px); /* 6h */
 }
 
-.wheel-slot[data-slot="5"],
-.wheel-slot.wheel-pos-5 {
-  left: calc(50% - 65.8px);
-  top: calc(50% + 38px); /* 8h (M1) */
-}
-
 .wheel-slot[data-slot="6"],
 .wheel-slot.wheel-pos-6 {
   left: calc(50% - 65.8px);
-  top: calc(50% - 38px); /* 10h (Ultimate) */
+  top: calc(50% + 38px); /* 8h (240deg — Key 5 Ultimate) */
+}
+
+.wheel-slot[data-slot="5"],
+.wheel-slot.wheel-pos-5 {
+  left: calc(50% - 65.8px);
+  top: calc(50% - 38px); /* 10h (300deg — M1 Basic Attack) */
 }
 
 /* Center Hub Button: [G] Vận Công */
@@ -2113,12 +2113,23 @@ select:focus, input[type="text"]:focus {
 }
 
 .wheel-slot.ultimate-slot {
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
   border-width: 2.5px;
+  border-color: #fde047;
+  background: radial-gradient(circle at 32% 24%, rgba(254, 240, 138, 0.38), rgba(146, 28, 22, 0.92) 48%, rgba(24, 8, 14, 0.97) 100%);
   box-shadow:
-    0 0 0 2px rgba(250, 204, 21, 0.65),
-    0 0 18px color-mix(in srgb, var(--sk-color, #facc15) 72%, transparent);
+    0 0 0 2px rgba(250, 204, 21, 0.78),
+    0 0 20px color-mix(in srgb, var(--sk-color, #facc15) 78%, transparent),
+    0 0 28px rgba(234, 88, 12, 0.48),
+    inset 0 1px 2px rgba(254, 249, 195, 0.65);
+}
+
+.wheel-slot.ultimate-slot .key-badge {
+  background: linear-gradient(135deg, #facc15, #ea580c);
+  border-color: #fef9c3;
+  color: #1c0f04;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
 }
 
 .wheel-slot.attack-slot {

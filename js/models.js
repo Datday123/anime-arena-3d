@@ -286,11 +286,25 @@ class CharacterModelFactory {
       if (ex.gilHeadTopDome) ex.gilHeadTopDome.visible = false;
     }
 
-    // Form 1 Full Golden Armor OBJ parts (hidden in Form 2 shirtless!)
+    // Real Roblox 3D skirt/Torso.obj:
+    // - Form 1: ALL 3 groups (Armor1 waist/belt/skirt + Armor2/Armor3 upper chest/collar gold trim) visible!
+    // - Form 2: Armor1 (golden waist belt, rune tabard, tassels & crimson velvet skirt) STAYS VISIBLE,
+    //           while ONLY Armor2 & Armor3 (upper chest/collar trim) are hidden!
     const hasArmorSkirtObj = !!refs.armorSkirt;
-    if (refs.armorSkirt) refs.armorSkirt.visible = !awakened;
+    if (refs.armorSkirt) {
+      refs.armorSkirt.visible = true;
+      refs.armorSkirt.traverse((ch) => {
+        if (!ch.isMesh) return;
+        const nm = (ch.name || '').toLowerCase();
+        if (nm.includes('armor2') || nm.includes('armor3')) {
+          ch.visible = !awakened;
+        } else {
+          ch.visible = true;
+        }
+      });
+    }
     if (ex.gilForm1Collar) ex.gilForm1Collar.visible = !awakened && !hasArmorSkirtObj;
-    if (ex.gilRoyalLower) ex.gilRoyalLower.visible = awakened || !hasArmorSkirtObj;
+    if (ex.gilRoyalLower) ex.gilRoyalLower.visible = !hasArmorSkirtObj;
 
     const hasPauldronsObj = !!(refs.pauldronRight && refs.pauldronLeft);
     if (refs.pauldronRight) refs.pauldronRight.visible = !awakened;
@@ -4936,148 +4950,498 @@ class CharacterModelFactory {
       };
     }
 
-    // === FORM 2: SHIRTLESS MUSCULAR KING WITH RED BABYLONIAN MARKINGS! ===
-    const skinTone = '#d9a780';
-    const torsoFrontF2 = makeSkinPanel((ctx) => {
-      ctx.fillStyle = skinTone;
-      ctx.fillRect(0, 0, 512, 512);
+    // === FORM 2: SHIRTLESS MUSCULAR KING — 1024x1024 ANIME CEL-SHADED SKIN (#e6b993) + BUMP MAPS + BABYLONIAN MARKINGS! ===
+    const skinTone = '#e6b993';
+    const skinShadow = '#d49b72';
+    const skinDeep = '#b97b52';
+    const skinHigh = '#f2cfb0';
+    const inkLine = '#24120a';
 
-      // Bold comic/anime chest, shoulder, rib & 6-pack abs shading (exact Form 2 art style!)
-      ctx.strokeStyle = '#1e100a';
-      ctx.fillStyle = 'rgba(72, 34, 18, 0.28)';
-      ctx.lineWidth = 7;
-      // Shoulder/collarbone shadow arches
-      ctx.beginPath();
-      ctx.moveTo(12, 130); ctx.quadraticCurveTo(95, 56, 200, 74);
-      ctx.moveTo(500, 130); ctx.quadraticCurveTo(417, 56, 312, 74);
-      ctx.stroke();
-      // Sculpted pec lines
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.moveTo(64, 215); ctx.quadraticCurveTo(160, 248, 252, 224);
-      ctx.moveTo(448, 215); ctx.quadraticCurveTo(352, 248, 260, 224);
-      ctx.stroke();
-      // Ribcage serratus hatch strokes
-      ctx.lineWidth = 5;
-      for (let r = 0; r < 4; r++) {
-        const ry = 250 + r * 30;
-        ctx.beginPath();
-        ctx.moveTo(54, ry); ctx.lineTo(138, ry + 14);
-        ctx.moveTo(458, ry); ctx.lineTo(374, ry + 14);
-        ctx.stroke();
+    const makeAnimeSkinPanel = (drawFn, bumpFn, matOpts = {}) => {
+      const size = matOpts.size || 1024;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, size);
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
+
+      let bumpTex = null;
+      if (bumpFn) {
+        const bc = document.createElement('canvas');
+        bc.width = size; bc.height = size;
+        const bctx = bc.getContext('2d');
+        bctx.fillStyle = '#808080';
+        bctx.fillRect(0, 0, size, size);
+        bumpFn(bctx, size);
+        bumpTex = new THREE.CanvasTexture(bc);
+        bumpTex.needsUpdate = true;
       }
-      // Crisp 6-pack abs
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(256, 228); ctx.lineTo(256, 442);
-      ctx.moveTo(168, 242); ctx.quadraticCurveTo(156, 336, 178, 434);
-      ctx.moveTo(344, 242); ctx.quadraticCurveTo(356, 336, 334, 434);
-      ctx.moveTo(174, 294); ctx.quadraticCurveTo(256, 306, 338, 294);
-      ctx.moveTo(176, 356); ctx.quadraticCurveTo(256, 368, 336, 356);
-      ctx.moveTo(182, 412); ctx.quadraticCurveTo(256, 422, 330, 412);
-      ctx.stroke();
 
-      // ICONIC ANGULAR CRIMSON-RED BABYLONIAN MARKINGS across chest & abs!
-      ctx.strokeStyle = '#b91c1c';
-      ctx.lineWidth = 14;
+      const opts = {
+        map: tex,
+        roughness: matOpts.roughness !== undefined ? matOpts.roughness : 0.72,
+        metalness: matOpts.metalness !== undefined ? matOpts.metalness : 0.02,
+        envMapIntensity: matOpts.envMapIntensity !== undefined ? matOpts.envMapIntensity : 0.25
+      };
+      if (bumpTex) {
+        opts.bumpMap = bumpTex;
+        opts.bumpScale = matOpts.bumpScale !== undefined ? matOpts.bumpScale : 0.018;
+      }
+      if (matOpts.roughnessMap) opts.roughnessMap = matOpts.roughnessMap;
+      if (matOpts.metalnessMap) opts.metalnessMap = matOpts.metalnessMap;
+      return new THREE.MeshStandardMaterial(opts);
+    };
+
+    const drawCrimsonMark = (ctx, pathFn, width = 26) => {
+      ctx.save();
       ctx.lineCap = 'square';
       ctx.lineJoin = 'miter';
+      ctx.strokeStyle = '#6f0f13';
+      ctx.lineWidth = width + 6;
       ctx.beginPath();
-      // Left-viewer diagonal slash across pec
-      ctx.moveTo(0, 174); ctx.lineTo(148, 128); ctx.lineTo(188, 92);
-      ctx.moveTo(18, 188); ctx.lineTo(168, 242); ctx.lineTo(92, 276);
-      // Right-viewer sharp zigzag lightning curse across pec & ribs
-      ctx.moveTo(372, 68); ctx.lineTo(440, 178); ctx.lineTo(366, 244); ctx.lineTo(448, 286);
-      ctx.moveTo(384, 152); ctx.lineTo(512, 166);
-      // Lower right abdominal crimson V-chevron
-      ctx.moveTo(486, 336); ctx.lineTo(354, 344); ctx.lineTo(416, 432);
+      pathFn(ctx);
+      ctx.stroke();
+      ctx.strokeStyle = '#b91c1c';
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.stroke();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = Math.max(6, width * 0.45);
+      ctx.beginPath();
+      pathFn(ctx);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const torsoFrontF2 = makeAnimeSkinPanel((ctx) => {
+      // Base #e6b993 studio-lit anime skin matching head.obj seamlessly
+      const baseG = ctx.createLinearGradient(0, 0, 0, 1024);
+      baseG.addColorStop(0, '#ebbf9b');
+      baseG.addColorStop(0.45, skinTone);
+      baseG.addColorStop(1, '#dba980');
+      ctx.fillStyle = baseG;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Soft warm ambient occlusion along outer flanks for rounded athletic volume
+      const flankL = ctx.createLinearGradient(0, 0, 150, 0);
+      flankL.addColorStop(0, 'rgba(154, 96, 58, 0.34)');
+      flankL.addColorStop(1, 'rgba(154, 96, 58, 0)');
+      ctx.fillStyle = flankL;
+      ctx.fillRect(0, 0, 150, 1024);
+      const flankR = ctx.createLinearGradient(1024, 0, 874, 0);
+      flankR.addColorStop(0, 'rgba(154, 96, 58, 0.34)');
+      flankR.addColorStop(1, 'rgba(154, 96, 58, 0)');
+      ctx.fillStyle = flankR;
+      ctx.fillRect(874, 0, 150, 1024);
+
+      // Subtle warm cel-shade under collarbone / neck hollow
+      ctx.fillStyle = 'rgba(182, 118, 76, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(90, 116); ctx.quadraticCurveTo(310, 162, 512, 178);
+      ctx.quadraticCurveTo(714, 162, 934, 116);
+      ctx.lineTo(934, 184); ctx.quadraticCurveTo(714, 214, 512, 224);
+      ctx.quadraticCurveTo(310, 214, 90, 184); ctx.closePath();
+      ctx.fill();
+
+      // Upper pectoral sculpted highlight domes (#f2cfb0)
+      [295, 729].forEach((px) => {
+        const hg = ctx.createRadialGradient(px, 246, 22, px, 268, 178);
+        hg.addColorStop(0, 'rgba(248, 218, 190, 0.72)');
+        hg.addColorStop(0.65, 'rgba(242, 207, 176, 0.24)');
+        hg.addColorStop(1, 'rgba(242, 207, 176, 0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.ellipse(px, 268, 185, 96, 0, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Chiseled warm pectoral underside shadow wedges + central sternum cleft shadow
+      ctx.fillStyle = skinShadow;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.moveTo(512 + s * 22, 344);
+        ctx.quadraticCurveTo(512 + s * 215, 384, 512 + s * 405, 340);
+        ctx.lineTo(512 + s * 395, 396);
+        ctx.quadraticCurveTo(512 + s * 215, 434, 512 + s * 16, 396);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.fillStyle = 'rgba(164, 102, 62, 0.36)';
+      ctx.beginPath();
+      ctx.moveTo(494, 212); ctx.lineTo(530, 212); ctx.lineTo(542, 396); ctx.lineTo(482, 396);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sculpted 6-pack abdominal cel-shading (highlights + undersides + oblique taper)
+      const abRows = [
+        { y: 416, h: 112, w: 174 },
+        { y: 544, h: 112, w: 166 },
+        { y: 672, h: 124, w: 150 }
+      ];
+      abRows.forEach((row) => {
+        [-1, 1].forEach((s) => {
+          const ax = 512 + s * (row.w * 0.54);
+          // Warm highlight on upper half of ab block
+          const ah = ctx.createRadialGradient(ax, row.y + row.h * 0.32, 10, ax, row.y + row.h * 0.42, row.w * 0.62);
+          ah.addColorStop(0, 'rgba(246, 214, 184, 0.65)');
+          ah.addColorStop(1, 'rgba(246, 214, 184, 0)');
+          ctx.fillStyle = ah;
+          ctx.beginPath(); ctx.ellipse(ax, row.y + row.h * 0.42, row.w * 0.44, row.h * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+          // Cel-shaded bottom edge of ab block
+          ctx.fillStyle = 'rgba(186, 122, 80, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(512 + s * 12, row.y + row.h * 0.72);
+          ctx.quadraticCurveTo(ax, row.y + row.h * 0.96, 512 + s * row.w, row.y + row.h * 0.72);
+          ctx.lineTo(512 + s * (row.w - 8), row.y + row.h);
+          ctx.quadraticCurveTo(ax, row.y + row.h * 1.12, 512 + s * 10, row.y + row.h * 0.96);
+          ctx.closePath();
+          ctx.fill();
+        });
+      });
+
+      // Serratus / ribcage warm diagonal cel-shaded wedges along both sides
+      ctx.fillStyle = 'rgba(176, 114, 74, 0.44)';
+      for (let r = 0; r < 4; r++) {
+        const ry = 434 + r * 62;
+        [-1, 1].forEach((s) => {
+          ctx.beginPath();
+          ctx.moveTo(512 + s * 452, ry - 12);
+          ctx.lineTo(512 + s * 224, ry + 20);
+          ctx.lineTo(512 + s * 238, ry + 42);
+          ctx.lineTo(512 + s * 456, ry + 14);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+
+      // Crisp Fate/stay night anime/manga dark-brown ink anatomy linework (#24120a)
+      ctx.strokeStyle = inkLine;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Shoulder trap / collarbone ink arches
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(28, 224); ctx.quadraticCurveTo(106, 118, 368, 134);
+      ctx.moveTo(996, 224); ctx.quadraticCurveTo(918, 118, 656, 134);
+      ctx.stroke();
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(154, 152); ctx.quadraticCurveTo(340, 178, 488, 168);
+      ctx.moveTo(870, 152); ctx.quadraticCurveTo(684, 178, 536, 168);
       ctx.stroke();
 
-      // Golden armored waist rim at bottom edge of torso
-      const wg = ctx.createLinearGradient(0, 432, 0, 512);
+      // Bold sculpted pectoral underside curves & sternum line
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.moveTo(92, 364); ctx.quadraticCurveTo(288, 428, 496, 384);
+      ctx.moveTo(932, 364); ctx.quadraticCurveTo(736, 428, 528, 384);
+      ctx.stroke();
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(512, 232); ctx.lineTo(512, 388);
+      ctx.stroke();
+
+      // Crisp anime rib/serratus hatching strokes along flanks
+      ctx.lineWidth = 8.5;
+      for (let r = 0; r < 4; r++) {
+        const ry = 442 + r * 60;
+        ctx.beginPath();
+        ctx.moveTo(64, ry); ctx.quadraticCurveTo(188, ry + 26, 294, ry + 22);
+        ctx.moveTo(960, ry); ctx.quadraticCurveTo(836, ry + 26, 730, ry + 22);
+        ctx.stroke();
+      }
+
+      // Chiseled 6-pack abs & iliac V-taper ink contours
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(512, 396); ctx.lineTo(512, 836);
+      ctx.moveTo(324, 412); ctx.quadraticCurveTo(304, 608, 356, 838);
+      ctx.moveTo(700, 412); ctx.quadraticCurveTo(720, 608, 668, 838);
+      ctx.stroke();
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(334, 526); ctx.quadraticCurveTo(512, 550, 690, 526);
+      ctx.moveTo(336, 654); ctx.quadraticCurveTo(512, 678, 688, 654);
+      ctx.moveTo(352, 774); ctx.quadraticCurveTo(512, 798, 672, 774);
+      ctx.stroke();
+      // Subtle navel crease & V-taper oblique grooves
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(506, 756); ctx.quadraticCurveTo(512, 774, 518, 756);
+      ctx.moveTo(132, 734); ctx.quadraticCurveTo(222, 816, 304, 882);
+      ctx.moveTo(892, 734); ctx.quadraticCurveTo(802, 816, 720, 882);
+      ctx.stroke();
+
+      // EXACT CRIMSON-RED BABYLONIAN RITUAL MARKINGS matching Form 2 references 1:1!
+      drawCrimsonMark(ctx, (g) => {
+        // Viewer's LEFT side (character's right chest): bold collar diagonal + sharp pectoral/rib zigzag
+        g.moveTo(382, 174); g.lineTo(148, 286); g.lineTo(0, 344);
+        g.moveTo(0, 326); g.lineTo(356, 464); g.lineTo(118, 548); g.lineTo(0, 588);
+        // Viewer's RIGHT side (character's left chest): bold neck-to-pec branching lightning rune
+        g.moveTo(696, 126); g.lineTo(798, 286); g.lineTo(668, 396); g.lineTo(862, 476); g.lineTo(1024, 424);
+        g.moveTo(776, 256); g.lineTo(1024, 304);
+        g.moveTo(732, 342); g.lineTo(1024, 524);
+        // Lower-right abdominal crimson Babylonian V-chevron
+        g.moveTo(1024, 622); g.lineTo(682, 636); g.lineTo(848, 846);
+      }, 24);
+
+      // Golden waist rim tucked cleanly at bottom behind real 3D Armor1 belt!
+      const wg = ctx.createLinearGradient(0, 892, 0, 1024);
       wg.addColorStop(0, '#fef08a'); wg.addColorStop(0.5, '#eab308'); wg.addColorStop(1, '#9a6505');
       ctx.fillStyle = wg;
-      ctx.fillRect(0, 444, 512, 68);
-      ctx.strokeStyle = '#111113';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(4, 444, 504, 64);
+      ctx.fillRect(0, 898, 1024, 126);
+      ctx.strokeStyle = '#140c06';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(6, 898, 1012, 120);
+    }, (bctx) => {
+      // Paired 1024x1024 muscle-contour bumpMap (raised pecs, clavicles, 6-pack abs; recessed grooves)
+      [295, 729].forEach((px) => {
+        const g = bctx.createRadialGradient(px, 275, 24, px, 290, 190);
+        g.addColorStop(0, '#d8d8d8'); g.addColorStop(0.75, '#a2a2a2'); g.addColorStop(1, '#808080');
+        bctx.fillStyle = g;
+        bctx.beginPath(); bctx.ellipse(px, 285, 195, 105, 0, 0, Math.PI * 2); bctx.fill();
+      });
+      [472, 600, 728].forEach((ay) => {
+        [-1, 1].forEach((s) => {
+          const g = bctx.createRadialGradient(512 + s * 86, ay, 12, 512 + s * 86, ay, 82);
+          g.addColorStop(0, '#cecece'); g.addColorStop(1, '#808080');
+          bctx.fillStyle = g;
+          bctx.beginPath(); bctx.ellipse(512 + s * 86, ay, 76, 48, 0, 0, Math.PI * 2); bctx.fill();
+        });
+      });
+      bctx.strokeStyle = '#383838';
+      bctx.lineWidth = 18;
+      bctx.lineCap = 'round';
+      bctx.beginPath();
+      bctx.moveTo(92, 368); bctx.quadraticCurveTo(288, 430, 496, 386);
+      bctx.moveTo(932, 368); bctx.quadraticCurveTo(736, 430, 528, 386);
+      bctx.moveTo(512, 232); bctx.lineTo(512, 836);
+      bctx.moveTo(334, 526); bctx.quadraticCurveTo(512, 550, 690, 526);
+      bctx.moveTo(336, 654); bctx.quadraticCurveTo(512, 678, 688, 654);
+      bctx.stroke();
     });
 
-    const torsoBackF2 = makeSkinPanel((ctx) => {
-      ctx.fillStyle = skinTone;
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.strokeStyle = '#1e100a';
-      ctx.lineWidth = 7;
+    const torsoBackF2 = makeAnimeSkinPanel((ctx) => {
+      const baseG = ctx.createLinearGradient(0, 0, 0, 1024);
+      baseG.addColorStop(0, '#ebbf9b');
+      baseG.addColorStop(0.5, skinTone);
+      baseG.addColorStop(1, '#d8a57c');
+      ctx.fillStyle = baseG;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Sculpted trapezius, scapulae & lats cel-shading
+      [310, 714].forEach((sx) => {
+        const hg = ctx.createRadialGradient(sx, 290, 24, sx, 310, 180);
+        hg.addColorStop(0, 'rgba(248, 218, 190, 0.65)');
+        hg.addColorStop(1, 'rgba(248, 218, 190, 0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.ellipse(sx, 305, 175, 120, 0, 0, Math.PI * 2); ctx.fill();
+      });
+      // Spine valley shadow
+      const spG = ctx.createLinearGradient(454, 0, 570, 0);
+      spG.addColorStop(0, 'rgba(176, 114, 74, 0)');
+      spG.addColorStop(0.5, 'rgba(176, 114, 74, 0.44)');
+      spG.addColorStop(1, 'rgba(176, 114, 74, 0)');
+      ctx.fillStyle = spG;
+      ctx.fillRect(454, 130, 116, 750);
+
+      // Crisp anime back anatomy linework
+      ctx.strokeStyle = inkLine;
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(256, 75); ctx.lineTo(256, 440);
-      ctx.moveTo(95, 130); ctx.quadraticCurveTo(165, 220, 210, 290);
-      ctx.moveTo(417, 130); ctx.quadraticCurveTo(347, 220, 302, 290);
+      ctx.moveTo(512, 138); ctx.lineTo(512, 868);
+      ctx.moveTo(156, 236); ctx.quadraticCurveTo(320, 420, 412, 572);
+      ctx.moveTo(868, 236); ctx.quadraticCurveTo(704, 420, 612, 572);
+      ctx.moveTo(212, 190); ctx.quadraticCurveTo(350, 290, 456, 326);
+      ctx.moveTo(812, 190); ctx.quadraticCurveTo(674, 290, 568, 326);
       ctx.stroke();
-      // Back Babylonian crimson markings
-      ctx.strokeStyle = '#b91c1c';
+
+      // Sweeping crimson Babylonian markings continuing across upper back & lats
+      drawCrimsonMark(ctx, (g) => {
+        g.moveTo(0, 304); g.lineTo(298, 240); g.lineTo(426, 418); g.lineTo(222, 608); g.lineTo(0, 622);
+        g.moveTo(1024, 344); g.lineTo(744, 434); g.lineTo(862, 574); g.lineTo(1024, 588);
+      }, 24);
+
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(0, 898, 1024, 126);
+    }, (bctx) => {
+      [310, 714].forEach((sx) => {
+        const g = bctx.createRadialGradient(sx, 310, 24, sx, 310, 185);
+        g.addColorStop(0, '#d2d2d2'); g.addColorStop(1, '#808080');
+        bctx.fillStyle = g;
+        bctx.beginPath(); bctx.ellipse(sx, 310, 175, 135, 0, 0, Math.PI * 2); bctx.fill();
+      });
+      bctx.strokeStyle = '#383838';
+      bctx.lineWidth = 22;
+      bctx.beginPath();
+      bctx.moveTo(512, 138); bctx.lineTo(512, 868);
+      bctx.stroke();
+    });
+
+    // Per-pixel roughness & metalness maps for rightArmF2 so upper 72% stays silky matte skin & lower 28% gleams as metallic gold bracer!
+    const armRoughCanvas = document.createElement('canvas');
+    armRoughCanvas.width = 64; armRoughCanvas.height = 256;
+    const arCtx = armRoughCanvas.getContext('2d');
+    arCtx.fillStyle = 'rgb(186, 186, 186)'; // ~0.73 roughness for matte anime skin
+    arCtx.fillRect(0, 0, 64, 182);
+    arCtx.fillStyle = 'rgb(56, 56, 56)';    // ~0.22 roughness for polished golden bracer
+    arCtx.fillRect(0, 182, 64, 74);
+    const armRoughTex = new THREE.CanvasTexture(armRoughCanvas);
+    armRoughTex.needsUpdate = true;
+
+    const armMetalCanvas = document.createElement('canvas');
+    armMetalCanvas.width = 64; armMetalCanvas.height = 256;
+    const amCtx = armMetalCanvas.getContext('2d');
+    amCtx.fillStyle = 'rgb(5, 5, 5)';       // ~0.02 metalness for skin
+    amCtx.fillRect(0, 0, 64, 182);
+    amCtx.fillStyle = 'rgb(198, 198, 198)'; // ~0.78 metalness for golden bracer
+    amCtx.fillRect(0, 182, 64, 74);
+    const armMetalTex = new THREE.CanvasTexture(armMetalCanvas);
+    armMetalTex.needsUpdate = true;
+
+    // Anatomical RIGHT arm (viewer's LEFT, lArm): Muscular #e6b993 arm + bold crimson bands + glossy metallic golden forearm bracer!
+    const rightArmF2 = makeAnimeSkinPanel((ctx) => {
+      const bg = ctx.createLinearGradient(0, 0, 1024, 0);
+      bg.addColorStop(0, '#d8a67d');
+      bg.addColorStop(0.28, '#ecc19d');
+      bg.addColorStop(0.55, skinTone);
+      bg.addColorStop(0.84, '#d9a77e');
+      bg.addColorStop(1, '#cc976d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Warm cel-shaded deltoid & bicep muscular highlights & shadows
+      const dh = ctx.createRadialGradient(512, 236, 30, 512, 260, 260);
+      dh.addColorStop(0, 'rgba(248, 218, 190, 0.62)');
+      dh.addColorStop(1, 'rgba(248, 218, 190, 0)');
+      ctx.fillStyle = dh;
+      ctx.fillRect(140, 60, 744, 420);
+      ctx.fillStyle = 'rgba(176, 114, 74, 0.36)';
+      ctx.beginPath();
+      ctx.moveTo(210, 250); ctx.quadraticCurveTo(320, 440, 275, 680);
+      ctx.lineTo(222, 680); ctx.quadraticCurveTo(254, 440, 162, 250); ctx.closePath();
+      ctx.fill();
+
+      // Bold anime arm muscle ink anatomy (shoulder dimple, deltoid cap, bicep/tricep split, forearm contour)
+      ctx.strokeStyle = inkLine;
+      ctx.lineCap = 'round';
       ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.moveTo(60, 120); ctx.lineTo(210, 210); ctx.lineTo(120, 315);
-      ctx.moveTo(452, 120); ctx.lineTo(302, 210); ctx.lineTo(392, 315);
+      ctx.moveTo(418, 116); ctx.quadraticCurveTo(512, 134, 606, 116);
+      ctx.moveTo(192, 244); ctx.quadraticCurveTo(340, 446, 286, 684);
+      ctx.moveTo(832, 244); ctx.quadraticCurveTo(684, 446, 738, 684);
+      ctx.moveTo(286, 314); ctx.quadraticCurveTo(512, 242, 738, 314);
+      ctx.moveTo(494, 476); ctx.quadraticCurveTo(526, 588, 504, 694);
       ctx.stroke();
-      ctx.fillStyle = '#eab308';
-      ctx.fillRect(0, 444, 512, 68);
+
+      // Exact bold crimson-red horizontal/angled Babylonian ritual bands wrapping upper arm & bicep!
+      drawCrimsonMark(ctx, (g) => {
+        g.moveTo(0, 294); g.lineTo(446, 342); g.lineTo(1024, 274);
+        g.moveTo(0, 488); g.lineTo(548, 542); g.lineTo(1024, 504);
+      }, 28);
+
+      // Rich glossy metallic GOLDEN FOREARM BRACER / CUFF covering lower 28% (y = 728..1024)!
+      const cuffG = ctx.createLinearGradient(0, 728, 1024, 728);
+      cuffG.addColorStop(0, '#6e4004');
+      cuffG.addColorStop(0.18, '#d99108');
+      cuffG.addColorStop(0.38, '#fef3a8');
+      cuffG.addColorStop(0.56, '#facc15');
+      cuffG.addColorStop(0.80, '#b87206');
+      cuffG.addColorStop(1, '#5c3203');
+      ctx.fillStyle = cuffG;
+      ctx.fillRect(0, 728, 1024, 296);
+
+      // Warm dark-bronze shadows & bright specular bevels across horizontal armor bands
+      ctx.fillStyle = 'rgba(72, 34, 4, 0.45)';
+      ctx.fillRect(0, 766, 1024, 22);
+      ctx.fillRect(0, 938, 1024, 22);
+      ctx.fillStyle = 'rgba(255, 250, 205, 0.55)';
+      ctx.fillRect(0, 792, 1024, 14);
+      ctx.fillRect(0, 964, 1024, 12);
+
+      // Crisp dark-bronze horizontal recessed grooves + navy-black wrist edge
+      ctx.strokeStyle = '#140c06';
+      ctx.lineWidth = 22;
+      ctx.strokeRect(8, 734, 1008, 282);
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(0, 782); ctx.lineTo(1024, 782);
+      ctx.moveTo(0, 954); ctx.lineTo(1024, 954);
+      ctx.stroke();
+      ctx.fillStyle = '#0e1320';
+      ctx.fillRect(0, 998, 1024, 26);
+    }, (bctx) => {
+      // Sculpted bicep/deltoid relief + sharp horizontal golden bracer grooves
+      const g = bctx.createRadialGradient(512, 380, 40, 512, 380, 290);
+      g.addColorStop(0, '#cfcfcf'); g.addColorStop(1, '#808080');
+      bctx.fillStyle = g;
+      bctx.fillRect(160, 140, 704, 540);
+      bctx.fillStyle = '#c4c4c4';
+      bctx.fillRect(0, 734, 1024, 282);
+      bctx.fillStyle = '#262626';
+      bctx.fillRect(0, 724, 1024, 22);
+      bctx.fillRect(0, 774, 1024, 20);
+      bctx.fillRect(0, 946, 1024, 20);
+    }, {
+      roughness: 1.0,
+      metalness: 1.0,
+      roughnessMap: armRoughTex,
+      metalnessMap: armMetalTex,
+      envMapIntensity: 0.72,
+      bumpScale: 0.022
     });
 
-    // Anatomical RIGHT arm (viewer's LEFT, lArm): Bare muscular upper arm + crimson markings + GOLDEN FOREARM BRACER!
-    const rightArmF2 = makeSkinPanel((ctx) => {
-      ctx.fillStyle = skinTone;
-      ctx.fillRect(0, 0, 512, 512);
-      // Bold muscular arm linework
-      ctx.strokeStyle = '#1e100a';
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(112, 118); ctx.quadraticCurveTo(168, 225, 148, 336);
-      ctx.moveTo(396, 118); ctx.quadraticCurveTo(342, 225, 362, 336);
-      ctx.moveTo(154, 152); ctx.quadraticCurveTo(256, 120, 358, 152);
-      ctx.stroke();
-      // Angular crimson-red tattoo bands across bare upper arm!
-      ctx.strokeStyle = '#b91c1c';
-      ctx.lineWidth = 16;
-      ctx.beginPath();
-      ctx.moveTo(0, 142); ctx.lineTo(240, 178); ctx.lineTo(512, 136);
-      ctx.moveTo(0, 258); ctx.lineTo(270, 286); ctx.lineTo(512, 266);
-      ctx.stroke();
-      // Thick gleaming GOLDEN ARMORED VAMBRACE / BRACER on lower forearm!
-      const bg = ctx.createLinearGradient(0, 356, 512, 356);
-      bg.addColorStop(0, '#9a6505');
-      bg.addColorStop(0.32, '#fef08a');
-      bg.addColorStop(0.65, '#eab308');
-      bg.addColorStop(1, '#8a5604');
+    // Anatomical LEFT arm (viewer's RIGHT, rArm): Pure muscular #e6b993 bare arm (NO bracer so silver Enkidu chains pop!)
+    const leftArmF2 = makeAnimeSkinPanel((ctx) => {
+      const bg = ctx.createLinearGradient(0, 0, 1024, 0);
+      bg.addColorStop(0, '#cc976d');
+      bg.addColorStop(0.18, '#d9a77e');
+      bg.addColorStop(0.48, skinTone);
+      bg.addColorStop(0.74, '#ecc19d');
+      bg.addColorStop(1, '#d8a67d');
       ctx.fillStyle = bg;
-      ctx.fillRect(0, 358, 512, 154);
-      ctx.strokeStyle = '#111113';
-      ctx.lineWidth = 12;
-      ctx.strokeRect(4, 358, 504, 150);
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      const dh = ctx.createRadialGradient(512, 260, 30, 512, 310, 290);
+      dh.addColorStop(0, 'rgba(248, 218, 190, 0.62)');
+      dh.addColorStop(1, 'rgba(248, 218, 190, 0)');
+      ctx.fillStyle = dh;
+      ctx.fillRect(140, 70, 744, 520);
+
+      ctx.strokeStyle = inkLine;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.moveTo(0, 392); ctx.lineTo(512, 392);
-      ctx.moveTo(0, 474); ctx.lineTo(512, 474);
+      ctx.moveTo(418, 118); ctx.quadraticCurveTo(512, 136, 606, 118);
+      ctx.moveTo(196, 252); ctx.quadraticCurveTo(342, 464, 296, 782);
+      ctx.moveTo(828, 252); ctx.quadraticCurveTo(682, 464, 728, 782);
+      ctx.moveTo(292, 320); ctx.quadraticCurveTo(512, 248, 732, 320);
+      ctx.moveTo(504, 488); ctx.quadraticCurveTo(476, 624, 510, 810);
       ctx.stroke();
+    }, (bctx) => {
+      const g = bctx.createRadialGradient(512, 420, 40, 512, 420, 320);
+      g.addColorStop(0, '#cfcfcf'); g.addColorStop(1, '#808080');
+      bctx.fillStyle = g;
+      bctx.fillRect(150, 140, 724, 720);
     });
 
-    // Anatomical LEFT arm (viewer's RIGHT, rArm): Bare muscular arm ready for 3D Coiled Silver Chains!
-    const leftArmF2 = makeSkinPanel((ctx) => {
-      ctx.fillStyle = skinTone;
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.strokeStyle = '#1e100a';
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(118, 128); ctx.quadraticCurveTo(175, 240, 155, 390);
-      ctx.moveTo(394, 128); ctx.quadraticCurveTo(337, 240, 357, 390);
-      ctx.moveTo(156, 158); ctx.quadraticCurveTo(256, 126, 356, 158);
-      ctx.stroke();
+    const skinSide = new THREE.MeshStandardMaterial({
+      color: 0xe6b993,
+      roughness: 0.72,
+      metalness: 0.02,
+      envMapIntensity: 0.25
     });
-
-    const skinSide = new THREE.MeshToonMaterial({ color: 0xd9a780, gradientMap: this.toonGradient });
+    const bracerCapMat = new THREE.MeshStandardMaterial({
+      color: 0xb87a08,
+      metalness: 0.72,
+      roughness: 0.24,
+      envMapIntensity: 0.9
+    });
     return {
       torsoMats: [skinSide, skinSide, skinSide, goldSolid, torsoFrontF2, torsoBackF2],
-      rightArmMat: rightArmF2,
-      leftArmMat: leftArmF2,
+      rightArmMat: [rightArmF2, rightArmF2, skinSide, bracerCapMat, rightArmF2, rightArmF2],
+      leftArmMat: [leftArmF2, leftArmF2, skinSide, skinSide, leftArmF2, leftArmF2],
       legMat,
       goldSolid
     };
@@ -5555,41 +5919,85 @@ class CharacterModelFactory {
         extra.eaWeapon = ea;
       }
 
-      // FORM 2 ONLY (Anatomical LEFT arm = rArm, idx 1, viewer's RIGHT): HEAVY 3D COILED SILVER CHAINS!
+      // FORM 2 ONLY (Anatomical LEFT arm = rArm, idx 1, viewer's RIGHT): TIGHTLY-COILED INTERLOCKING 3D SILVER ENKIDU CHAINS!
       if (idx === 1) {
         const chainGrp = new THREE.Group();
-        // 4 tight spiral coils of interlocking silver-grey metallic chain links around bare arm!
-        const coilHeights = [-0.28, -0.46, -0.64, -0.82];
-        coilHeights.forEach((cy, ci) => {
-          const linksPerCoil = 14;
-          const radX = 0.305;
-          const radZ = 0.305;
+        const steelChainMat = new THREE.MeshPhysicalMaterial({
+          color: 0xd4dde8,
+          emissive: 0x334155,
+          emissiveIntensity: 0.16,
+          metalness: 0.84,
+          roughness: 0.24,
+          clearcoat: 0.45,
+          clearcoatRoughness: 0.22,
+          envMapIntensity: 1.15
+        });
+        const linkGeo = new THREE.TorusGeometry(0.044, 0.014, 7, 14);
+        linkGeo.scale(1.42, 0.72, 1.0);
+
+        // Helper: rounded-square (superellipse) perimeter hugging the 0.52 x 0.52 arm snugly (ZERO floating gap!)
+        const sampleArmPerimeter = (t, yBase, tiltSlope) => {
+          const half = 0.278;
+          const a = t * Math.PI * 2;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          // Superellipse exponent p=4.5 hugs flat arm faces tightly while clearing corners smoothly!
+          const p = 2 / 4.5;
+          const px = Math.sign(ca) * Math.pow(Math.abs(ca), p) * half;
+          const pz = Math.sign(sa) * Math.pow(Math.abs(sa), p) * half;
+          const py = yBase + px * tiltSlope;
+          return new THREE.Vector3(px, py, pz);
+        };
+
+        const placeLink = (pos, nextPos, twistAlternator) => {
+          const link = new THREE.Mesh(linkGeo, steelChainMat);
+          link.position.copy(pos);
+          const dir = nextPos.clone().sub(pos).normalize();
+          const upRef = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+          const side = new THREE.Vector3().crossVectors(upRef, dir).normalize();
+          const orthoUp = new THREE.Vector3().crossVectors(dir, side).normalize();
+          // Basis where local X = link length along chain tangent
+          const m4 = new THREE.Matrix4().makeBasis(dir, orthoUp, side);
+          link.quaternion.setFromRotationMatrix(m4);
+          if (twistAlternator) link.rotateX(Math.PI * 0.5);
+          link.castShadow = true;
+          this.addInkOutline(link, 1.07);
+          chainGrp.add(link);
+        };
+
+        // 4 snug alternating-slant diagonal coils wrapping the 0.52x0.52 bare left arm!
+        const coils = [
+          { y: -0.26, slope: -0.18 },
+          { y: -0.43, slope:  0.16 },
+          { y: -0.60, slope: -0.18 },
+          { y: -0.77, slope:  0.15 }
+        ];
+        const linksPerCoil = 20;
+        coils.forEach((coil, ci) => {
           for (let li = 0; li < linksPerCoil; li++) {
-            const a = (li / linksPerCoil) * Math.PI * 2;
-            const link = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.022, 6, 10), silverChainMat);
-            const slantY = cy + Math.sin(a) * 0.045;
-            link.position.set(Math.cos(a) * radX, slantY, Math.sin(a) * radZ);
-            link.rotation.y = -a + Math.PI / 2;
-            link.rotation.x = (li % 2 === 0) ? 0.35 : (Math.PI / 2 + 0.35);
-            this.addInkOutline(link, 1.08);
-            chainGrp.add(link);
+            const t0 = li / linksPerCoil;
+            const t1 = (li + 1) / linksPerCoil;
+            const p0 = sampleArmPerimeter(t0, coil.y, coil.slope);
+            const p1 = sampleArmPerimeter(t1, coil.y, coil.slope);
+            placeLink(p0, p1, (li + ci) % 2 === 1);
           }
         });
-        // Iconic trailing silver chain tail arching UP behind his left shoulder!
+
+        // Crisp short trailing silver chain tail rising gently off outer-top shoulder (exact Form 2 silhouette!)
         const tailPts = [
-          [0.18, -0.18, -0.22],
-          [0.24, 0.04, -0.26],
-          [0.16, 0.24, -0.28],
-          [0.02, 0.40, -0.24],
-          [-0.12, 0.52, -0.18]
+          new THREE.Vector3(0.28, -0.14, -0.02),
+          new THREE.Vector3(0.29, -0.02, -0.04),
+          new THREE.Vector3(0.25,  0.09, -0.05),
+          new THREE.Vector3(0.19,  0.19, -0.06),
+          new THREE.Vector3(0.12,  0.28, -0.05),
+          new THREE.Vector3(0.05,  0.36, -0.04),
+          new THREE.Vector3(-0.02, 0.42, -0.03)
         ];
-        tailPts.forEach(([tx, ty, tz], ti) => {
-          const link = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.023, 6, 10), silverChainMat);
-          link.position.set(tx, ty, tz);
-          link.rotation.set(ti % 2 === 0 ? 0.4 : 1.5, 0.6, 0.5);
-          this.addInkOutline(link, 1.08);
-          chainGrp.add(link);
-        });
+        for (let ti = 0; ti < tailPts.length - 1; ti++) {
+          const mid = tailPts[ti].clone().add(tailPts[ti + 1]).multiplyScalar(0.5);
+          placeLink(mid, tailPts[ti + 1], ti % 2 === 1);
+        }
+
         chainGrp.visible = false;
         arm.add(chainGrp);
         extra.gilForm2Chains = chainGrp;
@@ -5659,25 +6067,57 @@ class CharacterModelFactory {
     torso.add(royalLower);
     extra.gilRoyalLower = royalLower;
 
-    // 7. FORM 2 ONLY: ICONIC 3D GOLDEN SPIKED COLLAR / NECKLACE around his bare neck!
+    // 7. FORM 2 ONLY: SLEEK PBR CLEARCOAT 3D SPIKED GOLD NECKLACE COLLAR hugging cleanly around head.obj base!
     const f2Collar = new THREE.Group();
-    const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 8, 20), goldBright);
+    const collarGoldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4c430,
+      emissive: 0x925800,
+      emissiveIntensity: 0.22,
+      metalness: 0.72,
+      roughness: 0.20,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.15
+    });
+    const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.032, 10, 24), collarGoldMat);
     neckRing.rotation.x = Math.PI / 2;
-    neckRing.position.set(0, 1.04, 0.0);
+    neckRing.scale.set(1.12, 0.86, 1.0);
+    neckRing.position.set(0, 1.068, 0.01);
     f2Collar.add(neckRing);
-    const spikeCount = 11;
-    for (let si = 0; si < spikeCount; si++) {
-      const ang = (si / spikeCount) * Math.PI * 2;
-      const frontWeight = Math.max(0, Math.cos(ang));
-      const spLen = 0.19 + frontWeight * 0.16;
-      const spRad = 0.055 + frontWeight * 0.024;
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(spRad, spLen, 5), goldBright);
-      sp.position.set(Math.sin(ang) * 0.37, 1.01 - spLen * 0.36, Math.cos(ang) * 0.29);
-      sp.rotation.x = Math.PI + Math.cos(ang) * 0.18;
-      sp.rotation.z = -Math.sin(ang) * 0.22;
-      this.addInkOutline(sp, 1.06);
+
+    // Helper: diamond-faceted PBR gold spike pointing downward/outward cleanly outside torso box (z=+-0.26, top y=1.06)!
+    const addCollarSpike = (x, y, z, len, rad, rotX, rotY, rotZ) => {
+      const geo = new THREE.ConeGeometry(rad, len, 4);
+      geo.rotateY(Math.PI * 0.25);
+      const sp = new THREE.Mesh(geo, collarGoldMat);
+      sp.scale.set(1.0, 1.0, 0.56);
+      sp.position.set(x, y, z);
+      sp.rotation.order = 'YXZ';
+      sp.rotation.set(rotX, rotY, rotZ);
+      sp.castShadow = true;
+      this.addInkOutline(sp, 1.05);
       f2Collar.add(sp);
-    }
+    };
+
+    // Front 5 spikes draping cleanly over sternum & upper chest (+0.02 outside z=0.26 front face!)
+    addCollarSpike( 0.000, 0.905, 0.282, 0.34, 0.068, Math.PI - 0.05,  0.00,  0.00);
+    addCollarSpike(-0.135, 0.955, 0.280, 0.25, 0.058, Math.PI - 0.07, -0.10, -0.18);
+    addCollarSpike( 0.135, 0.955, 0.280, 0.25, 0.058, Math.PI - 0.07,  0.10,  0.18);
+    addCollarSpike(-0.265, 0.990, 0.278, 0.21, 0.052, Math.PI - 0.09, -0.18, -0.34);
+    addCollarSpike( 0.265, 0.990, 0.278, 0.21, 0.052, Math.PI - 0.09,  0.18,  0.34);
+
+    // Flanking 4 upper collarbone/shoulder spikes fanning cleanly across top of torso (y >= 1.065, zero chest clip!)
+    addCollarSpike(-0.365, 1.068, 0.205, 0.19, 0.048, Math.PI * 0.62, -0.58, -0.68);
+    addCollarSpike( 0.365, 1.068, 0.205, 0.19, 0.048, Math.PI * 0.62,  0.58,  0.68);
+    addCollarSpike(-0.405, 1.082, 0.040, 0.17, 0.044, Math.PI * 0.56, -1.25, -0.82);
+    addCollarSpike( 0.405, 1.082, 0.040, 0.17, 0.044, Math.PI * 0.56,  1.25,  0.82);
+
+    // Back 4 spikes draping cleanly over upper back (z = -0.278)
+    addCollarSpike(-0.135, 0.985, -0.278, 0.19, 0.048, Math.PI + 0.07,  0.10, -0.14);
+    addCollarSpike( 0.135, 0.985, -0.278, 0.19, 0.048, Math.PI + 0.07, -0.10,  0.14);
+    addCollarSpike(-0.265, 1.005, -0.276, 0.16, 0.044, Math.PI + 0.09,  0.18, -0.28);
+    addCollarSpike( 0.265, 1.005, -0.276, 0.16, 0.044, Math.PI + 0.09, -0.18,  0.28);
+
     f2Collar.visible = false;
     torso.add(f2Collar);
     extra.gilForm2Collar = f2Collar;
@@ -7469,7 +7909,7 @@ class CharacterModelFactory {
       const gMats = this.createGilgameshMaterials(awakened ? 1 : 0);
 
       if (ex.r6HeadMesh && ex.r6HeadMesh.material) {
-        ex.r6HeadMesh.material.color.setHex(awakened ? 0xdbb08e : 0xd3a481);
+        ex.r6HeadMesh.material.color.setHex(awakened ? 0xe6b993 : 0xd3a481);
       }
       if (ex.r6TorsoMesh) ex.r6TorsoMesh.material = gMats.torsoMats;
       if (ex.armMeshes.length >= 2) {
