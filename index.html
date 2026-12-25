@@ -4,10 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ANIME MULTIVERSE CLASH 3D — Đối Kháng Đa Vũ Trụ</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="styles.css" />
-  <!-- Three.js r147 (UMD + GLTFLoader for real .glb anime models) & PeerJS (WebRTC Online Rooms) -->
+  <!-- Three.js r147 (UMD + GLTFLoader + Post-Processing Bloom) & PeerJS (WebRTC Online Rooms) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -227,13 +234,14 @@
   </div>
 
   <!-- Game Modules (Classic script load order works on BOTH http:// and double-click file://!) -->
-  <script src="js/characters.js?v=25"></script>
-  <script src="js/audio.js?v=25"></script>
-  <script src="js/arenas.js?v=25"></script>
-  <script src="js/models.js?v=25"></script>
-  <script src="js/combat.js?v=25"></script>
-  <script src="js/ai.js?v=25"></script>
-  <script src="js/network.js?v=25"></script>
-  <script src="js/game.js?v=25"></script>
+  <script>if (window.THREE && THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
+  <script src="js/characters.js?v=27"></script>
+  <script src="js/audio.js?v=27"></script>
+  <script src="js/arenas.js?v=27"></script>
+  <script src="js/models.js?v=27"></script>
+  <script src="js/combat.js?v=27"></script>
+  <script src="js/ai.js?v=27"></script>
+  <script src="js/network.js?v=27"></script>
+  <script src="js/game.js?v=27"></script>
 </body>
 </html>

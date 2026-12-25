@@ -3,6 +3,767 @@
 // ============================================================
 window.AnimeArena = window.AnimeArena || {};
 
+// ============================================================
+// ZERO-ALLOCATION OBJECT-POOLED VFX SYSTEM (60 FPS SAFE)
+// Pre-allocates Hit Sparks, Impact Flash Stars, Dust Puffs,
+// Shockwave Rings, and Curved Tapered Ribbon Attack Trails.
+// ============================================================
+class VFXPool {
+  constructor(scene, opts = {}) {
+    this.scene = scene;
+    this.root = new THREE.Group();
+    this.root.name = 'CombatVFXPool';
+    this.scene.add(this.root);
+
+    // Scratch math objects (zero per-frame allocations)
+    this._up = new THREE.Vector3(0, 1, 0);
+    this._fwdZ = new THREE.Vector3(0, 0, 1);
+    this._tmpDir = new THREE.Vector3();
+    this._tmpRight = new THREE.Vector3();
+    this._tmpUp = new THREE.Vector3();
+    this._tmpCol = new THREE.Color();
+
+    // Shared procedural textures (created ONCE at construction)
+    this.dustTex = this._createDustTexture();
+    this.ringTex = this._createRingTexture();
+    this.flashTex = this._createFlashStarTexture();
+    this.ribbonTex = this._createRibbonTexture();
+
+    // 1. HIT SPARK POOL (~128 razor-sharp stretched energy sparks, HDR + Additive)
+    const sparkCount = opts.sparkCount || 128;
+    this.sparkGeo = new THREE.OctahedronGeometry(0.14, 0);
+    this.sparkGeo.scale(0.36, 4.4, 0.36);
+    this.sparks = [];
+    this.activeSparks = [];
+    this._sparkCursor = 0;
+    for (let i = 0; i < sparkCount; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const mesh = new THREE.Mesh(this.sparkGeo, mat);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+      this.sparks.push({
+        mesh,
+        mat,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 0.25,
+        drag: 3.5,
+        gravity: 16,
+        baseScale: 1,
+        active: false
+      });
+    }
+
+    // 2. IMPACT FLASH STAR POOL (~16 crisp white-gold hit stars, HDR + Additive)
+    const flashCount = opts.flashCount || 16;
+    this.flashes = [];
+    this.activeFlashes = [];
+    this._flashCursor = 0;
+    for (let i = 0; i < flashCount; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.flashTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      this.root.add(sprite);
+      this.flashes.push({
+        sprite,
+        mat,
+        life: 0,
+        maxLife: 0.11,
+        baseScale: 3.0,
+        spin: 0,
+        active: false
+      });
+    }
+
+    // 3. DUST PUFF POOL (~56 soft radial ground dust puffs, non-bloomed soft alpha)
+    const dustCount = opts.dustCount || 56;
+    this.dusts = [];
+    this.activeDusts = [];
+    this._dustCursor = 0;
+    for (let i = 0; i < dustCount; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.dustTex,
+        color: 0xd8cfc2,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: true
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      this.root.add(sprite);
+      this.dusts.push({
+        sprite,
+        mat,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 0.65,
+        startScale: 1.0,
+        endScale: 3.2,
+        peakOpacity: 0.55,
+        drag: 2.6,
+        spin: 0,
+        active: false
+      });
+    }
+
+    // 4. SHOCKWAVE RING POOL (~20 luminous expanding rings, HDR + Additive)
+    const ringCount = opts.ringCount || 20;
+    this.ringGeo = new THREE.PlaneGeometry(2, 2);
+    this.rings = [];
+    this.activeRings = [];
+    this._ringCursor = 0;
+    for (let i = 0; i < ringCount; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.ringTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      });
+      const mesh = new THREE.Mesh(this.ringGeo, mat);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+      this.rings.push({
+        mesh,
+        mat,
+        life: 0,
+        maxLife: 0.45,
+        startScale: 0.6,
+        maxRadius: 10,
+        peakOpacity: 0.95,
+        active: false
+      });
+    }
+
+    // 5. CURVED TAPERED RIBBON TRAIL POOL (~24 sweeping attack trails, HDR + Additive)
+    const ribbonCount = opts.ribbonCount || 24;
+    this.ribbonGeo = this._createTaperedRibbonGeometry();
+    this.ribbons = [];
+    this.activeRibbons = [];
+    this._ribbonCursor = 0;
+    for (let i = 0; i < ribbonCount; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.ribbonTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      });
+      const mesh = new THREE.Mesh(this.ribbonGeo, mat);
+      mesh.rotation.order = 'YXZ';
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+      this.ribbons.push({
+        mesh,
+        mat,
+        life: 0,
+        maxLife: 0.15,
+        radius: 2.1,
+        mirror: 1,
+        spinRate: 4.0,
+        peakOpacity: 0.95,
+        vel: new THREE.Vector3(),
+        active: false
+      });
+    }
+  }
+
+  _createDustTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    // Layered soft cloud lobes for stylized anime ground dust
+    const lobes = [
+      [64, 64, 58, 0.72],
+      [48, 56, 36, 0.42],
+      [80, 58, 34, 0.40],
+      [62, 76, 38, 0.36]
+    ];
+    for (let i = 0; i < lobes.length; i++) {
+      const [cx, cy, r, a] = lobes[i];
+      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+      g.addColorStop(0, `rgba(255,250,242,${a})`);
+      g.addColorStop(0.55, `rgba(232,222,208,${a * 0.55})`);
+      g.addColorStop(1, 'rgba(210,198,184,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _createRingTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+    const g = ctx.createRadialGradient(128, 128, 36, 128, 128, 126);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.52, 'rgba(255,255,255,0.06)');
+    g.addColorStop(0.76, 'rgba(255,255,255,0.55)');
+    g.addColorStop(0.87, 'rgba(255,255,255,1.0)');
+    g.addColorStop(0.94, 'rgba(255,255,255,0.65)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(128, 128, 126, 0, Math.PI * 2);
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _createFlashStarTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    // Hot glowing center halo
+    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 54);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.24, 'rgba(255,248,214,0.92)');
+    g.addColorStop(0.55, 'rgba(255,214,102,0.35)');
+    g.addColorStop(1, 'rgba(255,200,80,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    // Razor 4-point anime impact starburst rays
+    ctx.save();
+    ctx.translate(64, 64);
+    for (let k = 0; k < 2; k++) {
+      ctx.save();
+      ctx.rotate(k === 0 ? 0 : Math.PI / 4);
+      const rayLen = k === 0 ? 62 : 42;
+      const rayW = k === 0 ? 7 : 4.5;
+      for (let r = 0; r < 2; r++) {
+        ctx.rotate(Math.PI / 2);
+        const rg = ctx.createLinearGradient(-rayLen, 0, rayLen, 0);
+        rg.addColorStop(0, 'rgba(255,240,180,0)');
+        rg.addColorStop(0.42, 'rgba(255,252,235,0.85)');
+        rg.addColorStop(0.5, 'rgba(255,255,255,1)');
+        rg.addColorStop(0.58, 'rgba(255,252,235,0.85)');
+        rg.addColorStop(1, 'rgba(255,240,180,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(-rayLen, 0);
+        ctx.quadraticCurveTo(0, -rayW, rayLen, 0);
+        ctx.quadraticCurveTo(0, rayW, -rayLen, 0);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _createRibbonTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 64);
+    const img = ctx.createImageData(256, 64);
+    const data = img.data;
+    for (let y = 0; y < 64; y++) {
+      const v = y / 63; // 0 = inner tail edge, 1 = outer blade edge
+      // Soft feathered inner side, blazing bright outer blade edge
+      const vCore = Math.exp(-Math.pow((v - 0.80) / 0.14, 2));
+      const vBody = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.75) * (0.35 + 0.65 * v);
+      for (let x = 0; x < 256; x++) {
+        const u = x / 255; // 0 = trail tail, 1 = leading strike tip
+        // Comet tail ramp: fades smoothly from 0 at tail to peak near u=0.84, sharp tip at 1.0
+        const uFade = u < 0.86
+          ? Math.pow(u / 0.86, 1.45)
+          : Math.max(0, 1 - (u - 0.86) / 0.14);
+        const alpha = Math.min(1, (vBody * 0.78 + vCore * 0.65) * uFade);
+        const idx = (y * 256 + x) * 4;
+        // White-hot outer streak tinted by material color
+        const hot = Math.min(1, 0.72 + vCore * 0.28);
+        data[idx] = Math.round(255 * hot);
+        data[idx + 1] = Math.round(255 * hot);
+        data[idx + 2] = Math.round(255 * hot);
+        data[idx + 3] = Math.round(alpha * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _createTaperedRibbonGeometry() {
+    const segs = 20;
+    const arcSpan = Math.PI * 1.14;
+    const halfArc = arcSpan * 0.5;
+    const positions = new Float32Array((segs + 1) * 2 * 3);
+    const uvs = new Float32Array((segs + 1) * 2 * 2);
+    const indices = [];
+
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const theta = -halfArc + t * arcSpan;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const rOut = 1.0 + Math.sin(t * Math.PI) * 0.10;
+      // Tapered curved slash profile: pointed tail -> thick glowing sweep -> razor tip
+      const width = 0.025 + Math.pow(Math.sin(t * Math.PI), 0.72) * (0.24 + 0.36 * t);
+      const rIn = Math.max(0.16, rOut - width);
+      const yLift = Math.sin(t * Math.PI) * 0.05;
+
+      const vIdx = i * 2;
+      // Inner vertex
+      positions[vIdx * 3] = sinT * rIn;
+      positions[vIdx * 3 + 1] = 0;
+      positions[vIdx * 3 + 2] = cosT * rIn;
+      uvs[vIdx * 2] = t;
+      uvs[vIdx * 2 + 1] = 0;
+      // Outer vertex
+      positions[(vIdx + 1) * 3] = sinT * rOut;
+      positions[(vIdx + 1) * 3 + 1] = yLift;
+      positions[(vIdx + 1) * 3 + 2] = cosT * rOut;
+      uvs[(vIdx + 1) * 2] = t;
+      uvs[(vIdx + 1) * 2 + 1] = 1;
+
+      if (i < segs) {
+        const a = vIdx;
+        const b = vIdx + 1;
+        const c = vIdx + 2;
+        const d = vIdx + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  _acquireSlot(pool, activeList, cursorKey) {
+    const len = pool.length;
+    for (let n = 0; n < len; n++) {
+      const idx = (this[cursorKey] + n) % len;
+      if (!pool[idx].active) {
+        this[cursorKey] = (idx + 1) % len;
+        pool[idx].active = true;
+        activeList.push(pool[idx]);
+        return pool[idx];
+      }
+    }
+    // Pool saturated: recycle next slot in ring buffer with zero allocation
+    const slot = pool[this[cursorKey]];
+    this[cursorKey] = (this[cursorKey] + 1) % len;
+    return slot;
+  }
+
+  // Burst directional razor-sharp hit sparks biased along hitDir
+  spawnHitSparks(pos, hitDir, color, count = 18, scale = 1.0) {
+    this._tmpCol.set(color || '#ffe066');
+    // Build orthonormal basis around hitDir so sparks fan out along strike direction
+    if (hitDir && hitDir.lengthSq() > 0.0001) {
+      this._tmpDir.copy(hitDir).normalize();
+    } else {
+      this._tmpDir.set(0, 0.35, 1).normalize();
+    }
+    if (Math.abs(this._tmpDir.y) < 0.92) {
+      this._tmpRight.crossVectors(this._up, this._tmpDir).normalize();
+    } else {
+      this._tmpRight.set(1, 0, 0);
+    }
+    this._tmpUp.crossVectors(this._tmpDir, this._tmpRight).normalize();
+
+    const n = Math.min(36, Math.max(1, count));
+    for (let i = 0; i < n; i++) {
+      const s = this._acquireSlot(this.sparks, this.activeSparks, '_sparkCursor');
+      // 30% blazing white-gold hot core sparks, 70% vivid HDR character/impact sparks
+      const isHotCore = (i % 3 === 0);
+      if (isHotCore) {
+        s.mat.color.setRGB(1.9, 1.78, 1.32);
+      } else {
+        s.mat.color.copy(this._tmpCol).multiplyScalar(1.7);
+      }
+      s.mat.opacity = 1.0;
+
+      // Cone spread biased strongly along hitDir (plus a few crisp ricochet sparks)
+      const isRicochet = (i >= n - 3);
+      const fwdSpeed = (isRicochet ? -(6 + Math.random() * 10) : (14 + Math.random() * 22)) * scale;
+      const spreadAng = Math.random() * Math.PI * 2;
+      const spreadMag = (4 + Math.random() * 14) * scale;
+      const cosA = Math.cos(spreadAng) * spreadMag;
+      const sinA = Math.sin(spreadAng) * spreadMag;
+
+      s.vel.set(
+        this._tmpDir.x * fwdSpeed + this._tmpRight.x * cosA + this._tmpUp.x * sinA,
+        this._tmpDir.y * fwdSpeed + this._tmpRight.y * cosA + this._tmpUp.y * sinA + (2.5 + Math.random() * 5.5),
+        this._tmpDir.z * fwdSpeed + this._tmpRight.z * cosA + this._tmpUp.z * sinA
+      );
+
+      s.mesh.position.set(
+        pos.x + (Math.random() - 0.5) * 0.45,
+        pos.y + (Math.random() - 0.5) * 0.45,
+        pos.z + (Math.random() - 0.5) * 0.45
+      );
+      s.life = s.maxLife = 0.18 + Math.random() * 0.22;
+      s.drag = 3.2 + Math.random() * 2.2;
+      s.gravity = 18;
+      s.baseScale = (0.7 + Math.random() * 0.65) * scale;
+      s.mesh.visible = true;
+
+      // Orient immediately on frame 0 so even frame-1 hitstop shows razor directional streaks!
+      const spd = s.vel.length();
+      if (spd > 0.05) {
+        this._tmpDir.copy(s.vel).multiplyScalar(1 / spd);
+        if (this._tmpDir.y < -0.999) s.mesh.quaternion.set(1, 0, 0, 0);
+        else s.mesh.quaternion.setFromUnitVectors(this._up, this._tmpDir);
+        const stretch = Math.min(2.6, Math.max(0.5, spd * 0.068)) * s.baseScale;
+        s.mesh.scale.set(s.baseScale, stretch, s.baseScale);
+      }
+      // Restore _tmpDir for next spark in loop
+      if (hitDir && hitDir.lengthSq() > 0.0001) {
+        this._tmpDir.copy(hitDir).normalize();
+      } else {
+        this._tmpDir.set(0, 0.35, 1).normalize();
+      }
+    }
+  }
+
+  // Omnidirectional spark burst (replaces allocating spawnBurst)
+  spawnRadialSparks(pos, color, count = 16, speedScale = 1.0) {
+    this._tmpCol.set(color || '#ffffff');
+    const n = Math.min(34, Math.max(1, count));
+    for (let i = 0; i < n; i++) {
+      const s = this._acquireSlot(this.sparks, this.activeSparks, '_sparkCursor');
+      if (i % 4 === 0) {
+        s.mat.color.setRGB(1.8, 1.72, 1.45);
+      } else {
+        s.mat.color.copy(this._tmpCol).multiplyScalar(1.6);
+      }
+      s.mat.opacity = 1.0;
+
+      const theta = Math.random() * Math.PI * 2;
+      const phi = (Math.random() - 0.25) * Math.PI * 0.85;
+      const spd = (10 + Math.random() * 18) * speedScale;
+      s.vel.set(
+        Math.cos(theta) * Math.cos(phi) * spd,
+        Math.sin(phi) * spd + 4.0,
+        Math.sin(theta) * Math.cos(phi) * spd
+      );
+      s.mesh.position.set(
+        pos.x + (Math.random() - 0.5) * 0.5,
+        pos.y + (Math.random() - 0.5) * 0.5,
+        pos.z + (Math.random() - 0.5) * 0.5
+      );
+      s.life = s.maxLife = 0.24 + Math.random() * 0.22;
+      s.drag = 2.8;
+      s.gravity = 18;
+      s.baseScale = 0.65 + Math.random() * 0.6;
+      s.mesh.visible = true;
+
+      const vLen = s.vel.length();
+      if (vLen > 0.05) {
+        this._tmpDir.copy(s.vel).multiplyScalar(1 / vLen);
+        if (this._tmpDir.y < -0.999) s.mesh.quaternion.set(1, 0, 0, 0);
+        else s.mesh.quaternion.setFromUnitVectors(this._up, this._tmpDir);
+        s.mesh.scale.set(s.baseScale, Math.min(2.3, vLen * 0.065) * s.baseScale, s.baseScale);
+      }
+    }
+  }
+
+  // Crisp white-gold impact flash star
+  spawnImpactFlash(pos, colorHex = 0xfff4c2, isHeavy = false) {
+    const f = this._acquireSlot(this.flashes, this.activeFlashes, '_flashCursor');
+    f.mat.color.set(colorHex).multiplyScalar(1.65);
+    f.mat.opacity = 1.0;
+    f.mat.rotation = Math.random() * Math.PI * 0.5;
+    f.sprite.position.copy(pos);
+    f.life = f.maxLife = isHeavy ? 0.14 : 0.10;
+    f.baseScale = isHeavy ? 4.6 : 3.0;
+    f.spin = (Math.random() < 0.5 ? 1 : -1) * (isHeavy ? 4.5 : 3.0);
+    f.sprite.scale.set(f.baseScale * 0.65, f.baseScale * 0.65, 1);
+    f.sprite.visible = true;
+  }
+
+  // Pooled foot-level radial dust burst for heavy strikes, finishers, specials & landings
+  spawnDustBurst(pos, count = 10, opts = {}) {
+    const spread = opts.spread !== undefined ? opts.spread : 1.4;
+    const outSpeed = opts.speed !== undefined ? opts.speed : 9.5;
+    const colorHex = opts.colorHex !== undefined ? opts.colorHex : 0xd8cfc2;
+    const scaleMult = opts.scale !== undefined ? opts.scale : 1.0;
+    const n = Math.min(20, Math.max(1, count));
+
+    for (let i = 0; i < n; i++) {
+      const d = this._acquireSlot(this.dusts, this.activeDusts, '_dustCursor');
+      const ang = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.55;
+      const r = Math.random() * spread;
+      d.sprite.position.set(
+        pos.x + Math.cos(ang) * r,
+        Math.max(0.28, (pos.y || 0) + 0.28 + Math.random() * 0.45),
+        pos.z + Math.sin(ang) * r
+      );
+      const spd = outSpeed * (0.55 + Math.random() * 0.75);
+      d.vel.set(
+        Math.cos(ang) * spd,
+        (1.6 + Math.random() * 3.0) * scaleMult,
+        Math.sin(ang) * spd
+      );
+      d.mat.color.set(colorHex);
+      d.mat.rotation = Math.random() * Math.PI * 2;
+      d.peakOpacity = opts.opacity !== undefined ? opts.opacity : 0.56;
+      d.mat.opacity = d.peakOpacity;
+      d.startScale = (0.95 + Math.random() * 0.55) * scaleMult;
+      d.endScale = (2.7 + Math.random() * 1.4) * scaleMult;
+      d.life = d.maxLife = (opts.duration || 0.58) * (0.8 + Math.random() * 0.4);
+      d.drag = 2.7;
+      d.spin = (Math.random() - 0.5) * 2.8;
+      d.sprite.scale.set(d.startScale, d.startScale, 1);
+      d.sprite.visible = true;
+    }
+  }
+
+  // Pooled expanding luminous shockwave ring (ground flat or directional impact)
+  spawnShockwaveRing(pos, colorHex = 0xfde047, maxRadius = 10, duration = 0.42, normalVec = null) {
+    const r = this._acquireSlot(this.rings, this.activeRings, '_ringCursor');
+    r.mesh.position.copy(pos);
+    if (normalVec && normalVec.lengthSq() > 0.001) {
+      this._tmpDir.copy(normalVec).normalize();
+      if (this._tmpDir.z < -0.999) {
+        r.mesh.quaternion.set(0, 1, 0, 0);
+      } else {
+        r.mesh.quaternion.setFromUnitVectors(this._fwdZ, this._tmpDir);
+      }
+    } else {
+      r.mesh.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
+    }
+    this._tmpCol.set(colorHex);
+    r.mat.color.copy(this._tmpCol).multiplyScalar(1.55);
+    r.peakOpacity = 0.92;
+    r.mat.opacity = r.peakOpacity;
+    r.startScale = Math.max(0.5, maxRadius * 0.12);
+    r.maxRadius = Math.max(1.8, maxRadius);
+    r.life = r.maxLife = Math.max(0.14, duration);
+    r.mesh.scale.set(r.startScale, r.startScale, 1);
+    r.mesh.visible = true;
+  }
+
+  // Pooled curved tapered ribbon attack trail (0.15s fade, HDR + Additive)
+  spawnRibbon(pos, yaw, color, opts = {}) {
+    const rb = this._acquireSlot(this.ribbons, this.activeRibbons, '_ribbonCursor');
+    const radius = opts.radius || 2.15;
+    const mirror = opts.mirror ? -1 : 1;
+    const tiltX = opts.tiltX !== undefined ? opts.tiltX : 0.14;
+    const tiltZ = opts.tiltZ !== undefined ? opts.tiltZ : 0.28;
+    const yawOffset = opts.yawOffset !== undefined ? opts.yawOffset : (-0.32 * mirror);
+
+    rb.mesh.position.copy(pos);
+    rb.mesh.rotation.set(tiltX, yaw + yawOffset, tiltZ, 'YXZ');
+    this._tmpCol.set(color || '#38bdf8');
+    rb.mat.color.copy(this._tmpCol).multiplyScalar(opts.hdrBoost || 1.6);
+    rb.peakOpacity = opts.opacity || 0.96;
+    rb.mat.opacity = rb.peakOpacity;
+    rb.radius = radius;
+    rb.mirror = mirror;
+    rb.spinRate = (opts.spinRate !== undefined ? opts.spinRate : 4.2) * mirror;
+    rb.life = rb.maxLife = opts.duration || 0.15;
+    if (opts.vel) rb.vel.copy(opts.vel);
+    else rb.vel.set(0, 0, 0);
+    rb.mesh.scale.set(mirror * radius * 0.88, radius * 0.88, radius * 0.88);
+    rb.mesh.visible = true;
+  }
+
+  update(dt) {
+    if (!dt || dt <= 0) return;
+
+    // 1. Update pooled Hit Sparks (velocity-oriented razor streaks)
+    for (let i = this.activeSparks.length - 1; i >= 0; i--) {
+      const s = this.activeSparks[i];
+      s.life -= dt;
+      if (s.life <= 0) {
+        s.active = false;
+        s.mesh.visible = false;
+        const last = this.activeSparks.pop();
+        if (i < this.activeSparks.length) this.activeSparks[i] = last;
+        continue;
+      }
+      const ratio = s.life / s.maxLife;
+      const damp = Math.max(0, 1 - s.drag * dt);
+      s.vel.x *= damp;
+      s.vel.z *= damp;
+      s.vel.y = s.vel.y * damp - s.gravity * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
+      if (s.mesh.position.y < 0.08) {
+        s.mesh.position.y = 0.08;
+        s.vel.y = Math.abs(s.vel.y) * 0.42;
+      }
+
+      const spdSq = s.vel.lengthSq();
+      if (spdSq > 0.0025) {
+        const spd = Math.sqrt(spdSq);
+        this._tmpDir.copy(s.vel).multiplyScalar(1 / spd);
+        if (this._tmpDir.y < -0.999) s.mesh.quaternion.set(1, 0, 0, 0);
+        else s.mesh.quaternion.setFromUnitVectors(this._up, this._tmpDir);
+        const stretch = Math.min(2.6, Math.max(0.42, spd * 0.068)) * s.baseScale;
+        const thin = (0.28 + 0.72 * ratio) * s.baseScale;
+        s.mesh.scale.set(thin, stretch * (0.35 + 0.65 * ratio), thin);
+      }
+      s.mat.opacity = Math.min(1, ratio * 1.5);
+    }
+
+    // 2. Update pooled Impact Flash Stars
+    for (let i = this.activeFlashes.length - 1; i >= 0; i--) {
+      const f = this.activeFlashes[i];
+      f.life -= dt;
+      if (f.life <= 0) {
+        f.active = false;
+        f.sprite.visible = false;
+        const last = this.activeFlashes.pop();
+        if (i < this.activeFlashes.length) this.activeFlashes[i] = last;
+        continue;
+      }
+      const p = 1 - f.life / f.maxLife;
+      // Snap big on first 22%, then collapse rapidly
+      const sc = p < 0.22
+        ? f.baseScale * (0.65 + (p / 0.22) * 0.45)
+        : f.baseScale * Math.max(0.05, 1.1 * (1 - (p - 0.22) / 0.78));
+      f.sprite.scale.set(sc, sc, 1);
+      f.mat.rotation += f.spin * dt;
+      f.mat.opacity = p < 0.2 ? 1.0 : Math.max(0, 1 - (p - 0.2) / 0.8);
+    }
+
+    // 3. Update pooled Dust Puffs
+    for (let i = this.activeDusts.length - 1; i >= 0; i--) {
+      const d = this.activeDusts[i];
+      d.life -= dt;
+      if (d.life <= 0) {
+        d.active = false;
+        d.sprite.visible = false;
+        const last = this.activeDusts.pop();
+        if (i < this.activeDusts.length) this.activeDusts[i] = last;
+        continue;
+      }
+      const p = 1 - d.life / d.maxLife;
+      const damp = Math.max(0, 1 - d.drag * dt);
+      d.vel.multiplyScalar(damp);
+      d.sprite.position.addScaledVector(d.vel, dt);
+      const ease = 1 - Math.pow(1 - p, 2);
+      const sc = d.startScale + (d.endScale - d.startScale) * ease;
+      d.sprite.scale.set(sc, sc, 1);
+      d.mat.rotation += d.spin * dt;
+      d.mat.opacity = d.peakOpacity * Math.pow(1 - p, 1.35);
+    }
+
+    // 4. Update pooled Shockwave Rings
+    for (let i = this.activeRings.length - 1; i >= 0; i--) {
+      const r = this.activeRings[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        r.active = false;
+        r.mesh.visible = false;
+        const last = this.activeRings.pop();
+        if (i < this.activeRings.length) this.activeRings[i] = last;
+        continue;
+      }
+      const p = 1 - r.life / r.maxLife;
+      const ease = 1 - Math.pow(1 - p, 2.4);
+      const sc = r.startScale + (r.maxRadius - r.startScale) * ease;
+      r.mesh.scale.set(sc, sc, 1);
+      r.mat.opacity = r.peakOpacity * Math.pow(1 - p, 1.3);
+    }
+
+    // 5. Update pooled Curved Tapered Ribbon Trails (smooth 0.15s sweep + fade)
+    for (let i = this.activeRibbons.length - 1; i >= 0; i--) {
+      const rb = this.activeRibbons[i];
+      rb.life -= dt;
+      if (rb.life <= 0) {
+        rb.active = false;
+        rb.mesh.visible = false;
+        const last = this.activeRibbons.pop();
+        if (i < this.activeRibbons.length) this.activeRibbons[i] = last;
+        continue;
+      }
+      const p = 1 - rb.life / rb.maxLife;
+      rb.mesh.rotation.y += rb.spinRate * dt;
+      if (rb.vel.lengthSq() > 0.001) {
+        rb.mesh.position.addScaledVector(rb.vel, dt);
+      }
+      const sc = rb.radius * (0.88 + 0.24 * Math.sqrt(p));
+      rb.mesh.scale.set(rb.mirror * sc, sc, sc);
+      const fade = p < 0.18 ? (0.75 + 0.25 * (p / 0.18)) : Math.pow(1 - (p - 0.18) / 0.82, 1.55);
+      rb.mat.opacity = rb.peakOpacity * Math.max(0, fade);
+    }
+  }
+
+  reset() {
+    for (let i = 0; i < this.activeSparks.length; i++) {
+      this.activeSparks[i].active = false;
+      this.activeSparks[i].mesh.visible = false;
+    }
+    this.activeSparks.length = 0;
+
+    for (let i = 0; i < this.activeFlashes.length; i++) {
+      this.activeFlashes[i].active = false;
+      this.activeFlashes[i].sprite.visible = false;
+    }
+    this.activeFlashes.length = 0;
+
+    for (let i = 0; i < this.activeDusts.length; i++) {
+      this.activeDusts[i].active = false;
+      this.activeDusts[i].sprite.visible = false;
+    }
+    this.activeDusts.length = 0;
+
+    for (let i = 0; i < this.activeRings.length; i++) {
+      this.activeRings[i].active = false;
+      this.activeRings[i].mesh.visible = false;
+    }
+    this.activeRings.length = 0;
+
+    for (let i = 0; i < this.activeRibbons.length; i++) {
+      this.activeRibbons[i].active = false;
+      this.activeRibbons[i].mesh.visible = false;
+    }
+    this.activeRibbons.length = 0;
+  }
+}
+
+window.AnimeArena.VFXPool = VFXPool;
+
 class CombatEngine {
   constructor(scene, game) {
     this.scene = scene;
@@ -11,6 +772,101 @@ class CombatEngine {
     this.effects = [];
     this.summons = [];
     this.domainZones = [];
+    this._lastHitstopAt = 0;
+    this.vfxPool = new VFXPool(this.scene, {
+      sparkCount: 128,
+      flashCount: 16,
+      dustCount: 56,
+      ringCount: 20,
+      ribbonCount: 24
+    });
+  }
+
+  // Safe facial expression bridge with rig-face (models.js) & post-engine (game.js)
+  setFighterExpression(fighter, state, duration = 0.45) {
+    if (!fighter) return;
+    if (duration > 0) {
+      fighter.exprTimer = Math.max(fighter.exprTimer || 0, duration);
+    }
+    if (fighter.visual && typeof fighter.visual.setFaceExpression === 'function') {
+      fighter.visual.setFaceExpression(state);
+    }
+  }
+
+  // Resolve vivid character/form theme color for Bloom-friendly trails & sparks
+  getFighterVFXColor(fighter, fallback = '#fde047') {
+    if (!fighter) return fallback;
+    if (window.AnimeArena && typeof window.AnimeArena.getFighterFormData === 'function') {
+      const form = window.AnimeArena.getFighterFormData(fighter.charId, fighter.formIndex || 0);
+      if (form && form.auraColor) return form.auraColor;
+    }
+    if (fighter.config) {
+      return fighter.config.glowColor || fighter.config.accentColor || fighter.config.themeColor || fallback;
+    }
+    return fallback;
+  }
+
+  // Dynamic curved tapered ribbon trail sweeping along arm/leg/weapon arc (0.15s fade)
+  spawnLimbTrail(attacker, opts = {}) {
+    if (!attacker || !this.vfxPool) return;
+    const step = opts.comboStep || attacker.comboStep || 1;
+    const color = opts.color || this.getFighterVFXColor(attacker, '#fde047');
+    const fwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw));
+    const height = opts.height !== undefined ? opts.height : (step === 3 ? 1.55 : 1.92);
+    const fwdOffset = opts.fwdOffset !== undefined ? opts.fwdOffset : 0.75;
+    const pos = attacker.pos.clone().add(new THREE.Vector3(fwd.x * fwdOffset, height, fwd.z * fwdOffset));
+
+    // Vary swing plane dynamically across combo steps (hook, cross, rising kick/uppercut, heavy finisher)
+    const mirror = opts.mirror !== undefined ? opts.mirror : (step === 2);
+    const tiltZ = opts.tiltZ !== undefined
+      ? opts.tiltZ
+      : (step === 1 ? 0.24 : (step === 2 ? -0.32 : (step === 3 ? 1.02 : 0.08)));
+    const tiltX = opts.tiltX !== undefined
+      ? opts.tiltX
+      : (step === 3 ? -0.35 : 0.14);
+    const radius = opts.radius !== undefined ? opts.radius : (step === 4 ? 2.65 : 2.05);
+    const duration = opts.duration !== undefined ? opts.duration : 0.15;
+    const vel = fwd.clone().multiplyScalar(opts.forwardDrift !== undefined ? opts.forwardDrift : 3.2);
+
+    this.vfxPool.spawnRibbon(pos, attacker.yaw, color, {
+      radius,
+      mirror,
+      tiltX,
+      tiltZ,
+      duration,
+      spinRate: opts.spinRate !== undefined ? opts.spinRate : 4.8,
+      hdrBoost: opts.hdrBoost !== undefined ? opts.hdrBoost : 1.65,
+      vel
+    });
+
+    // Double-layer crisp white-hot core ribbon on finishers & heavy weapon arcs
+    if (opts.isFinisher || step === 4) {
+      this.vfxPool.spawnRibbon(pos, attacker.yaw, '#ffffff', {
+        radius: radius * 0.88,
+        mirror: !mirror,
+        tiltX: -tiltX * 0.5,
+        tiltZ: -tiltZ * 0.7 - 0.18,
+        duration: duration * 0.92,
+        spinRate: 5.6,
+        hdrBoost: 1.85,
+        opacity: 0.88,
+        vel
+      });
+    }
+  }
+
+  // Heavy / Special / Finisher / Ultimate ground feedback: Shockwave Ring + foot-level Dust Burst
+  triggerHeavyAttackGroundVFX(fighter, colorHex, intensity = 1.0) {
+    if (!fighter || !this.vfxPool) return;
+    const footPos = new THREE.Vector3(fighter.pos.x, Math.max(0.14, fighter.pos.y + 0.14), fighter.pos.z);
+    const col = colorHex !== undefined ? colorHex : new THREE.Color(this.getFighterVFXColor(fighter, '#fde047')).getHex();
+    this.vfxPool.spawnShockwaveRing(footPos, col, 6.8 * intensity, 0.36 + 0.08 * intensity);
+    this.vfxPool.spawnDustBurst(footPos, Math.round(9 * intensity), {
+      spread: 1.2 * intensity,
+      speed: 8.5 * intensity,
+      scale: 0.92 * Math.min(1.45, intensity),
+      duration: 0.54
+    });
   }
 
   isInDomain(fighter) {
@@ -32,6 +888,7 @@ class CombatEngine {
     this.effects = [];
     this.summons = [];
     this.domainZones = [];
+    if (this.vfxPool) this.vfxPool.reset();
   }
 
   disposeObj(obj) {
@@ -102,8 +959,10 @@ class CombatEngine {
     window.AnimeArena.modelFactory.applyFormVisual(fighter.visual, nextIdx);
     window.AnimeArena.sound.play('transform');
 
-    // Epic Transformation Light Pillar + Shockwave Burst
+    // Epic Transformation Light Pillar + Shockwave Burst + Pooled Foot Dust
     const colHex = new THREE.Color(form.auraColor || '#fde047').getHex();
+    this.setFighterExpression(fighter, 'attack', 0.85);
+    this.triggerHeavyAttackGroundVFX(fighter, colHex, 1.55);
     this.spawnRingWave(fighter.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), colHex, 18, 0.9);
     this.spawnBurst(fighter.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), form.auraColor || '#fde047', 34);
 
@@ -241,6 +1100,51 @@ class CombatEngine {
     // Broadcast skill to remote peer if local player initiated it
     if (!isRemoteReplay && this.game.mode === 'online' && attacker === this.game.localPlayer) {
       this.game.net.sendSkill(slotIndex, attacker.pos, attacker.yaw);
+    }
+
+    // Automatic attacker facial expression ('attack' for 0.45s)
+    this.setFighterExpression(attacker, 'attack', 0.45);
+
+    // Heavy / Special / Finisher / Ultimate ground Shockwave Ring + pooled foot-level Dust Burst
+    const sType = skill.type || '';
+    const isLightBasic = (sType === 'melee' || sType === 'aba_chain_m1' || sType === 'sj_dodge_roll' || sType === 'sj_dagger_slash');
+    if (!isLightBasic) {
+      const isUlt = (
+        slotIndex === 6 ||
+        sType.includes('ultimate') ||
+        sType.includes('bajrang') ||
+        sType.includes('enuma') ||
+        sType.includes('eclipse') ||
+        sType.includes('arise') ||
+        sType.includes('supreme') ||
+        sType.includes('galaxy') ||
+        sType.includes('shenron') ||
+        sType.includes('kurama') ||
+        sType.includes('heavens_throne')
+      );
+      const isSpecialOrHeavy = isUlt || (
+        slotIndex !== 5 && (
+          (skill.energyCost || 0) >= 12 ||
+          (skill.damage || 0) >= 80 ||
+          sType.includes('slam') ||
+          sType.includes('beam') ||
+          sType.includes('kame') ||
+          sType.includes('dash') ||
+          sType.includes('nova') ||
+          sType.includes('giant') ||
+          sType.includes('red_hawk') ||
+          sType.includes('domain') ||
+          sType.includes('wrath') ||
+          sType.includes('claw') ||
+          sType.includes('slash') ||
+          sType.includes('strike') ||
+          sType.includes('desperation')
+        )
+      );
+      if (isSpecialOrHeavy) {
+        const fxHex = new THREE.Color(skill.color || this.getFighterVFXColor(attacker, '#fde047')).getHex();
+        this.triggerHeavyAttackGroundVFX(attacker, fxHex, isUlt ? 1.45 : 1.0);
+      }
     }
 
     switch (skill.type) {
@@ -592,28 +1496,20 @@ class CombatEngine {
     const isBlade = attacker.charId === 'saber' || attacker.charId === 'jinwoo';
     window.AnimeArena.sound.play(isBlade ? 'slash' : 'swing');
 
-    // Visual slash/punch arc in front of fighter
-    const arcGeo = new THREE.TorusGeometry(isFinisher ? 2.4 : 1.75, 0.14, 6, 18, Math.PI * 0.9);
-    const arcMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(skill.color),
-      transparent: true,
-      opacity: 0.9,
-      side: THREE.DoubleSide
+    // Dynamic Curved Tapered Ribbon Attack Trail (0.15s smooth fade, Additive + Bloom)
+    const trailColor = skill.color || this.getFighterVFXColor(attacker, '#fde047');
+    this.spawnLimbTrail(attacker, {
+      comboStep: attacker.comboStep,
+      color: trailColor,
+      radius: isFinisher ? 2.75 : (isBlade ? 2.35 : 2.0),
+      duration: 0.15,
+      isFinisher
     });
-    const arc = new THREE.Mesh(arcGeo, arcMat);
-    arc.position.copy(attacker.pos).add(new THREE.Vector3(fwd.x * 1.6, 2.0, fwd.z * 1.6));
-    arc.rotation.y = attacker.yaw - Math.PI / 2;
-    arc.rotation.x = attacker.comboStep % 2 === 0 ? 0.55 : -0.45;
-    this.scene.add(arc);
-    this.effects.push({
-      mesh: arc,
-      life: 0.22,
-      maxLife: 0.22,
-      update: (e, dt) => {
-        e.mesh.scale.multiplyScalar(1 + dt * 2.5);
-        e.mesh.material.opacity = e.life / e.maxLife;
-      }
-    });
+
+    // Finisher (Step 4): Shockwave Ring + pooled foot-level Dust Burst beneath striker!
+    if (isFinisher) {
+      this.triggerHeavyAttackGroundVFX(attacker, new THREE.Color(trailColor).getHex(), 1.05);
+    }
 
     // Hit check
     if (target && target.hp > 0) {
@@ -652,6 +1548,7 @@ class CombatEngine {
     this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), skill.color, 22);
     attacker.anim = 'attack';
     attacker.animTimer = 0.45;
+    this.spawnLimbTrail(attacker, { color: skill.color, radius: 2.55, tiltZ: -0.35, duration: 0.15, isFinisher: true });
 
     if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 7.5) {
       const fwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw));
@@ -774,6 +1671,7 @@ class CombatEngine {
     attacker.animTimer = 0.65;
     attacker.vel.x = fwd.x * 36;
     attacker.vel.z = fwd.z * 36;
+    this.spawnLimbTrail(attacker, { color: skill.color, radius: isDragon ? 2.9 : 2.5, tiltZ: 0.16, duration: 0.16, isFinisher: isDragon });
 
     // Dragon energy cone or golden aura
     const cone = new THREE.Mesh(
@@ -822,6 +1720,14 @@ class CombatEngine {
       setTimeout(() => {
         if (attacker.hp <= 0) return;
         window.AnimeArena.sound.play('slash');
+        this.spawnLimbTrail(attacker, {
+          color: i % 2 === 0 ? '#a855f7' : '#38bdf8',
+          radius: i === 4 ? 2.75 : 2.25,
+          mirror: i % 2 === 1,
+          tiltZ: i % 2 === 0 ? 0.52 : -0.52,
+          duration: 0.15,
+          isFinisher: i === 4
+        });
         const center = attacker.pos.clone().add(new THREE.Vector3(fwd.x * 2.2, 1.9, fwd.z * 2.2));
         [0, 1].forEach((pair) => {
           const slash = new THREE.Mesh(
@@ -1037,6 +1943,17 @@ class CombatEngine {
   }
 
   spawnSmokeCloud(pos, count = 10, spread = 3.2, colorHex = 0xd6d3d1) {
+    if (this.vfxPool) {
+      this.vfxPool.spawnDustBurst(pos, count, {
+        spread,
+        speed: 4.5 + spread * 1.1,
+        colorHex,
+        scale: 1.05,
+        opacity: 0.56,
+        duration: 0.78
+      });
+      return;
+    }
     const grp = new THREE.Group();
     const puffs = [];
     for (let i = 0; i < count; i++) {
@@ -1401,6 +2318,7 @@ class CombatEngine {
         attacker.animTimer = 0.25;
         attacker.comboStep = idx + 1;
         window.AnimeArena.sound.play(isFinisher ? 'explosion' : 'teleport');
+        this.spawnLimbTrail(attacker, { comboStep: (idx % 4) + 1, color: skill.color, radius: isFinisher ? 2.8 : 2.15, duration: 0.15, isFinisher });
         this.spawnBurst(attacker.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), skill.color, isFinisher ? 28 : 12);
 
         if (isFinisher) {
@@ -1695,6 +2613,7 @@ class CombatEngine {
     window.AnimeArena.sound.play('swing');
     attacker.anim = 'attack';
     attacker.animTimer = 0.52;
+    this.spawnLimbTrail(attacker, { color: skill.color || '#ef4444', radius: 2.35, tiltZ: 0.18, duration: 0.15 });
     const isHaki = attacker.formIndex >= 1 && attacker.formIndex <= 3;
     const isG5 = attacker.formIndex === 4;
     const fistScale = attacker.formIndex === 1 ? 2.2 : (attacker.formIndex === 2 ? 1.75 : 1.0);
@@ -1946,6 +2865,7 @@ class CombatEngine {
     this.game.showSkillBanner(`${attacker.config.name}: ${skill.name.toUpperCase()}!`, skill.color);
     attacker.anim = 'attack';
     attacker.animTimer = 0.6;
+    this.spawnLimbTrail(attacker, { color: skill.color || '#ef4444', radius: 3.1, height: 1.4, tiltZ: 0.08, duration: 0.18, isFinisher: true });
     const isG5 = attacker.formIndex === 4;
     const legCol = isG5 ? 0xffffff : 0x18181b;
     const rimCol = isG5 ? 0xfef08a : 0xef4444;
@@ -1994,6 +2914,7 @@ class CombatEngine {
     this.game.showSkillBanner(`${attacker.config.name}: ${skill.name.toUpperCase()}!`, '#f97316');
     attacker.anim = 'attack';
     attacker.animTimer = 0.68;
+    this.spawnLimbTrail(attacker, { color: '#f97316', radius: 2.75, tiltZ: 0.12, duration: 0.16, isFinisher: true });
     const isGiant = skill.id === 'red_roc';
     const fScale = isGiant ? 2.6 : 1.25;
     const reach = skill.range * 0.68;
@@ -2888,6 +3809,16 @@ class CombatEngine {
     const isAwakened = (attacker.formIndex || 0) >= 1;
 
     window.AnimeArena.sound.play(isFinisher ? 'arise' : 'slash');
+    this.spawnLimbTrail(attacker, {
+      comboStep: step,
+      color: isAwakened ? '#ef4444' : '#fde047',
+      radius: isFinisher ? 2.5 : 1.85,
+      duration: 0.15,
+      isFinisher
+    });
+    if (isFinisher) {
+      this.triggerHeavyAttackGroundVFX(attacker, isAwakened ? 0xef4444 : 0xfacc15, 1.0);
+    }
 
     const right = new THREE.Vector3(fwd.z, 0, -fwd.x).normalize();
     const reach = (skill.range || 12.5) + (isFinisher ? 2.2 : 0);
@@ -3574,6 +4505,17 @@ class CombatEngine {
   }
 
   doSjSlashArc(pos, yaw, colorHex, scale = 1.0, tiltZ = 0.2) {
+    if (this.vfxPool) {
+      this.vfxPool.spawnRibbon(pos, yaw, colorHex, {
+        radius: 2.15 * scale,
+        tiltZ,
+        tiltX: 0.12,
+        duration: 0.16,
+        spinRate: 4.8,
+        hdrBoost: 1.7
+      });
+      return;
+    }
     const arc = new THREE.Mesh(
       new THREE.TorusGeometry(2.1 * scale, 0.16 * scale, 6, 20, Math.PI * 1.15),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
@@ -3624,6 +4566,7 @@ class CombatEngine {
     attacker.anim = 'attack';
     attacker.animTimer = 0.44;
     this.spawnAfterimage(attacker, 0x60a5fa);
+    this.spawnLimbTrail(attacker, { color: '#60a5fa', radius: 2.5, tiltZ: 0.18, duration: 0.15, isFinisher: true });
     attacker.pos.addScaledVector(fwd, Math.min(12, skill.range * 0.65));
     this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x60a5fa, 6.2, 0.38);
     if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 10.5) {
@@ -4082,6 +5025,7 @@ class CombatEngine {
 
   // --- SABER: GOLDEN CRESCENT SWORD WAVES ---
   spawnCrescentWaves(attacker, target, fwd, skill, dmgScale) {
+    this.spawnLimbTrail(attacker, { color: '#facc15', radius: 2.8, tiltZ: 0.15, duration: 0.16, isFinisher: true });
     [-0.24, 0, 0.24].forEach((angOffset) => {
       const dir = new THREE.Vector3(Math.sin(attacker.yaw + angOffset), 0, Math.cos(attacker.yaw + angOffset)).normalize();
       const wave = new THREE.Mesh(
@@ -4140,6 +5084,7 @@ class CombatEngine {
     attacker.animTimer = 0.6;
     attacker.vel.x = fwd.x * 34;
     attacker.vel.z = fwd.z * 34;
+    this.spawnLimbTrail(attacker, { color: '#38bdf8', radius: 2.55, tiltZ: -0.22, duration: 0.16, isFinisher: true });
 
     const grp = new THREE.Group();
     const core = new THREE.Mesh(
@@ -4300,8 +5245,12 @@ class CombatEngine {
     });
   }
 
-  // --- VFX HELPERS ---
+  // --- VFX HELPERS (ZERO-ALLOCATION POOLED!) ---
   spawnRingWave(pos, colorHex, maxRadius, duration) {
+    if (this.vfxPool) {
+      this.vfxPool.spawnShockwaveRing(pos, colorHex, maxRadius, duration);
+      return;
+    }
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.6, 1.4, 32),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
@@ -4323,6 +5272,10 @@ class CombatEngine {
   }
 
   spawnBurst(pos, colorStr, count = 16) {
+    if (this.vfxPool) {
+      this.vfxPool.spawnRadialSparks(pos, colorStr, count, 1.0);
+      return;
+    }
     const grp = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(colorStr), transparent: true, opacity: 0.95 });
     const particles = [];
@@ -4529,19 +5482,99 @@ class CombatEngine {
       this.game.showSkillBanner('👑 GILGAMESH: BẤT TỬ 10 GIÂY — CHIÊU THỨC TẤT SÁT!', '#fde047');
     }
 
+    // Compute visceral impact point & directional hit vector (biased along strike knockback)
+    const kbMag = knockbackVec ? knockbackVec.length() : 0;
+    const hitDir = new THREE.Vector3();
+    if (kbMag > 0.05) {
+      hitDir.copy(knockbackVec).multiplyScalar(1 / kbMag);
+    } else if (attacker && attacker.pos) {
+      hitDir.subVectors(target.pos, attacker.pos);
+      hitDir.y = 0.25;
+      if (hitDir.lengthSq() > 0.0001) hitDir.normalize();
+      else hitDir.set(0, 0.3, 1);
+    } else {
+      hitDir.set(0, 0.3, 1);
+    }
+    const impactPos = target.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+    if (attacker && attacker.pos) {
+      const toAtk = new THREE.Vector3().subVectors(attacker.pos, target.pos);
+      toAtk.y = 0;
+      if (toAtk.lengthSq() > 0.01) {
+        impactPos.addScaledVector(toAtk.normalize(), 0.55);
+      }
+    }
+
     if (!blocked) {
       target.vel.add(knockbackVec);
       target.stunTimer = Math.max(target.stunTimer, stunSec);
       target.anim = target.hp <= 0 ? 'ko' : 'hit';
       target.animTimer = target.hp <= 0 ? 99 : Math.max(0.28, stunSec);
-      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), isOneShot ? '#ef4444' : (isHeavy ? '#facc15' : '#ffffff'), isHeavy || isOneShot ? 22 : 10);
-      if (isHeavy || isOneShot) this.game.addShake(isOneShot ? 0.9 : 0.38);
+
+      // 1. Directional Hit Sparks (15-20+) + Crisp White-Gold Impact Flash Star (ZERO per-hit allocations!)
+      const sparkColor = isOneShot
+        ? '#ff3b3b'
+        : (isHeavy ? '#ffe066' : this.getFighterVFXColor(attacker, '#fff3b0'));
+      const sparkCount = isOneShot ? 24 : (isHeavy ? 20 : 16);
+      if (this.vfxPool) {
+        this.vfxPool.spawnHitSparks(impactPos, hitDir, sparkColor, sparkCount, isHeavy || isOneShot ? 1.25 : 1.0);
+        this.vfxPool.spawnImpactFlash(impactPos, isOneShot ? 0xffa066 : 0xfff5c8, isHeavy || isOneShot);
+        if (isHeavy || isOneShot) {
+          this.vfxPool.spawnShockwaveRing(impactPos, isOneShot ? 0xef4444 : new THREE.Color(sparkColor).getHex(), isOneShot ? 8.5 : 5.2, 0.28, hitDir);
+          if (target.pos.y <= 1.2) {
+            this.vfxPool.spawnDustBurst(target.pos, isOneShot ? 12 : 7, { spread: 1.1, speed: 7.5, scale: 0.85, duration: 0.48 });
+          }
+        }
+      } else {
+        this.spawnBurst(impactPos, sparkColor, sparkCount);
+      }
+
+      // 2. 2-Frame Bright White Hit Flash on struck fighter
+      if (target && target.visual && typeof target.visual.setHitFlash === 'function') {
+        target.hitFlashFrames = 2;
+        target.visual.setHitFlash(true);
+      }
+
+      // 3. Automatic Facial Expression ('hurt' for 0.40s on damage taken)
+      this.setFighterExpression(target, 'hurt', 0.40);
+
+      // 4. Hitstop: 0.06s solid melee/skill hits, 0.088-0.10s Heavy/Special/Finisher/Ultimate (skip tiny rapid DoT ticks)
+      const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const sinceLastStop = nowMs - (this._lastHitstopAt || 0);
+      const isTinyDoT = !isHeavy && !isOneShot && (rawDamage < 28 || (stunSec <= 0.18 && sinceLastStop < 160));
+      if (!isTinyDoT && (isOneShot || sinceLastStop >= 150)) {
+        const stopDur = (isOneShot || rawDamage >= 175)
+          ? 0.10
+          : ((isHeavy || rawDamage >= 95 || kbMag >= 18) ? 0.088 : 0.06);
+        if (this.game && typeof this.game.triggerHitstop === 'function') {
+          this.game.triggerHitstop(stopDur);
+        }
+        this._lastHitstopAt = nowMs;
+      }
+
+      // 5. Force-Scaled Camera Shake
+      const shakeAmt = isOneShot
+        ? 0.95
+        : (isHeavy
+          ? Math.min(0.85, 0.36 + kbMag * 0.016 + finalDmg * 0.0014)
+          : Math.min(0.42, 0.16 + kbMag * 0.012 + finalDmg * 0.001));
+      if (this.game && typeof this.game.addShake === 'function') {
+        this.game.addShake(shakeAmt);
+      }
     } else {
       target.vel.addScaledVector(knockbackVec, 0.28);
+      if (this.vfxPool) {
+        this.vfxPool.spawnHitSparks(impactPos, hitDir, '#93c5fd', 10, 0.8);
+        this.vfxPool.spawnImpactFlash(impactPos, 0xbae6fd, false);
+      }
+      if (isHeavy && this.game && typeof this.game.addShake === 'function') {
+        this.game.addShake(0.16);
+      }
     }
 
-    attacker.hitCombo = (attacker.hitCombo || 0) + 1;
-    attacker.hitComboReset = 2.6;
+    if (attacker) {
+      attacker.hitCombo = (attacker.hitCombo || 0) + 1;
+      attacker.hitComboReset = 2.6;
+    }
 
     this.game.spawnDamagePopup(
       target.pos,
@@ -4565,8 +5598,16 @@ class CombatEngine {
     }
   }
 
+  // Update pooled VFX independently (convenience helper for hitstop frames)
+  updateVFX(dt) {
+    if (this.vfxPool) this.vfxPool.update(dt);
+  }
+
   // --- UPDATE PROJECTILES, SUMMONS & VFX ---
   update(dt) {
+    // Tick zero-allocation pooled Hit Sparks, Flash Stars, Dust Puffs, Shockwave Rings & Ribbon Trails
+    if (this.vfxPool) this.vfxPool.update(dt);
+
     // Update projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];

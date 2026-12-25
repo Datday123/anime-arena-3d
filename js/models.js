@@ -11,8 +11,1373 @@ class CharacterModelFactory {
   constructor() {
     this.preferOnlineGLB = false;
     this.targetHeight = 2.55;
+    this.maxFootprint = 2.0;
+    this.customModelUrls = {};
+    this.onlineUrlCache = {};
+    this.faceCache = {};
     this.toonGradient = this.createToonGradient();
     this.inkOutlineMat = new THREE.MeshBasicMaterial({ color: 0x09090b, side: THREE.BackSide });
+    this.hitFlashMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffffff,
+      emissiveIntensity: 1.65,
+      roughness: 0.15,
+      metalness: 0.0
+    });
+    const emptyData = new Uint8Array([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255]);
+    this.emptyEmissiveTex = new THREE.DataTexture(emptyData, 2, 2, THREE.RGBAFormat);
+    this.emptyEmissiveTex.needsUpdate = true;
+  }
+
+  setSRGB(tex) {
+    if (!tex) return tex;
+    tex.encoding = THREE.sRGBEncoding;
+    if ('colorSpace' in tex && THREE.SRGBColorSpace) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+    }
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Standardized Roblox R6 smooth domed head (radius 0.36, height 0.60) + Curved-Plane Face Decal (+Z, ZERO Z-fighting)
+  buildR6Head(head, skinMat, topCapMat, extra) {
+    const headCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.36, 0.60, 28, 1, true),
+      skinMat
+    );
+    headCyl.position.y = 0.30;
+    headCyl.castShadow = true;
+    head.add(headCyl);
+    extra.r6HeadMesh = headCyl;
+
+    const topDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      topCapMat || skinMat
+    );
+    topDome.scale.y = 0.28;
+    topDome.position.y = 0.60;
+    const botDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 22, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      skinMat
+    );
+    botDome.scale.y = 0.22;
+    botDome.position.y = 0.0;
+    head.add(topDome, botDome);
+
+    // Curved Cylinder Segment overlay mounted directly in front (+Z) at radius headR + 0.015 = 0.375
+    // CylinderGeometry maps theta = u * thetaLength + thetaStart with x = R*sin(theta), z = R*cos(theta):
+    //   thetaStart = -0.34*PI, thetaLength = 0.68*PI, rotation.y = 0
+    //   -> u=0.5 is at theta=0 -> (0, y, +0.375) directly facing +Z
+    //   -> u=0 is at -X (viewer left), u=1 is at +X (viewer right) -> upright, NOT mirrored!
+    const faceGeo = new THREE.CylinderGeometry(
+      0.375, 0.375, 0.54, 24, 1, true,
+      -Math.PI * 0.34, Math.PI * 0.68
+    );
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: null,
+      emissive: new THREE.Color(0x000000),
+      emissiveMap: this.emptyEmissiveTex,
+      emissiveIntensity: 0,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      roughness: 0.85,
+      metalness: 0.0,
+      envMapIntensity: 0.22
+    });
+    const faceOverlay = new THREE.Mesh(faceGeo, faceMat);
+    faceOverlay.position.y = 0.30;
+    faceOverlay.rotation.y = 0;
+    faceOverlay.renderOrder = 2;
+    head.add(faceOverlay);
+    extra.r6FaceMesh = faceOverlay;
+    extra.faceDecalMesh = faceOverlay;
+    return { headCyl, faceOverlay, topDome, botDome };
+  }
+
+  // O(1) Cached 4-Expression Dynamic Face System ('idle' | 'attack' | 'hurt' | 'win')
+  getFaceFormKey(visual) {
+    const fi = visual.formIndex || 0;
+    const cid = visual.charId;
+    if (cid === 'goku' || cid === 'luffy' || cid === 'naruto') return String(fi);
+    if (cid === 'gilgamesh') return (fi >= 1 || visual.awakened) ? '1' : '0';
+    if (cid === 'jinwoo') return (fi >= 4 || visual.awakened) ? '1' : '0';
+    if (cid === 'saber') return (fi >= 1 || visual.awakened) ? '1' : '0';
+    return '0';
+  }
+
+  // Aspect-compensated 512x512 transparent face overlay canvas builder
+  // Curved segment arc width = 0.375 * PI * 0.68 = 0.8011, height = 0.54 -> horizontal scale = 0.54 / 0.8011 = 0.674
+  // Inside drawFn(ctx, ectx), uniform coordinates (cx=256) map 1:1 physically onto the curved cylinder with ZERO distortion!
+  createCurvedFaceOverlay(drawFn) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+
+    const e = document.createElement('canvas');
+    e.width = 512;
+    e.height = 512;
+    const ectx = e.getContext('2d');
+    ectx.fillStyle = '#000000';
+    ectx.fillRect(0, 0, 512, 512);
+
+    const applyUniform = (g) => {
+      g.save();
+      g.translate(256, 0);
+      g.scale(0.674, 1.0);
+      g.translate(-256, 0);
+    };
+    applyUniform(ctx);
+    applyUniform(ectx);
+    const emissiveIntensity = drawFn(ctx, ectx) || 0;
+    ctx.restore();
+    ectx.restore();
+
+    const map = this.setSRGB(new THREE.CanvasTexture(c));
+    const emissiveMap = emissiveIntensity > 0 ? this.setSRGB(new THREE.CanvasTexture(e)) : null;
+    return { map, emissiveMap, emissiveIntensity };
+  }
+
+  // Helper: Draw crisp anime tightly-shut wincing '> <' hurt eyes
+  drawHurtWinceEyes(ctx, cx, eyeDx, ey, eyeColor = '#09090b', lineW = 10) {
+    ctx.strokeStyle = eyeColor;
+    ctx.lineWidth = lineW;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    [-1, 1].forEach((s) => {
+      const ex = cx + s * eyeDx;
+      ctx.beginPath();
+      ctx.moveTo(ex + s * 46, ey - 24);
+      ctx.lineTo(ex - s * 36, ey + 2);
+      ctx.lineTo(ex + s * 44, ey + 26);
+      ctx.stroke();
+      // Subtle lower wince crease
+      ctx.lineWidth = lineW * 0.48;
+      ctx.beginPath();
+      ctx.moveTo(ex - s * 14, ey + 26);
+      ctx.quadraticCurveTo(ex + s * 14, ey + 34, ex + s * 36, ey + 32);
+      ctx.stroke();
+      ctx.lineWidth = lineW;
+    });
+  }
+
+  // Helper: Draw anime shout / battle cry mouth ('attack')
+  drawAttackMouth(ctx, cx, my, wide = 62, tall = 46, gritted = false) {
+    ctx.strokeStyle = '#180c06';
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    if (gritted) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(cx - wide, my - tall * 0.35);
+      ctx.quadraticCurveTo(cx, my - tall * 0.55, cx + wide, my - tall * 0.35);
+      ctx.quadraticCurveTo(cx + wide * 0.92, my + tall * 0.45, cx + wide * 0.72, my + tall * 0.45);
+      ctx.quadraticCurveTo(cx, my + tall * 0.62, cx - wide * 0.72, my + tall * 0.45);
+      ctx.quadraticCurveTo(cx - wide * 0.92, my + tall * 0.45, cx - wide, my - tall * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - wide * 0.88, my + 2);
+      ctx.quadraticCurveTo(cx, my + 8, cx + wide * 0.88, my + 2);
+      for (let gx = -2; gx <= 2; gx++) {
+        ctx.moveTo(cx + gx * (wide * 0.34), my - tall * 0.35);
+        ctx.lineTo(cx + gx * (wide * 0.32), my + tall * 0.42);
+      }
+      ctx.stroke();
+      return;
+    }
+    ctx.fillStyle = '#5c0e14';
+    ctx.beginPath();
+    ctx.moveTo(cx - wide, my - tall * 0.25);
+    ctx.quadraticCurveTo(cx, my - tall * 0.52, cx + wide, my - tall * 0.25);
+    ctx.quadraticCurveTo(cx + wide * 0.86, my + tall * 0.82, cx, my + tall * 0.92);
+    ctx.quadraticCurveTo(cx - wide * 0.86, my + tall * 0.82, cx - wide, my - tall * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    // Tongue highlight
+    ctx.fillStyle = '#c2414b';
+    ctx.beginPath();
+    ctx.ellipse(cx, my + tall * 0.56, wide * 0.48, tall * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Upper teeth bar
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(cx - wide * 0.86, my - tall * 0.22);
+    ctx.quadraticCurveTo(cx, my - tall * 0.42, cx + wide * 0.86, my - tall * 0.22);
+    ctx.lineTo(cx + wide * 0.72, my + tall * 0.08);
+    ctx.quadraticCurveTo(cx, my - tall * 0.04, cx - wide * 0.72, my + tall * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    // Outer outline
+    ctx.beginPath();
+    ctx.moveTo(cx - wide, my - tall * 0.25);
+    ctx.quadraticCurveTo(cx, my - tall * 0.52, cx + wide, my - tall * 0.25);
+    ctx.quadraticCurveTo(cx + wide * 0.86, my + tall * 0.82, cx, my + tall * 0.92);
+    ctx.quadraticCurveTo(cx - wide * 0.86, my + tall * 0.82, cx - wide, my - tall * 0.25);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Helper: Draw recoiling hurt grimace mouth ('hurt')
+  drawHurtMouth(ctx, cx, my, wide = 52) {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#180c06';
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - wide, my + 8);
+    ctx.quadraticCurveTo(cx - wide * 0.35, my - 20, cx, my - 12);
+    ctx.quadraticCurveTo(cx + wide * 0.35, my - 20, cx + wide, my + 8);
+    ctx.quadraticCurveTo(cx + wide * 0.55, my + 32, cx, my + 24);
+    ctx.quadraticCurveTo(cx - wide * 0.55, my + 32, cx - wide, my + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - wide * 0.72, my + 6);
+    ctx.quadraticCurveTo(cx, my + 2, cx + wide * 0.72, my + 6);
+    ctx.stroke();
+  }
+
+  generateFaceOverlay(charId, formKey, state) {
+    if (charId === 'goku') return this.createGokuFaceOverlay(parseInt(formKey, 10) || 0, state);
+    if (charId === 'luffy') return this.createLuffyFaceOverlay(parseInt(formKey, 10) || 0, state);
+    if (charId === 'gilgamesh') return this.createGilgameshFaceOverlay(parseInt(formKey, 10) || 0, state);
+    if (charId === 'jinwoo') return this.createJinWooFaceOverlay(parseInt(formKey, 10) >= 1, state);
+    if (charId === 'naruto') return this.createNarutoFaceOverlay(parseInt(formKey, 10) || 0, state);
+    return this.createSaberFaceOverlay(parseInt(formKey, 10) >= 1, state);
+  }
+
+  setFaceExpression(visual, state = 'idle') {
+    if (!visual || visual.charId === 'dummy') return;
+    const faceMesh = visual.extra && visual.extra.faceDecalMesh;
+    if (!faceMesh || !faceMesh.material) return;
+
+    const normState = (state === 'attack' || state === 'hurt' || state === 'win') ? state : 'idle';
+    const formKey = this.getFaceFormKey(visual);
+    const cacheKey = `${visual.charId}_${formKey}_${normState}`;
+    visual.faceState = normState;
+
+    if (visual._faceCacheKey === cacheKey) return;
+    visual._faceCacheKey = cacheKey;
+
+    let entry = this.faceCache[cacheKey];
+    if (!entry) {
+      entry = this.generateFaceOverlay(visual.charId, formKey, normState);
+      this.faceCache[cacheKey] = entry;
+    }
+
+    const mat = faceMesh.material;
+    mat.map = entry.map;
+    if (entry.emissiveMap && entry.emissiveIntensity > 0) {
+      mat.emissive.setHex(0xffffff);
+      mat.emissiveMap = entry.emissiveMap;
+      mat.emissiveIntensity = entry.emissiveIntensity;
+    } else {
+      mat.emissive.setHex(0x000000);
+      mat.emissiveMap = this.emptyEmissiveTex;
+      mat.emissiveIntensity = 0;
+    }
+  }
+
+  setHitFlash(visual, active) {
+    if (!visual || !visual.rigRoot) return;
+    const ex = visual.extra || {};
+    if (active) {
+      if (visual._hitFlashing) return;
+      visual._hitFlashing = true;
+      if (!visual._savedHitFlashMats) visual._savedHitFlashMats = [];
+      visual._savedHitFlashMats.length = 0;
+      visual.rigRoot.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        if (obj.material === this.inkOutlineMat) return;
+        if (obj === ex.faceDecalMesh) return;
+        if (ex.astdBackAura && (obj === ex.astdBackAura || obj.parent === ex.astdBackAura)) return;
+        if (ex.ssjLightning && (obj === ex.ssjLightning || obj.parent === ex.ssjLightning)) return;
+        if (!Array.isArray(obj.material) && obj.material.blending === THREE.AdditiveBlending) return;
+        visual._savedHitFlashMats.push([obj, obj.material]);
+        obj.material = this.hitFlashMat;
+      });
+    } else {
+      if (!visual._hitFlashing) return;
+      if (visual._savedHitFlashMats) {
+        for (let i = 0; i < visual._savedHitFlashMats.length; i++) {
+          const pair = visual._savedHitFlashMats[i];
+          if (pair[0]) pair[0].material = pair[1];
+        }
+        visual._savedHitFlashMats.length = 0;
+      }
+      visual._hitFlashing = false;
+    }
+  }
+
+  // --- 1. GOKU 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (Base / SSJ1-3 / SSJ4 / UI) ---
+  createGokuFaceOverlay(formIndex = 0, state = 'idle') {
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 128;
+      const ey = 262;
+      const isSSJ12 = formIndex === 1 || formIndex === 2;
+      const isSSJ3 = formIndex === 3;
+      const isSSJ4 = formIndex === 4;
+      const isUI = formIndex === 5;
+      const isGlowing = isSSJ12 || isSSJ3 || isSSJ4 || isUI;
+
+      const irisColor = isUI ? '#cbd5e1' : ((isSSJ12 || isSSJ3) ? '#14b8a6' : (isSSJ4 ? '#facc15' : '#09090b'));
+      const irisBright = isUI ? '#ffffff' : ((isSSJ12 || isSSJ3) ? '#5eead4' : (isSSJ4 ? '#fef08a' : '#27272a'));
+      const browColor = isSSJ12 ? '#e5c158' : (isUI ? '#e2e8f0' : '#09090b');
+
+      // Hatch tension lines between brows
+      ctx.strokeStyle = '#6b3b20';
+      ctx.lineWidth = state === 'attack' ? 5 : 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, 210); ctx.lineTo(cx - 10, 246);
+      ctx.moveTo(cx + 12, 210); ctx.lineTo(cx + 10, 246);
+      ctx.stroke();
+
+      // Eyebrows (or iconic SSJ3 heavy brow ridge with NO eyebrows!)
+      if (isSSJ3) {
+        ctx.fillStyle = 'rgba(145, 78, 42, 0.52)';
+        const ridgeDrop = state === 'attack' ? 14 : (state === 'hurt' ? -12 : 0);
+        ctx.beginPath();
+        ctx.moveTo(cx - 210, 198 - ridgeDrop * 0.4);
+        ctx.lineTo(cx, 238 + ridgeDrop);
+        ctx.lineTo(cx + 210, 198 - ridgeDrop * 0.4);
+        ctx.lineTo(cx + 202, 232 - ridgeDrop * 0.3);
+        ctx.lineTo(cx, 260 + ridgeDrop);
+        ctx.lineTo(cx - 202, 232 - ridgeDrop * 0.3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#4a2511';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx - 206, 212 - ridgeDrop * 0.3); ctx.lineTo(cx - 16, 248 + ridgeDrop);
+        ctx.moveTo(cx + 206, 212 - ridgeDrop * 0.3); ctx.lineTo(cx + 16, 248 + ridgeDrop);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = browColor;
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 3.5;
+        [-1, 1].forEach((s) => {
+          ctx.beginPath();
+          if (state === 'hurt') {
+            ctx.moveTo(cx + s * 28, 212);
+            ctx.lineTo(cx + s * 195, 236);
+            ctx.lineTo(cx + s * 192, 250);
+            ctx.lineTo(cx + s * 26, 228);
+          } else if (state === 'win') {
+            ctx.moveTo(cx + s * 24, 224);
+            ctx.lineTo(cx + s * 198, 194);
+            ctx.lineTo(cx + s * 202, 210);
+            ctx.lineTo(cx + s * 28, 236);
+          } else {
+            const anger = state === 'attack' ? 16 : 0;
+            ctx.moveTo(cx + s * 20, 238 + anger);
+            ctx.lineTo(cx + s * 204, 196 - anger * 0.5);
+            ctx.lineTo(cx + s * 208, 214 - anger * 0.5);
+            ctx.lineTo(cx + s * 24, 254 + anger);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+
+      // Eyes
+      let emIntensity = 0;
+      if (state === 'hurt') {
+        if (isSSJ4) {
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 22;
+          ctx.lineCap = 'round';
+          [-1, 1].forEach((s) => {
+            const ex = cx + s * eyeDx;
+            ctx.beginPath();
+            ctx.moveTo(ex + s * 46, ey - 24);
+            ctx.lineTo(ex - s * 36, ey + 2);
+            ctx.lineTo(ex + s * 44, ey + 26);
+            ctx.stroke();
+          });
+        }
+        this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#09090b', 11);
+      } else {
+        const lidDrop = state === 'win' ? 10 : (state === 'attack' ? -5 : 0);
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+
+          if (isSSJ4) {
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(ex - s * 74, ey - 18 + lidDrop);
+            ctx.lineTo(ex + s * 80, ey - 38 + lidDrop);
+            ctx.lineTo(ex + s * 70, ey + 34);
+            ctx.lineTo(ex - s * 64, ey + 28);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 60, ey - 10 + lidDrop);
+          ctx.lineTo(ex + s * 68, ey - 28 + lidDrop);
+          ctx.lineTo(ex + s * 58, ey + 22);
+          ctx.lineTo(ex - s * 54, ey + 20);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 64, ey - 10 + lidDrop);
+          ctx.lineTo(ex + s * 72, ey - 29 + lidDrop);
+          ctx.stroke();
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 54, ey + 20);
+          ctx.lineTo(ex + s * 58, ey + 22);
+          ctx.stroke();
+
+          const ir = state === 'attack' ? 22 : 24;
+          ctx.fillStyle = irisColor;
+          ctx.beginPath(); ctx.arc(ex - s * 4, ey + 2, ir, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = irisBright;
+          ctx.beginPath(); ctx.arc(ex - s * 4, ey + 5, ir * 0.55, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath(); ctx.arc(ex - s * 4, ey + 2, ir * 0.34, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ex - s * 12, ey - 8, 6, 0, Math.PI * 2); ctx.fill();
+
+          if (isGlowing) {
+            const eg = ectx.createRadialGradient(ex - s * 4, ey + 2, 3, ex - s * 4, ey + 2, 34);
+            eg.addColorStop(0, irisBright);
+            eg.addColorStop(0.65, irisColor);
+            eg.addColorStop(1, '#000000');
+            ectx.fillStyle = eg;
+            ectx.beginPath(); ectx.arc(ex - s * 4, ey + 2, 34, 0, Math.PI * 2); ectx.fill();
+          }
+        });
+        if (isGlowing) {
+          emIntensity = isUI ? 1.65 : (isSSJ4 ? 1.45 : 1.35);
+          if (state === 'attack') emIntensity += 0.25;
+        }
+      }
+
+      // Sharp DBZ nose
+      ctx.strokeStyle = '#5c3118';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, 294);
+      ctx.lineTo(cx - 12, 330);
+      ctx.lineTo(cx + 10, 334);
+      ctx.stroke();
+
+      // Mouth per expression
+      if (state === 'attack') {
+        this.drawAttackMouth(ctx, cx, 392, 68, 48, false);
+      } else if (state === 'hurt') {
+        this.drawHurtMouth(ctx, cx, 392, 58);
+      } else if (state === 'win') {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1f0d06';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 64, 376);
+        ctx.quadraticCurveTo(cx + 6, 386, cx + 72, 360);
+        ctx.quadraticCurveTo(cx + 14, 424, cx - 64, 376);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#1f0d06';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (formIndex === 0 || isSSJ4) {
+          ctx.moveTo(cx - 52, 384);
+          ctx.quadraticCurveTo(cx + 8, 398, cx + 64, 372);
+        } else {
+          ctx.moveTo(cx - 52, 388);
+          ctx.quadraticCurveTo(cx, 376, cx + 52, 388);
+        }
+        ctx.stroke();
+      }
+
+      return emIntensity;
+    });
+  }
+
+  // --- 2. LUFFY 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (Base / G3 / Boundman / Snakeman / Gear 5) ---
+  createLuffyFaceOverlay(formIndex = 0, state = 'idle') {
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 128;
+      const ey = 258;
+      const isBoundman = formIndex === 2;
+      const isSnakeman = formIndex === 3;
+      const isGear5 = formIndex === 4;
+
+      // Eyebrows
+      if (isGear5) {
+        ctx.lineCap = 'round';
+        [-1, 1].forEach((s) => {
+          const by = state === 'hurt' ? 226 : (state === 'attack' ? 206 : 210);
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 18;
+          ctx.beginPath();
+          ctx.arc(cx + s * 134, by, 44, Math.PI, Math.PI * 2.15);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.arc(cx + s * 134, by, 44, Math.PI, Math.PI * 2.15);
+          ctx.stroke();
+        });
+      } else {
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = (isBoundman || isSnakeman || state === 'attack') ? 13 : 10;
+        ctx.lineCap = 'round';
+        [-1, 1].forEach((s) => {
+          ctx.beginPath();
+          if (state === 'hurt') {
+            ctx.moveTo(cx + s * 36, 206);
+            ctx.lineTo(cx + s * 184, 232);
+          } else if (isBoundman || isSnakeman || state === 'attack') {
+            ctx.moveTo(cx + s * 28, 236);
+            ctx.lineTo(cx + s * 190, 192);
+          } else if (state === 'win') {
+            ctx.moveTo(cx + s * 44, 200);
+            ctx.quadraticCurveTo(cx + s * 124, 174, cx + s * 188, 198);
+          } else {
+            ctx.moveTo(cx + s * 44, 208);
+            ctx.quadraticCurveTo(cx + s * 122, 184, cx + s * 186, 206);
+          }
+          ctx.stroke();
+        });
+      }
+
+      // Eyes
+      let emIntensity = 0;
+      if (state === 'hurt') {
+        this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#09090b', 11);
+      } else if (state === 'win' && !isBoundman && !isSnakeman) {
+        // Joyful anime happy-curved eyes or wide beaming Nika eyes!
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          if (isGear5) {
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#09090b';
+            ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.ellipse(ex, ey, 54, 46, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath(); ctx.arc(ex, ey, 28, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath(); ctx.arc(ex, ey, 5.5, 0, Math.PI * 2); ctx.fill();
+            ectx.fillStyle = '#fb7185';
+            ectx.beginPath(); ectx.arc(ex, ey, 30, 0, Math.PI * 2); ectx.fill();
+            emIntensity = 1.4;
+          } else {
+            ctx.strokeStyle = '#09090b';
+            ctx.lineWidth = 12;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(ex, ey + 14, 42, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.stroke();
+          }
+        });
+      } else {
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          if (isBoundman) {
+            ctx.fillStyle = '#18181b';
+            ctx.beginPath(); ctx.ellipse(ex, ey, 68, 46, 0, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 7.5;
+          ctx.beginPath();
+          if (isGear5) ctx.ellipse(ex, ey, 54, 46, 0, 0, Math.PI * 2);
+          else if (isBoundman || isSnakeman || state === 'attack') ctx.ellipse(ex, ey + 4, 52, 30, 0, 0, Math.PI * 2);
+          else ctx.ellipse(ex, ey, 48, 42, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          if (isGear5) {
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath(); ctx.arc(ex, ey, 28, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#be123c';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath(); ctx.arc(ex, ey, 5.5, 0, Math.PI * 2); ctx.fill();
+            const eg = ectx.createRadialGradient(ex, ey, 4, ex, ey, 36);
+            eg.addColorStop(0, '#ffe4e6');
+            eg.addColorStop(0.55, '#f43f5e');
+            eg.addColorStop(1, '#000000');
+            ectx.fillStyle = eg;
+            ectx.beginPath(); ectx.arc(ex, ey, 36, 0, Math.PI * 2); ectx.fill();
+            emIntensity = state === 'attack' ? 1.6 : 1.35;
+          } else {
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath(); ctx.arc(ex - s * 4, ey + 2, isBoundman ? 14 : 18, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(ex - s * 10, ey - 8, 6, 0, Math.PI * 2); ctx.fill();
+          }
+        });
+      }
+
+      // Signature Stitched Scar under Luffy's Left Eye (viewer's RIGHT = cx + eyeDx!)
+      ctx.strokeStyle = '#3f120b';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + eyeDx - 52, 316);
+      ctx.quadraticCurveTo(cx + eyeDx + 6, 336, cx + eyeDx + 62, 310);
+      ctx.stroke();
+      ctx.lineWidth = 4.5;
+      [-24, 6, 36].forEach((ox) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + eyeDx + ox, 308);
+        ctx.lineTo(cx + eyeDx + ox, 338);
+        ctx.stroke();
+      });
+
+      // Nose
+      ctx.strokeStyle = '#6b3b20';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, 294);
+      ctx.lineTo(cx - 10, 326);
+      ctx.stroke();
+
+      // Mouth
+      if (state === 'attack') {
+        this.drawAttackMouth(ctx, cx, 394, 82, 52, isBoundman);
+      } else if (state === 'hurt') {
+        this.drawHurtMouth(ctx, cx, 394, 64);
+      } else if (state === 'win' || formIndex === 0 || formIndex === 1 || isGear5) {
+        const grinW = state === 'win' || isGear5 ? 102 : 88;
+        const grinH = state === 'win' || isGear5 ? 72 : 56;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#180d07';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx - grinW, 366);
+        ctx.quadraticCurveTo(cx, 384, cx + grinW, 366);
+        ctx.quadraticCurveTo(cx, 366 + grinH, cx - grinW, 366);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - grinW * 0.82, 392);
+        ctx.quadraticCurveTo(cx, 408, cx + grinW * 0.82, 392);
+        ctx.stroke();
+      } else if (isBoundman) {
+        this.drawAttackMouth(ctx, cx, 390, 76, 40, true);
+      } else {
+        ctx.strokeStyle = '#180d07';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx - 56, 390);
+        ctx.quadraticCurveTo(cx, 376, cx + 56, 390);
+        ctx.stroke();
+      }
+
+      return emIntensity;
+    });
+  }
+
+  // --- 3. GILGAMESH 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (Form 1 Armor & Form 2 Markings) ---
+  createGilgameshFaceOverlay(formIndex = 0, state = 'idle') {
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 140;
+      const ey = 258;
+      const isForm2 = formIndex >= 1;
+
+      // Crisp golden widow's peak V-hairline along top of forehead
+      ctx.fillStyle = '#c99f2a';
+      ctx.beginPath();
+      ctx.moveTo(cx - 385, 0);
+      ctx.lineTo(cx + 385, 0);
+      ctx.lineTo(cx + 385, 92);
+      ctx.lineTo(cx + 185, 90);
+      ctx.lineTo(cx, 134);
+      ctx.lineTo(cx - 185, 90);
+      ctx.lineTo(cx - 385, 92);
+      ctx.closePath();
+      ctx.fill();
+
+      // Eyebrows
+      ctx.fillStyle = isForm2 ? '#7c5310' : '#6e4729';
+      ctx.strokeStyle = '#180c06';
+      ctx.lineWidth = isForm2 ? 4 : 2.5;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        if (state === 'hurt') {
+          ctx.moveTo(cx + s * 36, 206);
+          ctx.lineTo(cx + s * 206, 232);
+          ctx.lineTo(cx + s * 204, 244);
+          ctx.lineTo(cx + s * 34, 220);
+        } else if (state === 'attack') {
+          ctx.moveTo(cx + s * 24, 244);
+          ctx.lineTo(cx + s * 212, 192);
+          ctx.lineTo(cx + s * 216, 208);
+          ctx.lineTo(cx + s * 28, 258);
+        } else if (state === 'win') {
+          const cock = s === 1 ? -16 : 4;
+          ctx.moveTo(cx + s * 34, 222 + cock * 0.4);
+          ctx.lineTo(cx + s * 208, 196 + cock);
+          ctx.lineTo(cx + s * 210, 210 + cock);
+          ctx.lineTo(cx + s * 38, 234 + cock * 0.4);
+        } else if (!isForm2) {
+          ctx.moveTo(cx + s * 36, 232);
+          ctx.lineTo(cx + s * 206, 214);
+          ctx.lineTo(cx + s * 210, 224);
+          ctx.lineTo(cx + s * 40, 242);
+        } else {
+          ctx.moveTo(cx + s * 30, 224);
+          ctx.lineTo(cx + s * 214, 188);
+          ctx.lineTo(cx + s * 218, 204);
+          ctx.lineTo(cx + s * 34, 238);
+        }
+        ctx.closePath();
+        ctx.fill();
+        if (isForm2 || state === 'attack') ctx.stroke();
+      });
+
+      // Crimson Piercing Eyes
+      let emIntensity = 0;
+      if (state === 'hurt') {
+        this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#24140e', 10);
+      } else {
+        const fierce = state === 'attack' || isForm2;
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          // Soft socket shadow
+          const sg = ctx.createRadialGradient(ex, ey - 8, 8, ex, ey - 8, 72);
+          sg.addColorStop(0, 'rgba(110, 62, 34, 0.36)');
+          sg.addColorStop(1, 'rgba(110, 62, 34, 0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(ex - 76, ey - 60, 152, 92);
+
+          // Sclera
+          ctx.fillStyle = '#fbf6f4';
+          ctx.beginPath();
+          if (fierce) {
+            ctx.moveTo(ex - s * 66, ey - 4);
+            ctx.lineTo(ex + s * 76, ey - 24);
+            ctx.lineTo(ex + s * 64, ey + 24);
+            ctx.lineTo(ex - s * 56, ey + 20);
+          } else {
+            ctx.moveTo(ex - s * 64, ey - 2);
+            ctx.lineTo(ex + s * 70, ey - 10);
+            ctx.lineTo(ex + s * 58, ey + 18);
+            ctx.lineTo(ex - s * 52, ey + 18);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          // Piercing Crimson Iris + Slit Pupil
+          const ir = fierce ? 24 : 20;
+          ctx.fillStyle = isForm2 ? '#991b1b' : '#7c1719';
+          ctx.beginPath(); ctx.arc(ex, ey + 4, ir, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isForm2 ? '#ef4444' : '#dc2626';
+          ctx.beginPath(); ctx.arc(ex, ey + 6, ir * 0.62, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#09090b';
+          if (isForm2 || state === 'attack') {
+            ctx.fillRect(ex - 3.5, ey - 12, 7, 30);
+          } else {
+            ctx.beginPath(); ctx.arc(ex, ey + 4, 7.5, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ex - s * 9, ey - 4, 4.8, 0, Math.PI * 2); ctx.fill();
+
+          // Heavy aristocratic dark upper lid
+          ctx.fillStyle = '#1c0f0a';
+          ctx.beginPath();
+          if (fierce) {
+            ctx.moveTo(ex - s * 72, ey - 8);
+            ctx.lineTo(ex + s * 82, ey - 30);
+            ctx.lineTo(ex + s * 78, ey - 14);
+            ctx.lineTo(ex - s * 66, ey + 4);
+          } else {
+            ctx.moveTo(ex - s * 68, ey - 8);
+            ctx.lineTo(ex + s * 74, ey - 16);
+            ctx.lineTo(ex + s * 70, ey + 2);
+            ctx.lineTo(ex - s * 62, ey + 2);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          // Emissive crimson glow for UnrealBloomPass
+          const eg = ectx.createRadialGradient(ex, ey + 4, 3, ex, ey + 4, isForm2 ? 42 : 30);
+          eg.addColorStop(0, '#ff8080');
+          eg.addColorStop(0.45, '#ef4444');
+          eg.addColorStop(0.85, '#991b1b');
+          eg.addColorStop(1, '#000000');
+          ectx.fillStyle = eg;
+          ectx.beginPath(); ectx.ellipse(ex, ey + 4, isForm2 ? 42 : 32, isForm2 ? 26 : 19, 0, 0, Math.PI * 2); ectx.fill();
+        });
+        emIntensity = (isForm2 ? 1.55 : 1.25) + (state === 'attack' ? 0.30 : 0);
+      }
+
+      // Vertical Crimson Babylonian Face Markings (Form 2!)
+      if (isForm2) {
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, 128); ctx.lineTo(cx + 10, 128); ctx.lineTo(cx, 192); ctx.closePath();
+        ctx.fill();
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          ctx.beginPath();
+          ctx.moveTo(ex + s * 10 - 8, 294); ctx.lineTo(ex + s * 10 + 8, 294); ctx.lineTo(ex + s * 16, 396); ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(ex + s * 58 - 6, 290); ctx.lineTo(ex + s * 58 + 6, 290); ctx.lineTo(ex + s * 64, 366); ctx.closePath();
+          ctx.fill();
+        });
+      }
+
+      // Aristocratic vertical shaded nose bridge
+      const ng = ctx.createLinearGradient(cx, 296, cx, 356);
+      ng.addColorStop(0, 'rgba(110, 62, 36, 0.14)');
+      ng.addColorStop(0.55, 'rgba(92, 48, 26, 0.72)');
+      ng.addColorStop(1, 'rgba(84, 42, 22, 0.85)');
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, 296); ctx.lineTo(cx + 6, 296); ctx.lineTo(cx + 10, 354); ctx.lineTo(cx - 9, 356); ctx.closePath();
+      ctx.fill();
+
+      // Mouth per expression
+      if (state === 'attack') {
+        this.drawAttackMouth(ctx, cx, 404, 68, 44, false);
+      } else if (state === 'hurt') {
+        this.drawHurtMouth(ctx, cx, 404, 56);
+      } else if (state === 'win' || isForm2) {
+        // Arrogant King smirk!
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#240f08';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 68, 398);
+        ctx.quadraticCurveTo(cx + 6, 404, cx + 82, 376);
+        ctx.quadraticCurveTo(cx + 14, 434, cx - 68, 398);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Form 1 poised flat aristocratic mouth
+        ctx.strokeStyle = '#5c331e';
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 54, 398); ctx.lineTo(cx - 10, 398);
+        ctx.moveTo(cx + 10, 398); ctx.lineTo(cx + 54, 398);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(92, 48, 26, 0.72)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx - 18, 420); ctx.lineTo(cx + 18, 420);
+        ctx.stroke();
+      }
+
+      return emIntensity;
+    });
+  }
+
+  // --- 4. SUNG JIN-WOO 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (1:1 ABA Glowing Violet-White Eyes!) ---
+  createJinWooFaceOverlay(awakened = false, state = 'idle') {
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 144;
+      const ey = 262;
+
+      // Subtle dark cast shadow beneath shaggy bangs across forehead & upper eyes
+      const bangShadow = ctx.createLinearGradient(0, 90, 0, 262);
+      bangShadow.addColorStop(0, 'rgba(10, 8, 18, 0.56)');
+      bangShadow.addColorStop(0.6, 'rgba(16, 12, 26, 0.25)');
+      bangShadow.addColorStop(1, 'rgba(16, 12, 26, 0)');
+      ctx.fillStyle = bangShadow;
+      ctx.fillRect(cx - 380, 90, 760, 172);
+
+      // Pitch-black upper hairline cap under crown
+      ctx.fillStyle = '#09090d';
+      ctx.fillRect(cx - 380, 0, 760, 108);
+
+      // Eyebrows
+      ctx.fillStyle = '#2d1c16';
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        if (state === 'hurt') {
+          ctx.moveTo(cx + s * 36, 206);
+          ctx.lineTo(cx + s * 210, 232);
+          ctx.lineTo(cx + s * 208, 244);
+          ctx.lineTo(cx + s * 34, 218);
+        } else if (state === 'attack') {
+          ctx.moveTo(cx + s * 26, 240);
+          ctx.lineTo(cx + s * 214, 198);
+          ctx.lineTo(cx + s * 218, 212);
+          ctx.lineTo(cx + s * 30, 252);
+        } else if (state === 'win') {
+          const lift = s === 1 ? -12 : 2;
+          ctx.moveTo(cx + s * 36, 224 + lift * 0.4);
+          ctx.lineTo(cx + s * 210, 204 + lift);
+          ctx.lineTo(cx + s * 212, 216 + lift);
+          ctx.lineTo(cx + s * 40, 236 + lift * 0.4);
+        } else {
+          ctx.moveTo(cx + s * 36, 226);
+          ctx.lineTo(cx + s * 212, 210);
+          ctx.lineTo(cx + s * 216, 222);
+          ctx.lineTo(cx + s * 40, 238);
+        }
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Signature Cold Glowing Violet-White Shadow Monarch Eyes!
+      let emIntensity = 0;
+      if (state === 'hurt') {
+        this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#0e0a14', 10);
+        // Faint violet flicker bleeding between tightly shut lids
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          const eg = ectx.createRadialGradient(ex, ey + 2, 2, ex, ey + 2, 26);
+          eg.addColorStop(0, '#c084fc');
+          eg.addColorStop(1, '#000000');
+          ectx.fillStyle = eg;
+          ectx.beginPath(); ectx.ellipse(ex, ey + 2, 24, 9, 0, 0, Math.PI * 2); ectx.fill();
+        });
+        emIntensity = 0.65;
+      } else {
+        const boost = awakened || state === 'attack';
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          const auraR = boost ? 96 : 78;
+
+          // Radiant lavender-violet aura bleeding gently around eye socket
+          const auraG = ctx.createRadialGradient(ex, ey + 2, 8, ex, ey + 2, auraR);
+          auraG.addColorStop(0, boost ? 'rgba(233, 213, 255, 0.90)' : 'rgba(216, 180, 254, 0.74)');
+          auraG.addColorStop(0.45, boost ? 'rgba(168, 85, 247, 0.66)' : 'rgba(168, 85, 247, 0.48)');
+          auraG.addColorStop(1, 'rgba(168, 85, 247, 0)');
+          ctx.fillStyle = auraG;
+          ctx.fillRect(ex - auraR - 4, ey - auraR, auraR * 2 + 8, auraR * 2 + 8);
+
+          // Narrow sharp luminous sclera
+          const openH = state === 'attack' ? 24 : (state === 'win' ? 16 : 20);
+          ctx.fillStyle = '#f5f0ff';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 70, ey + 2);
+          ctx.lineTo(ex + s * 78, ey - 16);
+          ctx.lineTo(ex + s * 64, ey + openH);
+          ctx.lineTo(ex - s * 56, ey + openH);
+          ctx.closePath();
+          ctx.fill();
+
+          // Luminous violet-purple iris + intense white-hot pupil core
+          const irisG = ctx.createRadialGradient(ex, ey + 3, 4, ex, ey + 3, 30);
+          irisG.addColorStop(0.0, '#ffffff');
+          irisG.addColorStop(0.36, '#faf5ff');
+          irisG.addColorStop(0.62, '#c084fc');
+          irisG.addColorStop(0.86, '#9333ea');
+          irisG.addColorStop(1.0, 'rgba(107, 33, 168, 0.15)');
+          ctx.fillStyle = irisG;
+          ctx.beginPath();
+          ctx.arc(ex, ey + 3, 30, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp horizontal violet-white light flare streak across pupil
+          const flareW = boost ? 74 : 56;
+          const flareG = ctx.createLinearGradient(ex - flareW, ey + 3, ex + flareW, ey + 3);
+          flareG.addColorStop(0, 'rgba(192, 132, 252, 0)');
+          flareG.addColorStop(0.28, 'rgba(233, 213, 255, 0.90)');
+          flareG.addColorStop(0.5, '#ffffff');
+          flareG.addColorStop(0.72, 'rgba(233, 213, 255, 0.90)');
+          flareG.addColorStop(1, 'rgba(192, 132, 252, 0)');
+          ctx.fillStyle = flareG;
+          ctx.fillRect(ex - flareW, ey - 4, flareW * 2, 14);
+
+          // Sharp dark upper lash line casting cold menacing shadow
+          ctx.fillStyle = '#0e0a14';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 76, ey - 2);
+          ctx.lineTo(ex + s * 84, ey - 22);
+          ctx.lineTo(ex + s * 78, ey - 6);
+          ctx.lineTo(ex - s * 68, ey + 8);
+          ctx.closePath();
+          ctx.fill();
+
+          // Soft lower lid line
+          ctx.strokeStyle = 'rgba(72, 46, 86, 0.58)';
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 54, ey + openH + 2);
+          ctx.lineTo(ex + s * 60, ey + openH + 1);
+          ctx.stroke();
+
+          // Emissive glow map triggering UnrealBloomPass cleanly!
+          const eg = ectx.createRadialGradient(ex, ey + 3, 5, ex, ey + 3, boost ? 74 : 58);
+          eg.addColorStop(0.0, '#ffffff');
+          eg.addColorStop(0.28, '#f3e8ff');
+          eg.addColorStop(0.54, '#c084fc');
+          eg.addColorStop(0.80, '#7c3aed');
+          eg.addColorStop(1.0, '#000000');
+          ectx.fillStyle = eg;
+          ectx.beginPath();
+          ectx.ellipse(ex, ey + 3, boost ? 74 : 58, boost ? 34 : 26, 0, 0, Math.PI * 2);
+          ectx.fill();
+        });
+        emIntensity = (awakened ? 2.05 : 1.55) + (state === 'attack' ? 0.35 : 0);
+      }
+
+      // Clean thin vertical center nose bridge shadow
+      const ng = ctx.createLinearGradient(cx, 300, cx, 366);
+      ng.addColorStop(0, 'rgba(110, 66, 40, 0.12)');
+      ng.addColorStop(0.35, 'rgba(104, 62, 36, 0.72)');
+      ng.addColorStop(0.85, 'rgba(96, 56, 32, 0.80)');
+      ng.addColorStop(1, 'rgba(96, 56, 32, 0.15)');
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, 300); ctx.lineTo(cx + 5, 300); ctx.lineTo(cx + 7, 364); ctx.lineTo(cx - 7, 364); ctx.closePath();
+      ctx.fill();
+
+      // Stoic Mouth / Attack Grit / Cool Monarch Smirk
+      if (state === 'attack') {
+        this.drawAttackMouth(ctx, cx, 408, 62, 34, true);
+      } else if (state === 'hurt') {
+        this.drawHurtMouth(ctx, cx, 408, 52);
+      } else if (state === 'win') {
+        // Cool Shadow Monarch smirk ("Arise.")
+        ctx.strokeStyle = '#3b2114';
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 50, 412);
+        ctx.quadraticCurveTo(cx + 12, 416, cx + 70, 388);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#744c34';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 56, 408);
+        ctx.quadraticCurveTo(cx, 400, cx + 56, 408);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(108, 66, 42, 0.72)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx - 20, 428); ctx.lineTo(cx + 20, 428);
+        ctx.stroke();
+      }
+
+      return emIntensity;
+    });
+  }
+
+  // --- 5. NARUTO 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (Base / Sage / 4-Tail / 8-Tail / KCM2) ---
+  createNarutoFaceOverlay(formIndex = 0, state = 'idle') {
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 126;
+      const ey = 266;
+      const isSage = formIndex === 1;
+      const isBeast = formIndex === 2 || formIndex === 3;
+      const isKCM2 = formIndex === 4;
+      const isGlowing = isSage || isBeast || isKCM2;
+
+      // Eyebrows (blonde in Base/Sage/KCM2, dark crimson in 4-8 Tails)
+      ctx.fillStyle = isBeast ? '#450a0a' : (isKCM2 ? '#fef08a' : '#ca8a04');
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 3.5;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        if (state === 'hurt') {
+          ctx.moveTo(cx + s * 30, 214);
+          ctx.lineTo(cx + s * 188, 238);
+          ctx.lineTo(cx + s * 186, 250);
+          ctx.lineTo(cx + s * 28, 228);
+        } else if (state === 'attack' || isBeast) {
+          ctx.moveTo(cx + s * 22, 242);
+          ctx.lineTo(cx + s * 194, 200);
+          ctx.lineTo(cx + s * 198, 216);
+          ctx.lineTo(cx + s * 26, 256);
+        } else if (state === 'win') {
+          ctx.moveTo(cx + s * 32, 220);
+          ctx.lineTo(cx + s * 192, 198);
+          ctx.lineTo(cx + s * 194, 212);
+          ctx.lineTo(cx + s * 36, 232);
+        } else {
+          ctx.moveTo(cx + s * 26, 232);
+          ctx.lineTo(cx + s * 192, 208);
+          ctx.lineTo(cx + s * 196, 222);
+          ctx.lineTo(cx + s * 30, 244);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Eyes
+      let emIntensity = 0;
+      if (state === 'hurt') {
+        this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#09090b', 10);
+      } else {
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+
+          // Sage Mode iconic orange-red pigmentation around eyes!
+          if (isSage || isKCM2) {
+            ctx.fillStyle = isKCM2 ? 'rgba(249, 115, 22, 0.72)' : 'rgba(234, 88, 12, 0.85)';
+            ctx.beginPath();
+            ctx.moveTo(ex - s * 68, ey - 18);
+            ctx.lineTo(ex + s * 86, ey - 32);
+            ctx.lineTo(ex + s * 78, ey + 28);
+            ctx.lineTo(ex - s * 60, ey + 24);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Sclera
+          ctx.fillStyle = isBeast ? '#fef08a' : '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 56, ey - 10);
+          ctx.lineTo(ex + s * 66, ey - 22);
+          ctx.lineTo(ex + s * 56, ey + 24);
+          ctx.lineTo(ex - s * 50, ey + 22);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 60, ey - 10);
+          ctx.lineTo(ex + s * 70, ey - 24);
+          ctx.stroke();
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 50, ey + 22);
+          ctx.lineTo(ex + s * 56, ey + 24);
+          ctx.stroke();
+
+          // Iris & Pupils per form
+          const irisCol = isBeast ? '#dc2626' : (isSage || isKCM2 ? '#f59e0b' : '#0284c7');
+          const brightCol = isBeast ? '#fca5a5' : (isSage || isKCM2 ? '#fef08a' : '#38bdf8');
+          ctx.fillStyle = irisCol;
+          ctx.beginPath(); ctx.arc(ex, ey + 2, 24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = brightCol;
+          ctx.beginPath(); ctx.arc(ex, ey + 5, 14, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#09090b';
+          if (isKCM2) {
+            // Iconic Kurama + Sage Cross-Slit Pupil!
+            ctx.fillRect(ex - 16, ey - 2, 32, 7);
+            ctx.fillRect(ex - 3.5, ey - 15, 7, 34);
+          } else if (isSage) {
+            // Iconic Horizontal Toad-Sage Bar Pupil!
+            ctx.fillRect(ex - 16, ey - 2, 32, 8);
+          } else if (isBeast) {
+            // Fierce Vertical Fox Slit Pupil!
+            ctx.fillRect(ex - 4, ey - 17, 8, 38);
+          } else {
+            ctx.beginPath(); ctx.arc(ex, ey + 2, 9, 0, Math.PI * 2); ctx.fill();
+          }
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ex - s * 10, ey - 8, 5.5, 0, Math.PI * 2); ctx.fill();
+
+          if (isGlowing) {
+            const eg = ectx.createRadialGradient(ex, ey + 2, 4, ex, ey + 2, 36);
+            eg.addColorStop(0, brightCol);
+            eg.addColorStop(0.55, irisCol);
+            eg.addColorStop(1, '#000000');
+            ectx.fillStyle = eg;
+            ectx.beginPath(); ectx.arc(ex, ey + 2, 36, 0, Math.PI * 2); ectx.fill();
+          }
+        });
+        if (isGlowing) {
+          emIntensity = isKCM2 ? 1.65 : (isBeast ? 1.50 : 1.35);
+          if (state === 'attack') emIntensity += 0.25;
+        }
+      }
+
+      // Signature 3 Fox Whiskers on EACH cheek!
+      ctx.strokeStyle = isBeast ? '#270909' : '#4a2b16';
+      ctx.lineWidth = isBeast ? 8.5 : 6.5;
+      ctx.lineCap = 'round';
+      [-1, 1].forEach((s) => {
+        for (let w = 0; w < 3; w++) {
+          const wy = 314 + w * 22;
+          ctx.beginPath();
+          ctx.moveTo(cx + s * 136, wy);
+          ctx.lineTo(cx + s * 246, wy - 8 + w * 6);
+          ctx.stroke();
+        }
+      });
+
+      // Nose
+      ctx.strokeStyle = '#5c3118';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, 302);
+      ctx.lineTo(cx - 8, 330);
+      ctx.stroke();
+
+      // Mouth per expression
+      if (state === 'attack') {
+        this.drawAttackMouth(ctx, cx, 396, 74, 48, false);
+      } else if (state === 'hurt') {
+        this.drawHurtMouth(ctx, cx, 396, 58);
+      } else if (state === 'win') {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#180d07';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 82, 374);
+        ctx.quadraticCurveTo(cx, 390, cx + 82, 374);
+        ctx.quadraticCurveTo(cx, 434, cx - 82, 374);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (isBeast) {
+        this.drawAttackMouth(ctx, cx, 394, 72, 38, true);
+      } else {
+        ctx.strokeStyle = '#180d07';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 56, 388);
+        ctx.quadraticCurveTo(cx + 4, 408, cx + 68, 376);
+        ctx.stroke();
+      }
+
+      return emIntensity;
+    });
+  }
+
+  // --- 6. SABER (ARTORIA PENDRAGON) 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY ---
+  createSaberFaceOverlay(awakened = false, state = 'idle') {
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 126;
+      const ey = 264;
+
+      // Delicate golden-blonde eyebrows
+      ctx.strokeStyle = '#b48216';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        if (state === 'hurt') {
+          ctx.moveTo(cx + s * 36, 206);
+          ctx.lineTo(cx + s * 184, 228);
+        } else if (state === 'attack') {
+          ctx.moveTo(cx + s * 28, 232);
+          ctx.lineTo(cx + s * 188, 198);
+        } else if (state === 'win') {
+          ctx.moveTo(cx + s * 38, 214);
+          ctx.quadraticCurveTo(cx + s * 116, 194, cx + s * 186, 210);
+        } else {
+          ctx.moveTo(cx + s * 36, 222);
+          ctx.quadraticCurveTo(cx + s * 116, 204, cx + s * 186, 216);
+        }
+        ctx.stroke();
+      });
+
+      // Noble Emerald-Green Anime Eyes
+      let emIntensity = 0;
+      if (state === 'hurt') {
+        this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#1c1917', 9.5);
+      } else {
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, 54, state === 'win' ? 36 : 42, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Emerald iris gradient
+          const ig = ctx.createRadialGradient(ex, ey + 6, 4, ex, ey + 2, 32);
+          ig.addColorStop(0.0, '#6ee7b7');
+          ig.addColorStop(0.45, '#10b981');
+          ig.addColorStop(0.85, '#047857');
+          ig.addColorStop(1.0, '#064e3b');
+          ctx.fillStyle = ig;
+          ctx.beginPath(); ctx.arc(ex, ey + 2, 30, 0, Math.PI * 2); ctx.fill();
+
+          // Pupil + anime twin catchlights
+          ctx.fillStyle = '#052e16';
+          ctx.beginPath(); ctx.arc(ex, ey + 2, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ex - s * 12, ey - 10, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex + s * 10, ey + 12, 4.2, 0, Math.PI * 2); ctx.fill();
+
+          // Graceful dark upper lash arch
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 56, ey - 4);
+          ctx.quadraticCurveTo(ex, ey - 44, ex + s * 62, ey - 14);
+          ctx.stroke();
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 42, ey + 34);
+          ctx.quadraticCurveTo(ex, ey + 42, ex + s * 46, ey + 32);
+          ctx.stroke();
+
+          if (awakened || state === 'attack') {
+            const eg = ectx.createRadialGradient(ex, ey + 2, 4, ex, ey + 2, 34);
+            eg.addColorStop(0, '#a7f3d0');
+            eg.addColorStop(0.6, '#10b981');
+            eg.addColorStop(1, '#000000');
+            ectx.fillStyle = eg;
+            ectx.beginPath(); ectx.arc(ex, ey + 2, 34, 0, Math.PI * 2); ectx.fill();
+          }
+        });
+        if (awakened || state === 'attack') {
+          emIntensity = awakened ? 1.35 : 1.20;
+        }
+      }
+
+      // Delicate anime nose dot/shadow
+      ctx.fillStyle = '#a16244';
+      ctx.beginPath(); ctx.arc(cx, 330, 4.2, 0, Math.PI * 2); ctx.fill();
+
+      // Mouth per expression
+      if (state === 'attack') {
+        this.drawAttackMouth(ctx, cx, 396, 60, 42, false);
+      } else if (state === 'hurt') {
+        this.drawHurtMouth(ctx, cx, 396, 48);
+      } else if (state === 'win') {
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 46, 386);
+        ctx.quadraticCurveTo(cx, 408, cx + 52, 380);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 38, 392);
+        ctx.quadraticCurveTo(cx, 396, cx + 38, 392);
+        ctx.stroke();
+      }
+
+      return emIntensity;
+    });
   }
 
   // 3-step sharp anime cel-shading ramp (bright highlight -> vibrant midtone -> deep shadow)
@@ -98,9 +1463,7 @@ class CharacterModelFactory {
       ctx.quadraticCurveTo(128 + i * 14, 180, 128 + i * 10, 350);
       ctx.fill();
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
+    return this.setSRGB(new THREE.CanvasTexture(c));
   }
 
   // Jagged electric zig-zag lightning bolts (SSJ2 / SSJ3 / SSJ4!)
@@ -375,9 +1738,7 @@ class CharacterModelFactory {
     }
     ctx.stroke();
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.needsUpdate = true;
-    return tex;
+    return this.setSRGB(new THREE.CanvasTexture(canvas));
   }
 
   // Create complete fighter visual scaled accurately to 3.15 units tall
@@ -392,30 +1753,30 @@ class CharacterModelFactory {
     const skinMat = new THREE.MeshToonMaterial({ color: charId === 'jinwoo' ? 0xf5dbc8 : 0xf4caa2 });
 
     const hips = new THREE.Group();
-    hips.position.y = 1.68;
+    hips.position.y = 1.06;
     rigRoot.add(hips);
 
     const torso = new THREE.Group();
     hips.add(torso);
 
     const headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.04, 0);
+    headGroup.position.set(0, 1.06, 0);
     torso.add(headGroup);
 
     const leftArm = new THREE.Group();
-    leftArm.position.set(-0.54, 0.85, 0);
+    leftArm.position.set(-0.78, 1.04, 0);
     torso.add(leftArm);
 
     const rightArm = new THREE.Group();
-    rightArm.position.set(0.54, 0.85, 0);
+    rightArm.position.set(0.78, 1.04, 0);
     torso.add(rightArm);
 
     const leftLeg = new THREE.Group();
-    leftLeg.position.set(-0.23, -0.04, 0);
+    leftLeg.position.set(-0.26, 0.0, 0);
     hips.add(leftLeg);
 
     const rightLeg = new THREE.Group();
-    rightLeg.position.set(0.23, -0.04, 0);
+    rightLeg.position.set(0.26, 0.0, 0);
     hips.add(rightLeg);
 
     const extra = {
@@ -423,7 +1784,9 @@ class CharacterModelFactory {
       chestMeshes: [],
       armMeshes: [],
       legMeshes: [],
+      r6HeadMesh: null,
       r6FaceMesh: null,
+      faceDecalMesh: null,
       r6TorsoMesh: null,
       astdBackAura: null,
       ssj1Spikes: null,
@@ -448,70 +1811,22 @@ class CharacterModelFactory {
       return this.createStrawDummyVisual();
     }
 
+    // STANDARDIZED FLUSH ROBLOX R6 PROPORTIONS FOR ALL 6 FIGHTERS
+    // Torso: 2:2:1 (1.04 x 1.06 x 0.52) | Limbs: 1:2:1 (0.52 x 1.06 x 0.52) | Head: R6 domed cylinder (r=0.36, h=0.60)
+    rigRoot.scale.setScalar(charId === 'gilgamesh' ? 0.93 : 0.92);
+
     if (charId === 'goku') {
-      // EXACT FLUSH ROBLOX R6 PROPORTIONS (2:2:1 Torso, 1:2:1 Arms & Legs — ZERO GAPS!)
-      hips.position.y = 1.12;
-      headGroup.position.set(0, 1.06, 0);
-      leftArm.position.set(-0.78, 1.04, 0);
-      rightArm.position.set(0.78, 1.04, 0);
-      leftLeg.position.set(-0.26, 0.0, 0);
-      rightLeg.position.set(0.26, 0.0, 0);
-      rigRoot.scale.setScalar(0.92);
       this.dressGokuR6ASTD(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     } else if (charId === 'luffy') {
-      // EXACT FLUSH ROBLOX R6 PROPORTIONS FOR LUFFY (Base -> Gear 3 -> Boundman -> Snakeman -> Gear 5!)
-      hips.position.y = 1.12;
-      headGroup.position.set(0, 1.06, 0);
-      leftArm.position.set(-0.78, 1.04, 0);
-      rightArm.position.set(0.78, 1.04, 0);
-      leftLeg.position.set(-0.26, 0.0, 0);
-      rightLeg.position.set(0.26, 0.0, 0);
-      rigRoot.scale.setScalar(0.92);
       this.dressLuffyR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     } else if (charId === 'gilgamesh') {
-      // EXACT FLUSH ROBLOX R6 PROPORTIONS FOR ABA GILGAMESH (Golden Babylonian Armor + King's Throne!)
-      hips.position.y = 1.12;
-      headGroup.position.set(0, 1.06, 0);
-      leftArm.position.set(-0.78, 1.04, 0);
-      rightArm.position.set(0.78, 1.04, 0);
-      leftLeg.position.set(-0.26, 0.0, 0);
-      rightLeg.position.set(0.26, 0.0, 0);
-      rigRoot.scale.setScalar(0.93);
       this.dressGilgameshR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     } else if (charId === 'jinwoo') {
-      // EXACT FLUSH ROBLOX R6 PROPORTIONS FOR SUNG JIN-WOO (Shadow Monarch Trench Coat + Dual Daggers!)
-      hips.position.y = 1.12;
-      headGroup.position.set(0, 1.06, 0);
-      leftArm.position.set(-0.78, 1.04, 0);
-      rightArm.position.set(0.78, 1.04, 0);
-      leftLeg.position.set(-0.26, 0.0, 0);
-      rightLeg.position.set(0.26, 0.0, 0);
-      rigRoot.scale.setScalar(0.92);
       this.dressJinWooR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
+    } else if (charId === 'naruto') {
+      this.dressNarutoR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     } else {
-      const faceMap = {
-        luffy: { eyeColor: '#111827', browColor: '#111827', smirk: true, scar: true },
-        naruto: { eyeColor: '#0284c7', browColor: '#d97706', whiskers: true, smirk: true },
-        gilgamesh: { skin: '#fae0cb', eyeColor: '#dc2626', eyeGlow: '#ef4444', browColor: '#ca8a04', smirk: true },
-        jinwoo: { skin: '#f3d8c4', eyeColor: '#38bdf8', eyeGlow: '#93c5fd', browColor: '#0f172a', smirk: true },
-        saber: { skin: '#fce1cc', eyeColor: '#10b981', browColor: '#ca8a04', smirk: false }
-      };
-      const faceTex = this.createFaceTexture(faceMap[charId] || faceMap.luffy);
-      const headMats = [skinMat, skinMat, skinMat, skinMat, new THREE.MeshToonMaterial({ map: faceTex }), skinMat];
-      const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.68, 0.62), headMats);
-      headMesh.position.y = 0.34;
-      headMesh.castShadow = true;
-      headGroup.add(headMesh);
-
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.2, 8), skinMat);
-      neck.position.y = 0.02;
-      headGroup.add(neck);
-
-      if (charId === 'luffy') this.dressLuffy(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, skinMat, extra);
-      else if (charId === 'naruto') this.dressNaruto(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, skinMat, extra);
-      else if (charId === 'gilgamesh') this.dressGilgamesh(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, skinMat, extra);
-      else if (charId === 'jinwoo') this.dressJinWoo(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, skinMat, extra);
-      else this.dressSaber(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, skinMat, extra);
+      this.dressSaberR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     }
 
     // Contact shadow disc directly beneath feet for crisp spatial grounding
@@ -530,6 +1845,7 @@ class CharacterModelFactory {
         color: new THREE.Color(cfg.themeColor),
         transparent: true,
         opacity: 0.55,
+        depthWrite: false,
         side: THREE.DoubleSide
       })
     );
@@ -544,10 +1860,12 @@ class CharacterModelFactory {
         color: new THREE.Color(cfg.glowColor),
         transparent: true,
         opacity: 0.0,
+        depthWrite: false,
         side: THREE.DoubleSide
       })
     );
     auraShell.position.y = 1.55;
+    auraShell.visible = false;
     root.add(auraShell);
 
     // Block / Guard Shield
@@ -557,10 +1875,12 @@ class CharacterModelFactory {
         color: new THREE.Color(cfg.accentColor),
         transparent: true,
         opacity: 0,
+        depthWrite: false,
         wireframe: true
       })
     );
     guardShield.position.y = 1.45;
+    guardShield.visible = false;
     root.add(guardShield);
     extra.guardShield = guardShield;
 
@@ -571,10 +1891,12 @@ class CharacterModelFactory {
         color: 0xfacc15,
         transparent: true,
         opacity: 0,
+        depthWrite: false,
         wireframe: true
       })
     );
     immortalDome.position.y = 1.5;
+    immortalDome.visible = false;
     root.add(immortalDome);
     extra.immortalDome = immortalDome;
 
@@ -587,12 +1909,20 @@ class CharacterModelFactory {
       hasGLB: false,
       usingGLB: false,
       formIndex: 0,
+      faceState: 'idle',
+      _faceCacheKey: '',
+      _hitFlashing: false,
+      _savedHitFlashMats: [],
       parts: { hips, torso, headGroup, leftArm, rightArm, leftLeg, rightLeg },
       extra,
       auraShell,
       groundRing,
       awakened: false
     };
+
+    visual.setFaceExpression = (state) => this.setFaceExpression(visual, state);
+    visual.setHitFlash = (active) => this.setHitFlash(visual, active);
+    this.setFaceExpression(visual, 'idle');
 
     return visual;
   }
@@ -752,9 +2082,7 @@ class CharacterModelFactory {
     }
     ctx.stroke();
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
+    return this.setSRGB(new THREE.CanvasTexture(c));
   }
 
   createGokuASTDTorsoMaterials(mode) {
@@ -767,8 +2095,7 @@ class CharacterModelFactory {
       c.height = 512;
       const ctx = c.getContext('2d');
       drawFn(ctx);
-      const tex = new THREE.CanvasTexture(c);
-      tex.needsUpdate = true;
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
       return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
     };
 
@@ -1038,8 +2365,7 @@ class CharacterModelFactory {
     ctx.fillStyle = '#f5c79e';
     ctx.fillRect(0, 428, 256, 84);
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
     return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
   }
 
@@ -1072,8 +2398,7 @@ class CharacterModelFactory {
     ctx.lineWidth = 7;
     ctx.strokeRect(3, 330, 250, 178);
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
     return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
   }
 
@@ -1259,27 +2584,10 @@ class CharacterModelFactory {
   dressGokuR6ASTD(torso, head, lArm, rArm, lLeg, rLeg, extra) {
     const skinMat = new THREE.MeshToonMaterial({ color: 0xf5c79e, gradientMap: this.toonGradient });
 
-    // 1. TRUE ROBLOX R6 SMOOTH DOMED CYLINDRICAL HEAD (ZERO GAPS!)
-    const faceMat = new THREE.MeshToonMaterial({ map: this.createGokuASTDFace(0), gradientMap: this.toonGradient });
-    const headCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.60, 24, 1, true),
-      faceMat
-    );
-    headCyl.position.y = 0.30;
-    headCyl.rotation.y = Math.PI; // UV center faces +Z
-    headCyl.castShadow = true;
-    head.add(headCyl);
-    extra.r6FaceMesh = headCyl;
+    // 1. STANDARDIZED ROBLOX R6 SMOOTH DOMED HEAD + CURVED-PLANE FACE DECAL (+Z, ZERO Z-FIGHTING!)
+    this.buildR6Head(head, skinMat, skinMat, extra);
 
-    const topDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), skinMat);
-    topDome.scale.y = 0.28;
-    topDome.position.y = 0.60;
-    const botDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), skinMat);
-    botDome.scale.y = 0.22;
-    botDome.position.y = 0.0;
-    head.add(topDome, botDome);
-
-    // 2. TRUE FLUSH ROBLOX R6 TORSO (2:2:1) WITH CRISP INK OUTLINE!
+    // 2. TRUE FLUSH ROBLOX R6 TORSO (2:2:1 — 1.04 x 1.06 x 0.52) WITH CRISP INK OUTLINE!
     const torsoMesh = new THREE.Mesh(
       new THREE.BoxGeometry(1.04, 1.06, 0.52),
       this.createGokuASTDTorsoMaterials(false)
@@ -1290,10 +2598,10 @@ class CharacterModelFactory {
     torso.add(torsoMesh);
     extra.r6TorsoMesh = torsoMesh;
 
-    // 3. TRUE FLUSH ROBLOX R6 ARMS (1:2:1) — SITTING FLUSH AGAINST TORSO SIDES!
+    // 3. TRUE FLUSH ROBLOX R6 ARMS (1:2:1 — 0.52 x 1.06 x 0.52) — SITTING FLUSH AGAINST TORSO SIDES!
     const armMat = this.createGokuASTDArmMaterial(false);
     [lArm, rArm].forEach((arm) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.06, 0.50), armMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), armMat);
       m.position.y = -0.51;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
@@ -1301,11 +2609,11 @@ class CharacterModelFactory {
       extra.armMeshes.push(m);
     });
 
-    // 4. TRUE FLUSH ROBLOX R6 LEGS (1:2:1) — SITTING FLUSH UNDER TORSO & TOGETHER!
+    // 4. TRUE FLUSH ROBLOX R6 LEGS (1:2:1 — 0.52 x 1.06 x 0.52) — SITTING FLUSH UNDER TORSO & TOGETHER!
     const legMat = this.createGokuASTDLegMaterial(false);
     [lLeg, rLeg].forEach((leg) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.51, 1.12, 0.51), legMat);
-      m.position.y = -0.56;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), legMat);
+      m.position.y = -0.53;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
       leg.add(m);
@@ -1390,7 +2698,7 @@ class CharacterModelFactory {
       tctx.fillStyle = col;
       tctx.beginPath(); tctx.arc(128, 128, rad, 0, Math.PI * 2); tctx.fill();
     });
-    const targetMat = new THREE.MeshToonMaterial({ map: new THREE.CanvasTexture(tc), gradientMap: this.toonGradient });
+    const targetMat = new THREE.MeshToonMaterial({ map: this.setSRGB(new THREE.CanvasTexture(tc)), gradientMap: this.toonGradient });
     const sack = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 1.15, 14), [targetMat, burlapMat, burlapMat]);
     sack.position.y = 1.38;
     sack.rotation.y = Math.PI;
@@ -1435,7 +2743,7 @@ class CharacterModelFactory {
     hctx.beginPath(); hctx.moveTo(96, 162); hctx.lineTo(160, 162); hctx.stroke();
     const headMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.32, 0.34, 0.56, 16),
-      new THREE.MeshToonMaterial({ map: new THREE.CanvasTexture(hc), gradientMap: this.toonGradient })
+      new THREE.MeshToonMaterial({ map: this.setSRGB(new THREE.CanvasTexture(hc)), gradientMap: this.toonGradient })
     );
     headMesh.position.y = 2.26;
     headMesh.rotation.y = Math.PI;
@@ -1449,17 +2757,18 @@ class CharacterModelFactory {
 
     const groundRing = new THREE.Mesh(
       new THREE.RingGeometry(0.82, 1.0, 24),
-      new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide })
     );
     groundRing.rotation.x = -Math.PI / 2;
     groundRing.position.y = 0.06;
     root.add(groundRing);
 
-    const auraShell = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.1, 4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
+    const auraShell = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.1, 4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    auraShell.visible = false;
     root.add(auraShell);
 
     const empty = new THREE.Group();
-    return {
+    const dummyVisual = {
       charId: 'dummy',
       root,
       rigRoot,
@@ -1468,12 +2777,19 @@ class CharacterModelFactory {
       hasGLB: false,
       usingGLB: false,
       formIndex: 0,
+      faceState: 'idle',
+      _faceCacheKey: '',
+      _hitFlashing: false,
+      _savedHitFlashMats: [],
       parts: { hips, torso, headGroup: empty, leftArm: empty, rightArm: empty, leftLeg: empty, rightLeg: empty },
       extra: { hairMeshes: [], chestMeshes: [], armMeshes: [], legMeshes: [], kuramaTails: [], babylonPortals: [], luffyGear3Fists: [], guardShield: null, immortalDome: null },
       auraShell,
       groundRing,
       awakened: false
     };
+    dummyVisual.setFaceExpression = (state) => this.setFaceExpression(dummyVisual, state);
+    dummyVisual.setHitFlash = (active) => this.setHitFlash(dummyVisual, active);
+    return dummyVisual;
   }
 
   // =========================================================================
@@ -1640,9 +2956,7 @@ class CharacterModelFactory {
       ctx.stroke();
     }
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
+    return this.setSRGB(new THREE.CanvasTexture(c));
   }
 
   createLuffyTorsoMaterials(formIndex) {
@@ -1651,8 +2965,7 @@ class CharacterModelFactory {
       c.width = 512; c.height = 512;
       const ctx = c.getContext('2d');
       drawFn(ctx);
-      const tex = new THREE.CanvasTexture(c);
-      tex.needsUpdate = true;
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
       return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
     };
 
@@ -1855,8 +3168,7 @@ class CharacterModelFactory {
       ctx.fillRect(0, 325, 256, 187);
     }
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
     return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
   }
 
@@ -1894,8 +3206,7 @@ class CharacterModelFactory {
       ctx.moveTo(20, 456); ctx.lineTo(128, 418); ctx.lineTo(236, 456);
       ctx.stroke();
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
     return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
   }
 
@@ -2027,24 +3338,10 @@ class CharacterModelFactory {
   dressLuffyR6(torso, head, lArm, rArm, lLeg, rLeg, extra) {
     const skinMat = new THREE.MeshToonMaterial({ color: 0xf3c396, gradientMap: this.toonGradient });
 
-    // 1. Flush Roblox R6 Cylindrical Head + Luffy Anime Face
-    const headCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.60, 24, 1, true),
-      new THREE.MeshToonMaterial({ map: this.createLuffyFace(0), gradientMap: this.toonGradient })
-    );
-    headCyl.position.y = 0.30;
-    headCyl.rotation.y = Math.PI;
-    headCyl.castShadow = true;
-    head.add(headCyl);
-    extra.r6FaceMesh = headCyl;
+    // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane Luffy Face Decal
+    this.buildR6Head(head, skinMat, skinMat, extra);
 
-    const topDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), skinMat);
-    topDome.scale.y = 0.28; topDome.position.y = 0.60;
-    const botDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), skinMat);
-    botDome.scale.y = 0.22; botDome.position.y = 0.0;
-    head.add(topDome, botDome);
-
-    // 2. Flush Roblox R6 Torso (2:2:1)
+    // 2. Flush Roblox R6 Torso (2:2:1 — 1.04 x 1.06 x 0.52)
     const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.06, 0.52), this.createLuffyTorsoMaterials(0));
     torsoMesh.position.y = 0.53;
     torsoMesh.castShadow = true;
@@ -2065,11 +3362,11 @@ class CharacterModelFactory {
     torso.add(hatGrp);
     extra.luffyHat = hatGrp;
 
-    // 4. Flush Roblox R6 Arms + Hidden Gear 3 Giant Glossy Haki Fists!
+    // 4. Flush Roblox R6 Arms (1:2:1 — 0.52 x 1.06 x 0.52) + Hidden Gear 3 Giant Glossy Haki Fists!
     const armMat = this.createLuffyArmMaterial(0);
     const giantHakiMat = new THREE.MeshStandardMaterial({ color: 0x18181b, emissive: 0x991b1b, emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.2 });
     [lArm, rArm].forEach((arm) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.06, 0.50), armMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), armMat);
       m.position.y = -0.51;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
@@ -2085,11 +3382,11 @@ class CharacterModelFactory {
       extra.luffyGear3Fists.push(gf);
     });
 
-    // 5. Flush Roblox R6 Legs
+    // 5. Flush Roblox R6 Legs (1:2:1 — 0.52 x 1.06 x 0.52)
     const legMat = this.createLuffyLegMaterial(0);
     [lLeg, rLeg].forEach((leg) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.51, 1.12, 0.51), legMat);
-      m.position.y = -0.56;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), legMat);
+      m.position.y = -0.53;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
       leg.add(m);
@@ -2146,78 +3443,226 @@ class CharacterModelFactory {
     extra.flameMat = flameMat;
   }
 
-  // ---- 3. NARUTO UZUMAKI (4-TAIL CRIMSON, 9-TAIL BEAST & GOLDEN KURAMA LINK MODE!) ----
-  dressNaruto(torso, head, lArm, rArm, lLeg, rLeg, skinMat, extra) {
-    const orangeMat = new THREE.MeshToonMaterial({ color: 0xf97316 });
-    const blackMat = new THREE.MeshToonMaterial({ color: 0x18181b });
-    const redMat = new THREE.MeshToonMaterial({ color: 0xdc2626 });
-    const navyMat = new THREE.MeshToonMaterial({ color: 0x1e3a8a });
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.2 });
-    const blondeMat = new THREE.MeshToonMaterial({ color: 0xfacc15 });
+  // =========================================================================
+  // 3. NARUTO UZUMAKI — HIGH-GRADE FLUSH ROBLOX R6
+  //    Base Shippuden -> Sage Mode -> 4-Tails V2 -> 8-Tails Skeleton -> Kurama KCM2!
+  // =========================================================================
+  createNarutoR6Materials(formIndex = 0) {
+    const mk = (drawFn, emissiveHex = 0x000000, emInt = 0) => {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      drawFn(ctx);
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
+      if (emInt > 0) {
+        return new THREE.MeshStandardMaterial({
+          map: tex,
+          emissive: new THREE.Color(emissiveHex),
+          emissiveMap: tex,
+          emissiveIntensity: emInt,
+          roughness: 0.45,
+          metalness: 0.05
+        });
+      }
+      return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
+    };
 
-    const lowerChest = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 0.46), orangeMat);
-    lowerChest.position.y = 0.28;
-    lowerChest.castShadow = true;
-    torso.add(lowerChest);
-    extra.chestMeshes.push(lowerChest);
-
-    const upperChest = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.48, 0.48), blackMat);
-    upperChest.position.y = 0.78;
-    upperChest.castShadow = true;
-    torso.add(upperChest);
-    extra.chestMeshes.push(upperChest);
-
-    const crest = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), redMat);
-    crest.position.set(0, 0.56, -0.25);
-    crest.rotation.y = Math.PI;
-    torso.add(crest);
-
-    [lArm, rArm].forEach((arm) => {
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.145, 0.44, 8), blackMat);
-      upper.position.y = -0.22;
-      arm.add(upper);
-      extra.armMeshes.push(upper);
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.135, 0.44, 8), orangeMat);
-      lower.position.y = -0.64;
-      arm.add(lower);
-      extra.armMeshes.push(lower);
-      const fist = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), skinMat);
-      fist.position.y = -0.94;
-      arm.add(fist);
-    });
-
-    [lLeg, rLeg].forEach((leg) => {
-      const pant = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.17, 1.36, 8), orangeMat);
-      pant.position.y = -0.68;
-      pant.castShadow = true;
-      leg.add(pant);
-      const sandal = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.22, 0.42), blackMat);
-      sandal.position.set(0, -1.52, 0.08);
-      leg.add(sandal);
-    });
-
-    const headband = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.17, 0.68), navyMat);
-    headband.position.set(0, 0.61, 0);
-    head.add(headband);
-    const metalPlate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.13, 0.06), metalMat);
-    metalPlate.position.set(0, 0.61, 0.34);
-    head.add(metalPlate);
-
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 10), blondeMat);
-    cap.position.set(0, 0.63, -0.02);
-    head.add(cap);
-    extra.hairMeshes.push(cap);
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 5), blondeMat);
-      spike.position.set(Math.sin(a) * 0.3, 0.81, Math.cos(a) * 0.28);
-      spike.rotation.z = -Math.sin(a) * 0.72;
-      spike.rotation.x = Math.cos(a) * 0.62;
-      head.add(spike);
-      extra.hairMeshes.push(spike);
+    if (formIndex === 2) {
+      // 4-TAILS VERSION 2: Bubbling Dark Blood-Crimson Chakra Cloak
+      const darkBlood = mk((ctx) => {
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, '#3b0707'); g.addColorStop(0.5, '#7f1d1d'); g.addColorStop(1, '#2a0505');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 10;
+        for (let y = 40; y < 480; y += 76) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.quadraticCurveTo(256, y - 34, 512, y); ctx.stroke();
+        }
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14; ctx.strokeRect(6, 6, 500, 500);
+      }, 0xb91c1c, 0.85);
+      return { torsoMats: [darkBlood, darkBlood, darkBlood, darkBlood, darkBlood, darkBlood], armMat: darkBlood, legMat: darkBlood };
     }
 
-    // 9 Articulated Fox Tails (4 in 4-Tail, 8 in 8-Tail, 9 in KCM2!)
+    if (formIndex === 3) {
+      // 8-TAILS: Exposed Crimson-Orange Beast Muscle
+      const muscleRed = mk((ctx) => {
+        ctx.fillStyle = '#991b1b'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 12;
+        for (let i = 0; i < 8; i++) {
+          ctx.beginPath(); ctx.moveTo(0, i * 68); ctx.quadraticCurveTo(256, i * 68 + 38, 512, i * 68); ctx.stroke();
+        }
+        ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 14; ctx.strokeRect(6, 6, 500, 500);
+      }, 0xea580c, 0.90);
+      return { torsoMats: [muscleRed, muscleRed, muscleRed, muscleRed, muscleRed, muscleRed], armMat: muscleRed, legMat: muscleRed };
+    }
+
+    if (formIndex === 4) {
+      // KURAMA LINK MODE (KCM2): Radiant Golden Chakra Cloak + Black Six-Magatama Seal Collar!
+      const kcmFront = mk((ctx) => {
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, '#fef08a'); g.addColorStop(0.5, '#facc15'); g.addColorStop(1, '#f97316');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+        // Iconic black KCM2 collar & 6 magatama seal beads + center seal spiral!
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.arc(256, 36, 130, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+        ctx.fillStyle = '#09090b';
+        for (let m = 0; m < 6; m++) {
+          const a = 0.22 * Math.PI + (m / 5) * 0.56 * Math.PI;
+          ctx.beginPath(); ctx.arc(256 + Math.cos(a) * 130, 36 + Math.sin(a) * 130, 14, 0, Math.PI * 2); ctx.fill();
+        }
+        // Center jacket split & stomach seal swirl
+        ctx.lineWidth = 12;
+        ctx.beginPath(); ctx.moveTo(256, 166); ctx.lineTo(256, 500); ctx.stroke();
+        ctx.beginPath(); ctx.arc(256, 315, 42, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14; ctx.strokeRect(6, 6, 500, 500);
+      }, 0xf97316, 1.05);
+      const kcmBack = mk((ctx) => {
+        ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.arc(256, 220, 82, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(256, 220, 44, 0, Math.PI * 1.6); ctx.stroke();
+        ctx.strokeRect(6, 6, 500, 500);
+      }, 0xf97316, 1.05);
+      const kcmLimb = mk((ctx) => {
+        ctx.fillStyle = '#fde047'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.moveTo(0, 180); ctx.lineTo(512, 210); ctx.moveTo(0, 340); ctx.lineTo(512, 310); ctx.stroke();
+        ctx.strokeRect(6, 6, 500, 500);
+      }, 0xf97316, 1.0);
+      return { torsoMats: [kcmLimb, kcmLimb, kcmLimb, kcmLimb, kcmFront, kcmBack], armMat: kcmLimb, legMat: kcmLimb };
+    }
+
+    // BASE & SAGE MODE: Iconic Naruto Shippuden Black-and-Orange Tracksuit Jacket + Uzumaki Back Crest!
+    const front = mk((ctx) => {
+      ctx.fillStyle = '#f97316'; ctx.fillRect(0, 0, 512, 512);
+      // Black upper chest & shoulders
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 512, 220);
+      // White high collar & center zipper
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(242, 0, 28, 496);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(253, 0, 6, 496);
+      // Black hem trim at bottom
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 446, 512, 66);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    });
+    const back = mk((ctx) => {
+      ctx.fillStyle = '#f97316'; ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 512, 185);
+      // Iconic Red Uzumaki Swirl Crest on Back!
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(256, 260, 82, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.arc(256, 260, 50, 0, Math.PI * 1.65); ctx.stroke();
+      ctx.beginPath(); ctx.arc(256, 260, 22, 0, Math.PI * 1.5); ctx.stroke();
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 446, 512, 66);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    });
+    const armMat = mk((ctx) => {
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 512, 195);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(0, 195, 512, 195);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 355, 512, 40);
+      ctx.fillStyle = '#f4caa2'; ctx.fillRect(0, 395, 512, 117);
+      // Red Uzumaki shoulder spiral patch
+      ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(256, 98, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    });
+    const legMat = mk((ctx) => {
+      ctx.fillStyle = '#f97316'; ctx.fillRect(0, 0, 512, 370);
+      // White shinobi thigh bandage wrap + black kunai holster strap
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 110, 512, 72);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 132, 512, 28);
+      // Black shinobi sandals + exposed skin toes
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 370, 512, 142);
+      ctx.fillStyle = '#f4caa2'; ctx.fillRect(140, 446, 232, 58);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    });
+    const sideMat = new THREE.MeshToonMaterial({ color: 0xf97316, gradientMap: this.toonGradient });
+    const topMat = new THREE.MeshToonMaterial({ color: 0x18181b, gradientMap: this.toonGradient });
+    return { torsoMats: [sideMat, sideMat, topMat, topMat, front, back], armMat, legMat };
+  }
+
+  dressNarutoR6(torso, head, lArm, rArm, lLeg, rLeg, extra) {
+    const skinMat = new THREE.MeshToonMaterial({ color: 0xf4caa2, gradientMap: this.toonGradient });
+    const navyMat = new THREE.MeshToonMaterial({ color: 0x1e3a8a, gradientMap: this.toonGradient });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.22 });
+    const blondeMat = new THREE.MeshToonMaterial({ color: 0xfacc15, gradientMap: this.toonGradient });
+    const mats = this.createNarutoR6Materials(0);
+
+    // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane Naruto Face Decal (Whiskers + Dynamic Eyes!)
+    this.buildR6Head(head, skinMat, blondeMat, extra);
+
+    // 2. Iconic Konoha Forehead Protector Headband (r=0.388 > 0.375 face decal -> ZERO Z-fighting!)
+    const headband = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.388, 0.388, 0.13, 24, 1, true),
+      navyMat
+    );
+    headband.position.y = 0.50;
+    head.add(headband);
+    const metalPlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.05), metalMat);
+    metalPlate.position.set(0, 0.50, 0.382);
+    this.addInkOutline(metalPlate, 1.05);
+    head.add(metalPlate);
+
+    // 3. Sculpted Spiky Golden-Blonde Anime Hair (Curved Hair Locks!)
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.385, 18, 12), blondeMat);
+    cap.position.set(0, 0.57, -0.02);
+    cap.scale.set(1.06, 0.78, 1.06);
+    this.addInkOutline(cap, 1.05);
+    head.add(cap);
+    extra.hairMeshes.push(cap);
+    extra.narutoHairMat = blondeMat;
+
+    const narutoLocks = [
+      [0.0, 0.72, -0.02, -0.10, 0, 0.02, 0.68, 0.18, -0.22],
+      [0.20, 0.66, -0.02, -0.06, 0, -0.45, 0.66, 0.17, -0.20],
+      [-0.20, 0.66, -0.02, -0.06, 0, 0.45, 0.66, 0.17, -0.20],
+      [0.32, 0.54, -0.04, 0.0, 0, -0.88, 0.58, 0.15, -0.16],
+      [-0.32, 0.54, -0.04, 0.0, 0, 0.88, 0.58, 0.15, -0.16],
+      [0.0, 0.62, -0.22, -0.58, 0, 0.0, 0.64, 0.19, -0.22],
+      [0.22, 0.56, -0.20, -0.55, 0, -0.38, 0.58, 0.16, -0.18],
+      [-0.22, 0.56, -0.20, -0.55, 0, 0.38, 0.58, 0.16, -0.18],
+      // Iconic cheek-framing blonde bangs below headband!
+      [0.28, 0.48, 0.24, 2.55, 0, -0.35, 0.36, 0.095, 0.12],
+      [-0.28, 0.48, 0.24, 2.55, 0, 0.35, 0.36, 0.095, 0.12],
+      [0.14, 0.58, 0.28, 2.52, 0, -0.18, 0.30, 0.09, 0.10],
+      [-0.14, 0.58, 0.28, 2.52, 0, 0.18, 0.30, 0.09, 0.10]
+    ];
+    narutoLocks.forEach(([x, y, z, rx, ry, rz, len, w, curve]) => {
+      const l = this.createCurvedHairLock(len, w, curve, blondeMat, true);
+      l.position.set(x, y, z);
+      l.rotation.set(rx, ry, rz);
+      head.add(l);
+      extra.hairMeshes.push(l);
+    });
+
+    // 4. Flush Roblox R6 Torso (2:2:1 — 1.04 x 1.06 x 0.52)
+    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.06, 0.52), mats.torsoMats);
+    torsoMesh.position.y = 0.53;
+    torsoMesh.castShadow = true;
+    this.addInkOutline(torsoMesh, 1.035);
+    torso.add(torsoMesh);
+    extra.r6TorsoMesh = torsoMesh;
+    extra.chestMeshes.push(torsoMesh);
+
+    // 5. Flush Roblox R6 Arms (1:2:1 — 0.52 x 1.06 x 0.52)
+    [lArm, rArm].forEach((arm) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.armMat);
+      m.position.y = -0.51;
+      m.castShadow = true;
+      this.addInkOutline(m, 1.04);
+      arm.add(m);
+      extra.armMeshes.push(m);
+    });
+
+    // 6. Flush Roblox R6 Legs (1:2:1 — 0.52 x 1.06 x 0.52)
+    [lLeg, rLeg].forEach((leg) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.legMat);
+      m.position.y = -0.53;
+      m.castShadow = true;
+      this.addInkOutline(m, 1.04);
+      leg.add(m);
+      extra.legMeshes.push(m);
+    });
+
+    // 7. 9 Articulated Fox Tails (4 in 4-Tail, 8 in 8-Tail, 9 in KCM2!)
     for (let t = 0; t < 9; t++) {
       const tail = new THREE.Mesh(
         new THREE.ConeGeometry(0.18, 2.55, 6),
@@ -2232,47 +3677,67 @@ class CharacterModelFactory {
       extra.kuramaTails.push(tail);
     }
 
-    // SAGE MODE (Tiên Nhân Thuật): Red-Black Cloak + Giant Summoning Scroll on Back!
+    // 8. SAGE MODE (Tiên Nhân Thuật): Red-Black Flame Cloak + Giant Summoning Scroll on Back!
     const sageGroup = new THREE.Group();
     const sageCape = new THREE.Mesh(
-      new THREE.BoxGeometry(1.12, 1.48, 0.14),
-      new THREE.MeshToonMaterial({ color: 0xdc2626 })
+      new THREE.BoxGeometry(1.18, 1.32, 0.12),
+      new THREE.MeshToonMaterial({ color: 0xdc2626, gradientMap: this.toonGradient })
     );
-    sageCape.position.set(0, -0.1, -0.32);
+    sageCape.position.set(0, 0.16, -0.32);
     sageCape.rotation.x = 0.14;
+    this.addInkOutline(sageCape, 1.035);
     const scrollCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.18, 1.35, 10),
-      new THREE.MeshToonMaterial({ color: 0x991b1b })
+      new THREE.CylinderGeometry(0.18, 0.18, 1.38, 10),
+      new THREE.MeshToonMaterial({ color: 0x991b1b, gradientMap: this.toonGradient })
     );
     scrollCyl.rotation.z = Math.PI / 2;
-    scrollCyl.position.set(0, 0.48, -0.44);
+    scrollCyl.position.set(0, 0.56, -0.44);
     const scrollCapL = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.12, 10), new THREE.MeshToonMaterial({ color: 0xfef3c7 }));
     scrollCapL.rotation.z = Math.PI / 2;
-    scrollCapL.position.set(-0.68, 0.48, -0.44);
+    scrollCapL.position.set(-0.70, 0.56, -0.44);
     const scrollCapR = scrollCapL.clone();
-    scrollCapR.position.x = 0.68;
+    scrollCapR.position.x = 0.70;
     sageGroup.add(sageCape, scrollCyl, scrollCapL, scrollCapR);
     sageGroup.visible = false;
     torso.add(sageGroup);
     extra.sageCloak = sageGroup;
 
-    // 8-TAILS TRANSFORMATION: Exposed White Fox Ribcage + Fox Skull Mask!
+    // 9. 8-TAILS TRANSFORMATION: Exposed White Fox Ribcage + Fox Skull Mask!
     const skelGroup = new THREE.Group();
-    const boneMat = new THREE.MeshToonMaterial({ color: 0xf8fafc });
+    const boneMat = new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: this.toonGradient });
     for (let r = 0; r < 3; r++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 6, 14, Math.PI * 1.3), boneMat);
-      rib.position.set(0, 0.35 + r * 0.26, 0.04);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.06, 6, 14, Math.PI * 1.3), boneMat);
+      rib.position.set(0, 0.34 + r * 0.26, 0.04);
       rib.rotation.x = Math.PI / 2;
       rib.rotation.z = -Math.PI * 0.15;
       skelGroup.add(rib);
     }
     const skullSnout = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.68, 5), boneMat);
     skullSnout.rotation.x = Math.PI / 2;
-    skullSnout.position.set(0, 1.36, 0.42);
+    skullSnout.position.set(0, 1.36, 0.44);
     skelGroup.add(skullSnout);
     skelGroup.visible = false;
     torso.add(skelGroup);
     extra.eightTailsSkeleton = skelGroup;
+
+    // 10. Glowing Flame Aura Planes (Crimson for 4-8 Tails, Radiant Gold for KCM2!)
+    const auraGrp = new THREE.Group();
+    const flameMat = new THREE.MeshBasicMaterial({
+      map: this.createFlameAuraTexture('rgba(254, 240, 138, 0.90)', 'rgba(249, 115, 22, 0.46)'),
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.8), flameMat);
+    p1.position.y = 0.72;
+    const p2 = p1.clone(); p2.rotation.y = Math.PI / 2;
+    auraGrp.add(p1, p2);
+    auraGrp.visible = false;
+    torso.add(auraGrp);
+    extra.astdBackAura = auraGrp;
+    extra.flameMat = flameMat;
   }
 
   // =========================================================================
@@ -2484,9 +3949,7 @@ class CharacterModelFactory {
       });
     }
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
+    return this.setSRGB(new THREE.CanvasTexture(c));
   }
 
   createGilgameshMaterials(formIndex = 0) {
@@ -2498,9 +3961,7 @@ class CharacterModelFactory {
       c.width = 512; c.height = 512;
       const ctx = c.getContext('2d');
       drawFn(ctx);
-      const tex = new THREE.CanvasTexture(c);
-      tex.encoding = THREE.sRGBEncoding;
-      tex.needsUpdate = true;
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
       return new THREE.MeshStandardMaterial({
         map: tex,
         bumpMap: tex,
@@ -2519,8 +3980,7 @@ class CharacterModelFactory {
       c.width = 512; c.height = 512;
       const ctx = c.getContext('2d');
       drawFn(ctx);
-      const tex = new THREE.CanvasTexture(c);
-      tex.needsUpdate = true;
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
       return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
     };
 
@@ -2929,8 +4389,7 @@ class CharacterModelFactory {
       ctx.closePath();
       ctx.fill();
     });
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
     return new THREE.MeshStandardMaterial({
       map: tex,
       emissive: 0xa16207,
@@ -2941,7 +4400,7 @@ class CharacterModelFactory {
   }
 
   dressGilgameshR6(torso, head, lArm, rArm, lLeg, rLeg, extra) {
-    const skinMat = new THREE.MeshToonMaterial({ color: 0xd9a780, gradientMap: this.toonGradient });
+    const skinMat = new THREE.MeshToonMaterial({ color: 0xcfa17d, gradientMap: this.toonGradient });
     const matsF1 = this.createGilgameshMaterials(0);
     const blondeMat = new THREE.MeshToonMaterial({ color: 0xecc72e, gradientMap: this.toonGradient });
     const crimsonVelvetMat = new THREE.MeshToonMaterial({ color: 0x8b0a14, gradientMap: this.toonGradient, side: THREE.DoubleSide });
@@ -2961,22 +4420,8 @@ class CharacterModelFactory {
     });
     const tabardMat = this.createGilgameshRuneTabardMaterial();
 
-    // 1. Flush Roblox R6 Cylindrical Head + Regal Cold/Smug Crimson-Eyed Face
-    const headCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.60, 24, 1, true),
-      new THREE.MeshToonMaterial({ map: this.createGilgameshFace(0), gradientMap: this.toonGradient })
-    );
-    headCyl.position.y = 0.30;
-    headCyl.rotation.y = Math.PI;
-    headCyl.castShadow = true;
-    head.add(headCyl);
-    extra.r6FaceMesh = headCyl;
-
-    const topDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), blondeMat);
-    topDome.scale.y = 0.28; topDome.position.y = 0.60;
-    const botDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), skinMat);
-    botDome.scale.y = 0.22; botDome.position.y = 0.0;
-    head.add(topDome, botDome);
+    // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane Gilgamesh Face Decal!
+    this.buildR6Head(head, skinMat, blondeMat, extra);
 
     // 2. 100%-EXACT SCULPTED SILKY-TEXTURED GOLDEN CROWN HAIR (1:1 Match to close-up reference!)
     //    Procedural root-to-tip honey-to-blonde silky strand texture + bumpMap + real IBL studio gloss!
@@ -3009,8 +4454,7 @@ class CharacterModelFactory {
       bctx.lineWidth = 3.0;
       bctx.beginPath(); bctx.moveTo(0, sy); bctx.lineTo(512, sy); bctx.stroke();
     }
-    const hairMap = new THREE.CanvasTexture(hairColorCanvas);
-    hairMap.encoding = THREE.sRGBEncoding;
+    const hairMap = this.setSRGB(new THREE.CanvasTexture(hairColorCanvas));
     const hairBump = new THREE.CanvasTexture(hairBumpCanvas);
 
     const hairSilkyMat = new THREE.MeshStandardMaterial({
@@ -3284,12 +4728,12 @@ class CharacterModelFactory {
       return geo;
     };
 
-    // 4. Flush R6 Arms + Form 1 REFINED SCULPTED PAULDRONS + Form 2 Coiled Silver Chains & Ea!
+    // 4. Flush R6 Arms (1:2:1 — 0.52 x 1.06 x 0.52) + Form 1 REFINED SCULPTED PAULDRONS + Form 2 Coiled Silver Chains & Ea!
     extra.gilForm1Pauldrons = [];
     [lArm, rArm].forEach((arm, idx) => {
       // Note: idx 0 = lArm (-X, viewer's LEFT = anatomical RIGHT arm!)
       //       idx 1 = rArm (+X, viewer's RIGHT = anatomical LEFT arm!)
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.06, 0.50), idx === 0 ? matsF1.rightArmMat : matsF1.leftArmMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), idx === 0 ? matsF1.rightArmMat : matsF1.leftArmMat);
       m.position.y = -0.51;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
@@ -3414,10 +4858,10 @@ class CharacterModelFactory {
       }
     });
 
-    // 5. Flush R6 Ornate Golden Armored Legs (with Dark-Navy Diamond Knee Guards!)
+    // 5. Flush R6 Ornate Golden Armored Legs (1:2:1 — 0.52 x 1.06 x 0.52 with Dark-Navy Diamond Knee Guards!)
     [lLeg, rLeg].forEach((leg) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.51, 1.12, 0.51), matsF1.legMat);
-      m.position.y = -0.56;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), matsF1.legMat);
+      m.position.y = -0.53;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
       leg.add(m);
@@ -3679,12 +5123,8 @@ class CharacterModelFactory {
     ctx.lineTo(cx + 8, 401);
     ctx.stroke();
 
-    const map = new THREE.CanvasTexture(c);
-    map.encoding = THREE.sRGBEncoding;
-    map.needsUpdate = true;
-    const emissiveMap = new THREE.CanvasTexture(e);
-    emissiveMap.encoding = THREE.sRGBEncoding;
-    emissiveMap.needsUpdate = true;
+    const map = this.setSRGB(new THREE.CanvasTexture(c));
+    const emissiveMap = this.setSRGB(new THREE.CanvasTexture(e));
     return { map, emissiveMap };
   }
 
@@ -3705,7 +5145,7 @@ class CharacterModelFactory {
     const mk = (drawFn) => {
       const c = document.createElement('canvas'); c.width = 512; c.height = 512;
       const ctx = c.getContext('2d'); drawFn(ctx);
-      const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true;
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
       return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
     };
 
@@ -3828,17 +5268,6 @@ class CharacterModelFactory {
     const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const mats = this.createJinWooMaterials(0);
 
-    // 1. Flush Roblox R6 Cylindrical Head + 1:1 ABA Glowing Violet-White Eye Face (r=0.36, y=0.0..0.60)
-    const headCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.60, 28, 1, true),
-      this.createJinWooFaceMaterial(false)
-    );
-    headCyl.position.y = 0.30;
-    headCyl.rotation.y = Math.PI;
-    headCyl.castShadow = true;
-    head.add(headCyl);
-    extra.r6FaceMesh = headCyl;
-
     // Pitch-black silky-matte PBR hair texture + bumpMap (stays razor-sharp jet-black like reference!)
     const hCanvas = document.createElement('canvas');
     hCanvas.width = 256; hCanvas.height = 128;
@@ -3863,8 +5292,7 @@ class CharacterModelFactory {
       bctx.lineWidth = 2.2;
       bctx.beginPath(); bctx.moveTo(0, sy); bctx.lineTo(256, sy); bctx.stroke();
     }
-    const jwHairMap = new THREE.CanvasTexture(hCanvas);
-    jwHairMap.encoding = THREE.sRGBEncoding;
+    const jwHairMap = this.setSRGB(new THREE.CanvasTexture(hCanvas));
     const jwHairBump = new THREE.CanvasTexture(bCanvas);
 
     const blackHairMat = new THREE.MeshStandardMaterial({
@@ -3877,11 +5305,8 @@ class CharacterModelFactory {
       envMapIntensity: 0.35
     });
 
-    const topDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), blackHairMat);
-    topDome.scale.y = 0.28; topDome.position.y = 0.60;
-    const botDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), skinMat);
-    botDome.scale.y = 0.22; botDome.position.y = 0.0;
-    head.add(topDome, botDome);
+    // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane 1:1 ABA Glowing Violet-White Eye Face!
+    this.buildR6Head(head, skinMat, blackHairMat, extra);
 
     // 2. 1:1 SCULPTED MESSY PITCH-BLACK ABA SHAGGY HAIR (Matched strand-for-strand to reference photo!)
     const mainCap = new THREE.Mesh(new THREE.SphereGeometry(0.398, 22, 16), blackHairMat);
@@ -4139,9 +5564,9 @@ class CharacterModelFactory {
     const leftVariants = ['kasaka', 'knight_killer', 'demon_king', 'kamish'];
     const rightVariants = ['iron', 'kasaka', 'knight_killer', 'baruka', 'demon_king', 'kamish'];
 
-    // 5. Flush R6 Arms & Legs
+    // 5. Flush R6 Arms & Legs (1:2:1 — 0.52 x 1.06 x 0.52)
     [lArm, rArm].forEach((arm, idx) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.06, 0.50), mats.armMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.armMat);
       m.position.y = -0.51;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
@@ -4164,8 +5589,8 @@ class CharacterModelFactory {
     });
 
     [lLeg, rLeg].forEach((leg) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.50, 1.12, 0.50), mats.legMat);
-      m.position.y = -0.56;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.legMat);
+      m.position.y = -0.53;
       m.castShadow = true;
       this.addInkOutline(m, 1.04);
       leg.add(m);
@@ -4253,79 +5678,230 @@ class CharacterModelFactory {
     }
   }
 
-  // ---- 6. SABER — ARTORIA PENDRAGON (FATE/GRAND ORDER) ----
-  dressSaber(torso, head, lArm, rArm, lLeg, rLeg, skinMat, extra) {
-    const royalBlue = new THREE.MeshToonMaterial({ color: 0x1d4ed8 });
-    const whiteCloth = new THREE.MeshToonMaterial({ color: 0xf8fafc });
-    const silverArmor = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x64748b, emissiveIntensity: 0.3, metalness: 0.35, roughness: 0.25 });
-    const goldTrim = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xc98a00, emissiveIntensity: 0.45, metalness: 0.35, roughness: 0.22 });
-    const blondeHair = new THREE.MeshToonMaterial({ color: 0xf5d056 });
+  // =========================================================================
+  // 6. SABER — ARTORIA PENDRAGON (HIGH-GRADE FLUSH ROBLOX R6 — FATE/GRAND ORDER!)
+  // =========================================================================
+  createSaberR6Materials() {
+    const mk = (drawFn, metal = false) => {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      drawFn(ctx);
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
+      if (metal) {
+        return new THREE.MeshStandardMaterial({
+          map: tex,
+          metalness: 0.52,
+          roughness: 0.26,
+          envMapIntensity: 1.25
+        });
+      }
+      return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
+    };
 
-    const bodice = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.96, 0.46), royalBlue);
-    bodice.position.y = 0.5;
-    torso.add(bodice);
-    const cuirass = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.6, 0.52), silverArmor);
-    cuirass.position.y = 0.6;
-    torso.add(cuirass);
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.0, 1.24, 12), royalBlue);
-    skirt.position.y = -0.54;
+    const torsoFront = mk((ctx) => {
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(0, 0, 512, 512);
+      // White blouse high collar & gold ribbon trim
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(156, 0); ctx.lineTo(356, 0); ctx.lineTo(298, 92); ctx.lineTo(214, 92); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 8; ctx.stroke();
+      // Polished silver knight breastplate cuirass
+      const sg = ctx.createLinearGradient(60, 88, 452, 410);
+      sg.addColorStop(0, '#94a3b8'); sg.addColorStop(0.32, '#f8fafc'); sg.addColorStop(0.68, '#cbd5e1'); sg.addColorStop(1, '#64748b');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(54, 96); ctx.lineTo(458, 96); ctx.lineTo(426, 396); ctx.lineTo(256, 434); ctx.lineTo(86, 396); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 10; ctx.stroke();
+      // Royal gold dragon/lion filigree & center keel line
+      ctx.strokeStyle = '#eab308'; ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(256, 108); ctx.lineTo(256, 416);
+      ctx.moveTo(118, 162); ctx.quadraticCurveTo(256, 212, 394, 162);
+      ctx.moveTo(132, 326); ctx.quadraticCurveTo(256, 366, 380, 326);
+      ctx.stroke();
+      // Royal blue & gold waist sash
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(0, 424, 512, 88);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(0, 424, 512, 16);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    }, true);
+
+    const torsoBack = mk((ctx) => {
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(72, 92, 368, 324);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 10; ctx.strokeRect(72, 92, 368, 324);
+      ctx.strokeStyle = '#eab308'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(256, 92); ctx.lineTo(256, 416); ctx.stroke();
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(0, 424, 512, 88);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    }, true);
+
+    const armMat = mk((ctx) => {
+      // Royal blue puffy sleeve -> white cuff -> silver knight gauntlet!
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(0, 0, 512, 236);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 212, 512, 30);
+      const sg = ctx.createLinearGradient(0, 242, 512, 242);
+      sg.addColorStop(0, '#94a3b8'); sg.addColorStop(0.4, '#f8fafc'); sg.addColorStop(1, '#64748b');
+      ctx.fillStyle = sg; ctx.fillRect(0, 242, 512, 270);
+      ctx.strokeStyle = '#eab308'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(0, 250); ctx.lineTo(512, 250); ctx.moveTo(0, 396); ctx.lineTo(512, 396); ctx.stroke();
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    }, true);
+
+    const legMat = mk((ctx) => {
+      // Royal blue stocking upper -> polished silver armored greaves & sabatons!
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(0, 0, 512, 165);
+      const sg = ctx.createLinearGradient(0, 165, 512, 165);
+      sg.addColorStop(0, '#94a3b8'); sg.addColorStop(0.4, '#f8fafc'); sg.addColorStop(1, '#64748b');
+      ctx.fillStyle = sg; ctx.fillRect(0, 165, 512, 347);
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(256, 175); ctx.lineTo(256, 470); ctx.stroke();
+      ctx.strokeStyle = '#eab308'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(0, 172); ctx.lineTo(512, 172); ctx.moveTo(0, 320); ctx.lineTo(512, 320); ctx.stroke();
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10; ctx.strokeRect(6, 6, 500, 500);
+    }, true);
+
+    const blueSide = new THREE.MeshToonMaterial({ color: 0x1d4ed8, gradientMap: this.toonGradient });
+    return { torsoMats: [blueSide, blueSide, blueSide, blueSide, torsoFront, torsoBack], armMat, legMat };
+  }
+
+  dressSaberR6(torso, head, lArm, rArm, lLeg, rLeg, extra) {
+    const skinMat = new THREE.MeshToonMaterial({ color: 0xfce1cc, gradientMap: this.toonGradient });
+    const royalBlue = new THREE.MeshToonMaterial({ color: 0x1d4ed8, gradientMap: this.toonGradient });
+    const whiteCloth = new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: this.toonGradient });
+    const silverArmor = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x475569, emissiveIntensity: 0.25, metalness: 0.62, roughness: 0.22 });
+    const goldTrim = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xc98a00, emissiveIntensity: 0.45, metalness: 0.52, roughness: 0.20 });
+    const blondeHair = new THREE.MeshToonMaterial({ color: 0xf5d056, gradientMap: this.toonGradient });
+    const mats = this.createSaberR6Materials();
+
+    // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane Saber Face Decal (Emerald Eyes!)
+    this.buildR6Head(head, skinMat, blondeHair, extra);
+
+    // 2. Sculpted Golden-Blonde Hair Cap + Cheek Framing Bangs + Back Bun + Royal Blue Ribbon + Iconic Ahoge!
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.39, 20, 14), blondeHair);
+    cap.position.set(0, 0.55, -0.03);
+    cap.scale.set(1.06, 0.80, 1.06);
+    this.addInkOutline(cap, 1.045);
+    head.add(cap);
+    extra.hairMeshes.push(cap);
+
+    // Soft side bangs framing forehead & cheeks cleanly outside face decal radius (r > 0.375)
+    const saberStrands = [
+      [0.0, 0.63, 0.31, 2.72, 0, 0.04, 0.30, 0.095, 0.12],
+      [0.14, 0.62, 0.29, 2.66, 0, -0.18, 0.32, 0.09, 0.11],
+      [-0.14, 0.62, 0.29, 2.66, 0, 0.18, 0.32, 0.09, 0.11],
+      [0.30, 0.56, 0.20, 2.62, 0, -0.34, 0.48, 0.10, 0.10],
+      [-0.30, 0.56, 0.20, 2.62, 0, 0.34, 0.48, 0.10, 0.10],
+      [0.34, 0.52, 0.02, 2.52, 0, -0.42, 0.46, 0.10, 0.08],
+      [-0.34, 0.52, 0.02, 2.52, 0, 0.42, 0.46, 0.10, 0.08]
+    ];
+    saberStrands.forEach(([x, y, z, rx, ry, rz, len, w, curve]) => {
+      const s = this.createSmoothHairStrand(len, w, curve, blondeHair);
+      s.position.set(x, y, z);
+      s.rotation.set(rx, ry, rz);
+      head.add(s);
+      extra.hairMeshes.push(s);
+    });
+
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), blondeHair);
+    bun.position.set(0, 0.50, -0.42);
+    this.addInkOutline(bun, 1.05);
+    head.add(bun);
+    extra.hairMeshes.push(bun);
+
+    // Royal blue ribbon bow behind bun
+    const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.08), royalBlue);
+    ribbon.position.set(0, 0.56, -0.36);
+    this.addInkOutline(ribbon, 1.05);
+    head.add(ribbon);
+
+    // Iconic curved golden Ahoge strand on top of head!
+    const ahoge = this.createCurvedHairLock(0.42, 0.055, 0.16, blondeHair, true);
+    ahoge.position.set(0.04, 0.80, 0.04);
+    ahoge.rotation.set(0.18, 0, -0.32);
+    head.add(ahoge);
+    extra.hairMeshes.push(ahoge);
+
+    // 3. Flush Roblox R6 Torso (2:2:1 — 1.04 x 1.06 x 0.52) + Flowing Royal Knight Skirt & White Apron!
+    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.06, 0.52), mats.torsoMats);
+    torsoMesh.position.y = 0.53;
+    torsoMesh.castShadow = true;
+    this.addInkOutline(torsoMesh, 1.035);
+    torso.add(torsoMesh);
+    extra.r6TorsoMesh = torsoMesh;
+
+    // 3D Sculpted Silver Waist Tassets & Royal Pleated Knight Skirt (fits cleanly above R6 boots!)
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.94, 0.94, 14), royalBlue);
+    skirt.position.y = -0.43;
+    this.addInkOutline(skirt, 1.03);
     torso.add(skirt);
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.2, 0.14), whiteCloth);
-    apron.position.set(0, -0.54, 0.64);
-    apron.rotation.x = -0.25;
+    const goldHem = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.032, 6, 20), goldTrim);
+    goldHem.rotation.x = Math.PI / 2;
+    goldHem.position.y = -0.88;
+    torso.add(goldHem);
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.94, 0.10), whiteCloth);
+    apron.position.set(0, -0.43, 0.54);
+    apron.rotation.x = -0.28;
+    this.addInkOutline(apron, 1.04);
     torso.add(apron);
+    [-1, 1].forEach((sd) => {
+      const tasset = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.58), silverArmor);
+      tasset.position.set(sd * 0.62, -0.22, 0);
+      tasset.rotation.z = sd * 0.24;
+      this.addInkOutline(tasset, 1.04);
+      torso.add(tasset);
+    });
 
+    // 4. Flush Roblox R6 Arms (1:2:1 — 0.52 x 1.06 x 0.52) + Silver Shoulder Pauldrons + EXCALIBUR!
     [lArm, rArm].forEach((arm, idx) => {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 8), silverArmor);
-      pauldron.position.y = -0.05;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.armMat);
+      m.position.y = -0.51;
+      m.castShadow = true;
+      this.addInkOutline(m, 1.04);
+      arm.add(m);
+      extra.armMeshes.push(m);
+
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), silverArmor);
+      pauldron.position.y = 0.04;
+      pauldron.scale.set(1.06, 0.85, 1.06);
+      this.addInkOutline(pauldron, 1.04);
       arm.add(pauldron);
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.125, 0.44, 8), royalBlue);
-      sleeve.position.y = -0.34;
-      arm.add(sleeve);
-      const gauntlet = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.12, 0.44, 8), silverArmor);
-      gauntlet.position.y = -0.74;
-      arm.add(gauntlet);
 
       if (idx === 1) {
         const sword = new THREE.Group();
-        sword.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.46, 8), royalBlue));
-        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.15, 0.13), goldTrim);
+        sword.add(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.46, 8), royalBlue));
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.13), goldTrim);
         guard.position.y = 0.24;
+        this.addInkOutline(guard, 1.05);
         sword.add(guard);
         const blade = new THREE.Mesh(
-          new THREE.BoxGeometry(0.15, 2.25, 0.05),
-          new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfacc15, emissiveIntensity: 0.65, metalness: 0.9, roughness: 0.12 })
+          new THREE.BoxGeometry(0.16, 2.30, 0.055),
+          new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfacc15, emissiveIntensity: 1.15, metalness: 0.85, roughness: 0.14 })
         );
-        blade.position.y = 1.44;
+        blade.position.y = 1.46;
         sword.add(blade);
         sword.rotation.x = Math.PI * 0.48;
-        sword.position.set(0, -0.96, 0.22);
+        sword.position.set(0, -1.04, 0.24);
         arm.add(sword);
       }
     });
 
+    // 5. Flush Roblox R6 Legs (1:2:1 — 0.52 x 1.06 x 0.52)
     [lLeg, rLeg].forEach((leg) => {
-      const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.135, 1.44, 8), silverArmor);
-      greave.position.y = -0.72;
-      leg.add(greave);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.legMat);
+      m.position.y = -0.53;
+      m.castShadow = true;
+      this.addInkOutline(m, 1.04);
+      leg.add(m);
+      extra.legMeshes.push(m);
     });
-
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), blondeHair);
-    cap.position.set(0, 0.52, -0.04);
-    head.add(cap);
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), blondeHair);
-    bun.position.set(0, 0.52, -0.42);
-    head.add(bun);
-    const ahoge = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.38, 5), blondeHair);
-    ahoge.position.set(0.05, 1.0, 0.06);
-    ahoge.rotation.z = -0.35;
-    head.add(ahoge);
   }
 
   // ============================================================
   // APPLY VISUAL TRANSFORMATION FOR FORM LEVEL (SSJ1-4, GEAR 3-5, KURAMA!)
   // ============================================================
   applyFormVisual(visual, formIndex) {
+    if (visual._hitFlashing) this.setHitFlash(visual, false);
     visual.formIndex = formIndex;
     const form = window.AnimeArena.getFighterFormData(visual.charId, formIndex);
     const ex = visual.extra;
@@ -4348,10 +5924,6 @@ class CharacterModelFactory {
       const isSSJ4 = formIndex === 4;
       const isUI = formIndex === 5;
       const outfitMode = isUI ? 5 : (isSSJ4 ? 4 : 0);
-
-      if (ex.r6FaceMesh) {
-        ex.r6FaceMesh.material = new THREE.MeshToonMaterial({ map: this.createGokuASTDFace(formIndex), gradientMap: this.toonGradient });
-      }
 
       if (ex.r6TorsoMesh) ex.r6TorsoMesh.material = this.createGokuASTDTorsoMaterials(outfitMode);
       const armMat = this.createGokuASTDArmMaterial(outfitMode);
@@ -4386,9 +5958,6 @@ class CharacterModelFactory {
 
     // --- LUFFY R6 HIGH-GRADE: BASE (@seasdemise) -> GEAR 3 -> BOUNDMAN (@aziss444) -> SNAKEMAN (@Hazelcasts) -> GEAR 5 (@kittenmaster309!) ---
     if (visual.charId === 'luffy') {
-      if (ex.r6FaceMesh) {
-        ex.r6FaceMesh.material = new THREE.MeshToonMaterial({ map: this.createLuffyFace(formIndex), gradientMap: this.toonGradient });
-      }
       if (ex.r6TorsoMesh) ex.r6TorsoMesh.material = this.createLuffyTorsoMaterials(formIndex);
       const armMat = this.createLuffyArmMaterial(formIndex);
       ex.armMeshes.forEach((m) => { m.material = armMat; });
@@ -4436,11 +6005,8 @@ class CharacterModelFactory {
       const awakened = formIndex >= 1;
       const gMats = this.createGilgameshMaterials(awakened ? 1 : 0);
 
-      if (ex.r6FaceMesh) {
-        ex.r6FaceMesh.material = new THREE.MeshToonMaterial({
-          map: this.createGilgameshFace(awakened ? 1 : 0),
-          gradientMap: this.toonGradient
-        });
+      if (ex.r6HeadMesh && ex.r6HeadMesh.material) {
+        ex.r6HeadMesh.material.color.setHex(awakened ? 0xdbb08e : 0xcfa17d);
       }
       if (ex.r6TorsoMesh) ex.r6TorsoMesh.material = gMats.torsoMats;
       if (ex.armMeshes.length >= 2) {
@@ -4467,9 +6033,6 @@ class CharacterModelFactory {
       ex.legMeshes.forEach((m) => { m.material = sjMats.legMat; });
       if (ex.sjCoatMeshes) {
         ex.sjCoatMeshes.forEach((m) => { if (m) m.material = sjMats.coatBase; });
-      }
-      if (ex.r6FaceMesh) {
-        ex.r6FaceMesh.material = this.createJinWooFaceMaterial(formIndex >= 4);
       }
       if (ex.sjCollar) ex.sjCollar.visible = formIndex >= 2 && formIndex <= 5;
       if (ex.sjCoatTails) ex.sjCoatTails.visible = formIndex >= 2;
@@ -4506,62 +6069,74 @@ class CharacterModelFactory {
       visual.auraShell.material.opacity = 0;
     }
 
-    // --- NARUTO: 1=SAGE MODE, 2=4-TAILS V2, 3=8-TAILS SKELETON, 4=KURAMA KCM2 ---
+    // --- NARUTO R6: 1=SAGE MODE, 2=4-TAILS V2, 3=8-TAILS SKELETON, 4=KURAMA KCM2 ---
     if (visual.charId === 'naruto') {
-      const darkBlood = new THREE.MeshStandardMaterial({ color: 0x450a0a, emissive: 0xb91c1c, emissiveIntensity: 0.72 });
-      const muscleRed = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xea580c, emissiveIntensity: 0.75 });
-      const goldenKcm = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf97316, emissiveIntensity: 0.92 });
-      const orangeMat = new THREE.MeshToonMaterial({ color: 0xf97316 });
-      const blackMat = new THREE.MeshToonMaterial({ color: 0x18181b });
+      const nMats = this.createNarutoR6Materials(formIndex);
+      if (ex.r6TorsoMesh) ex.r6TorsoMesh.material = nMats.torsoMats;
+      ex.armMeshes.forEach((m) => { m.material = nMats.armMat; });
+      ex.legMeshes.forEach((m) => { m.material = nMats.legMat; });
+      if (ex.r6HeadMesh && ex.r6HeadMesh.material) {
+        ex.r6HeadMesh.material.color.setHex(
+          formIndex === 2 ? 0x7f1d1d : (formIndex === 3 ? 0xb91c1c : (formIndex === 4 ? 0xfde047 : 0xf4caa2))
+        );
+      }
+      if (ex.narutoHairMat) {
+        ex.narutoHairMat.color.setHex(
+          formIndex === 2 ? 0x5c0a0a : (formIndex === 3 ? 0x991b1b : (formIndex === 4 ? 0xfef08a : 0xfacc15))
+        );
+      }
 
       if (ex.sageCloak) ex.sageCloak.visible = formIndex === 1;
       if (ex.eightTailsSkeleton) ex.eightTailsSkeleton.visible = formIndex === 3;
-      visual.rigRoot.scale.setScalar(formIndex === 3 ? 0.88 : 0.76);
+      visual.rigRoot.scale.setScalar(formIndex === 3 ? 0.92 * 1.15 : 0.92);
 
       ex.kuramaTails.forEach((tail, idx) => {
         if (formIndex <= 1) {
           tail.visible = false;
         } else if (formIndex === 2) {
-          // Vĩ Thú 4 Đuôi: 4 dark blood-crimson tails
           tail.visible = idx >= 2 && idx <= 5;
           tail.material.color.setHex(0x991b1b);
         } else if (formIndex === 3) {
-          // Vĩ Thú 8 Đuôi: 8 huge raging crimson-orange tails
           tail.visible = idx < 8;
           tail.material.color.setHex(0xea580c);
         } else {
-          // Cửu Vĩ Hoàn Chỉnh KCM2: all 9 glowing golden tails!
           tail.visible = true;
           tail.material.color.setHex(0xfde047);
         }
       });
 
-      ex.chestMeshes.forEach((m, idx) => {
-        if (formIndex === 2) m.material = darkBlood;
-        else if (formIndex === 3) m.material = muscleRed;
-        else if (formIndex === 4) m.material = goldenKcm;
-        else m.material = idx === 0 ? orangeMat : blackMat;
-      });
+      if (ex.astdBackAura && ex.flameMat) {
+        ex.astdBackAura.visible = formIndex >= 2;
+        ex.flameMat.map = formIndex === 4
+          ? this.createFlameAuraTexture('rgba(254, 249, 195, 0.95)', 'rgba(249, 115, 22, 0.52)')
+          : this.createFlameAuraTexture('rgba(254, 202, 202, 0.85)', 'rgba(185, 28, 28, 0.55)');
+        ex.flameMat.needsUpdate = true;
+      }
+      visual.auraShell.material.opacity = 0;
     }
+
+    // Refresh curved-plane face expression cleanly for the new form!
+    visual.auraShell.visible = visual.auraShell.material.opacity > 0.005;
+    this.setFaceExpression(visual, visual.faceState || 'idle');
   }
 
   setAwakened(visual, active) {
     visual.awakened = active || (visual.charId === 'jinwoo' ? visual.formIndex >= 5 : visual.formIndex > 0);
     if (visual.charId === 'jinwoo') {
       visual.auraShell.material.opacity = 0;
-      const eyesGlow = active || visual.formIndex >= 4;
+      visual.auraShell.visible = false;
       const auraOn = active || visual.formIndex >= 5;
-      if (visual.extra.r6FaceMesh) {
-        visual.extra.r6FaceMesh.material = this.createJinWooFaceMaterial(eyesGlow);
-      }
       if (visual.extra.astdBackAura) visual.extra.astdBackAura.visible = auraOn;
+      this.setFaceExpression(visual, visual.faceState || 'idle');
       return;
     }
     if (visual.awakened) {
-      visual.auraShell.material.opacity = 0.34;
+      visual.auraShell.material.opacity = (visual.charId === 'saber') ? 0.34 : 0;
     } else {
       visual.auraShell.material.opacity = 0;
     }
+    visual.auraShell.visible = visual.auraShell.material.opacity > 0.005;
+    this.setFaceExpression(visual, visual.faceState || 'idle');
   }
 
   animateFighter(visual, state, dt, elapsed) {
@@ -4576,14 +6151,15 @@ class CharacterModelFactory {
       return;
     }
 
-    // Aura & Form Extras Animation (Goku, Luffy, Gilgamesh & Jin-Woo use soft flame aura planes!)
-    const usesFlamePlanes = visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh' || visual.charId === 'jinwoo';
+    // Aura & Form Extras Animation (Goku, Luffy, Gilgamesh, Jin-Woo & Naruto use soft flame aura planes!)
+    const usesFlamePlanes = visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh' || visual.charId === 'jinwoo' || visual.charId === 'naruto';
     if (!usesFlamePlanes && (visual.awakened || visual.formIndex > 0 || state.charging || state.anim === 'cast_beam' || state.anim === 'ultimate')) {
       visual.auraShell.material.opacity = state.charging ? 0.42 : (0.24 + Math.sin(elapsed * 14) * 0.1);
       visual.auraShell.rotation.y += dt * (state.charging ? 8.5 : 4.0);
     } else {
       visual.auraShell.material.opacity = Math.max(0, visual.auraShell.material.opacity - dt * 2.5);
     }
+    visual.auraShell.visible = visual.auraShell.material.opacity > 0.005;
 
     if (visual.extra.ssjLightning) {
       const hasLightning = (visual.charId === 'goku' && visual.formIndex >= 2) || (state.charging && visual.charId === 'goku' && visual.formIndex >= 1);
@@ -4593,7 +6169,9 @@ class CharacterModelFactory {
     if (visual.extra.astdBackAura) {
       const showFlame = visual.charId === 'jinwoo'
         ? (visual.formIndex >= 5 || state.charging || (state.awakenedTimer || 0) > 0 || (state.buffTimer || 0) > 0)
-        : (visual.formIndex >= 1 || state.charging);
+        : (visual.charId === 'naruto'
+          ? (visual.formIndex >= 2 || state.charging)
+          : (visual.formIndex >= 1 || state.charging));
       visual.extra.astdBackAura.visible = showFlame;
       if (showFlame) {
         visual.extra.astdBackAura.rotation.y += dt * (state.charging ? 5.5 : 2.2);
@@ -4623,6 +6201,7 @@ class CharacterModelFactory {
     if (visual.extra.immortalDome) {
       const imm = (state.gilgameshImmortalTimer || 0) > 0;
       visual.extra.immortalDome.material.opacity = imm ? 0.55 + Math.sin(elapsed * 18) * 0.15 : 0;
+      visual.extra.immortalDome.visible = visual.extra.immortalDome.material.opacity > 0.005;
       if (imm) {
         visual.extra.immortalDome.rotation.y += dt * 3.5;
         visual.extra.immortalDome.rotation.x += dt * 1.8;
@@ -4632,7 +6211,10 @@ class CharacterModelFactory {
     if (visual.extra.guardShield) {
       const targetOp = state.blocking || state.invulnerable > 0 ? 0.48 : 0;
       visual.extra.guardShield.material.opacity += (targetOp - visual.extra.guardShield.material.opacity) * Math.min(1, dt * 12);
-      visual.extra.guardShield.rotation.y += dt * 2.5;
+      visual.extra.guardShield.visible = visual.extra.guardShield.material.opacity > 0.005;
+      if (visual.extra.guardShield.visible) {
+        visual.extra.guardShield.rotation.y += dt * 2.5;
+      }
     }
 
     // Smooth procedural motion for Online GLB models
@@ -4663,7 +6245,7 @@ class CharacterModelFactory {
     const p = visual.parts;
     const lerp = (cur, tgt, spd = 15) => cur + (tgt - cur) * Math.min(1, dt * spd);
 
-    const baseHipY = (visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh' || visual.charId === 'jinwoo') ? 1.12 : 1.68;
+    const baseHipY = 1.06;
     let hipY = baseHipY, torsoRx = 0, torsoRy = 0;
     let lArmRx = 0.15, rArmRx = 0.15, lArmRz = 0.14, rArmRz = -0.14;
     let lLegRx = 0, rLegRx = 0;

@@ -17,6 +17,9 @@ const CAMERA_MODES = [
 
 class AnimeArenaGame {
   constructor() {
+    if (THREE.ColorManagement) {
+      THREE.ColorManagement.legacyMode = false;
+    }
     this.canvas = document.getElementById('game-canvas');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -24,12 +27,22 @@ class AnimeArenaGame {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputEncoding = THREE.sRGBEncoding;
+    if ('outputColorSpace' in this.renderer && THREE.SRGBColorSpace) {
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.00;
 
     this.scene = new THREE.Scene();
     this.scene.environment = this.createStudioEnvironment();
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 600);
+
+    // Cinematic Post-Processing Pipeline (HDR EffectComposer + RenderPass + Selective UnrealBloomPass + ACES/sRGB OutputPass)
+    this.composer = null;
+    this.renderPass = null;
+    this.bloomPass = null;
+    this.outputPass = null;
+    this.initPostProcessing();
 
     this.arena = new window.AnimeArena.ArenaBuilder(this.scene);
     this.combat = new window.AnimeArena.CombatEngine(this.scene, this);
@@ -64,6 +77,7 @@ class AnimeArenaGame {
     this.mouseNormX = 0;
     this.mouseNormY = 0;
     this.shakeAmount = 0;
+    this.hitstopTimer = 0;
     this.netSyncAccum = 0;
     this.matchTimer = 180;
     this.chargeVfxAccum = 0;
@@ -78,11 +92,114 @@ class AnimeArenaGame {
 
     this.clock = new THREE.Clock();
     this.elapsed = 0;
+    this.fighterElapsed = 0;
 
     this.bindInputs();
     this.bindNetwork();
     this.bindUI();
     this.animate();
+  }
+
+  initPostProcessing() {
+    try {
+      if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const canHalfFloat = !!(
+          THREE.HalfFloatType &&
+          this.renderer.capabilities &&
+          (this.renderer.capabilities.isWebGL2 || this.renderer.extensions.get('EXT_color_buffer_half_float'))
+        );
+        const renderTarget = new THREE.WebGLRenderTarget(w, h, {
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          format: THREE.RGBAFormat,
+          type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType
+        });
+
+        this.composer = new THREE.EffectComposer(this.renderer, renderTarget);
+        if (typeof this.composer.setPixelRatio === 'function') {
+          this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        }
+        this.composer.setSize(w, h);
+
+        this.renderPass = new THREE.RenderPass(this.scene, this.camera);
+        this.composer.addPass(this.renderPass);
+
+        // Crisp daylight HDR threshold (1.15) on HalfFloat buffer so ONLY glowing eyes, sun glare,
+        // energy beams, sparks & skill trails bloom — zero haze on grass, sky, clouds, or fighters!
+        this.bloomPass = new THREE.UnrealBloomPass(
+          new THREE.Vector2(w, h),
+          0.32,
+          0.30,
+          1.15
+        );
+        this.composer.addPass(this.bloomPass);
+
+        // Final Output Pass: ACESFilmicToneMapping + Linear-to-sRGB encoding to screen
+        const outputShader = {
+          uniforms: {
+            tDiffuse: { value: null },
+            exposure: { value: 1.00 }
+          },
+          vertexShader: [
+            'varying vec2 vUv;',
+            'void main() {',
+            '  vUv = uv;',
+            '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+            '}'
+          ].join('\n'),
+          fragmentShader: [
+            'uniform sampler2D tDiffuse;',
+            'uniform float exposure;',
+            'varying vec2 vUv;',
+            'vec3 RRTAndODTFit(vec3 v) {',
+            '  vec3 a = v * (v + 0.0245786) - 0.000090537;',
+            '  vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;',
+            '  return a / b;',
+            '}',
+            'vec3 acesFilmicToneMap(vec3 color, float expVal) {',
+            '  mat3 ACESInputMat = mat3(',
+            '    0.59719, 0.07600, 0.02840,',
+            '    0.35458, 0.90834, 0.13383,',
+            '    0.04823, 0.01566, 0.83777',
+            '  );',
+            '  mat3 ACESOutputMat = mat3(',
+            '     1.60475, -0.10208, -0.00327,',
+            '    -0.53108,  1.10813, -0.07276,',
+            '    -0.07367, -0.00605,  1.07602',
+            '  );',
+            '  color *= expVal / 0.6;',
+            '  color = ACESInputMat * color;',
+            '  color = RRTAndODTFit(color);',
+            '  color = ACESOutputMat * color;',
+            '  return clamp(color, 0.0, 1.0);',
+            '}',
+            'vec3 linearToSRGB(vec3 c) {',
+            '  vec3 safeC = max(c, vec3(0.0000001));',
+            '  return mix(c * 12.92, 1.055 * pow(safeC, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));',
+            '}',
+            'void main() {',
+            '  vec4 texel = texture2D(tDiffuse, vUv);',
+            '  vec3 mapped = acesFilmicToneMap(max(texel.rgb, vec3(0.0)), exposure);',
+            '  vec3 srgb = linearToSRGB(mapped);',
+            '  gl_FragColor = vec4(srgb, texel.a);',
+            '}'
+          ].join('\n')
+        };
+        this.outputPass = new THREE.ShaderPass(outputShader);
+        if (this.outputPass.material) {
+          this.outputPass.material.toneMapped = false;
+        }
+        this.composer.addPass(this.outputPass);
+      }
+    } catch (err) {
+      console.warn('[AnimeArena] Post-processing disabled, falling back to WebGLRenderer:', err);
+      this.composer = null;
+      this.renderPass = null;
+      this.bloomPass = null;
+      this.outputPass = null;
+    }
   }
 
   // Build Studio-Grade Procedural IBL Environment Map for real glossy reflections on gold armor, hair, water & glass!
@@ -92,32 +209,35 @@ class AnimeArenaGame {
       pmrem.compileEquirectangularShader();
       const envScene = new THREE.Scene();
 
-      // Sunlit Anime Sky Gradient Sphere inside environment dome
+      // Stylized Daylight Anime Sky Gradient Sphere inside environment dome
       const c = document.createElement('canvas');
       c.width = 256; c.height = 128;
       const ctx = c.getContext('2d');
       const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0.0, '#1e4fa8');
-      g.addColorStop(0.32, '#60b6f5');
-      g.addColorStop(0.50, '#fff7dc');
-      g.addColorStop(0.56, '#7c6f5c');
-      g.addColorStop(1.0, '#1e293b');
+      g.addColorStop(0.0, '#3898e0');
+      g.addColorStop(0.32, '#8fd4f5');
+      g.addColorStop(0.50, '#f5ebd0');
+      g.addColorStop(0.58, '#3b5932');
+      g.addColorStop(1.0, '#23381e');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 128);
       const skyTex = new THREE.CanvasTexture(c);
       skyTex.encoding = THREE.sRGBEncoding;
+      if ('colorSpace' in skyTex && THREE.SRGBColorSpace) {
+        skyTex.colorSpace = THREE.SRGBColorSpace;
+      }
       const dome = new THREE.Mesh(
         new THREE.SphereGeometry(40, 24, 16),
         new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
       );
       envScene.add(dome);
 
-      // High-intensity Studio Softbox Light Panels so metallic gold & hair catch crisp specular sheen!
+      // Moderate Daylight Softbox Panels so gold armor & hair catch crisp natural highlights without washing out grass or skin
       const panels = [
-        { pos: [14, 22, 16], size: [18, 12], col: 0xfffbeb, rot: [0.7, -0.5, 0] },
-        { pos: [-18, 14, 10], size: [16, 10], col: 0xbae6fd, rot: [0.4, 0.9, 0] },
-        { pos: [0, 18, -20], size: [22, 10], col: 0xfef08a, rot: [-0.6, 0, 0] },
-        { pos: [0, -14, 0], size: [26, 26], col: 0x334155, rot: [-Math.PI / 2, 0, 0] }
+        { pos: [-16, 20, 14], size: [10, 7], col: 0xc7b998, rot: [0.65, 0.55, 0] },
+        { pos: [18, 14, 10], size: [9, 6], col: 0x6da9cc, rot: [0.4, -0.85, 0] },
+        { pos: [0, 16, -20], size: [12, 6], col: 0x9e8c5c, rot: [-0.55, 0, 0] },
+        { pos: [0, -14, 0], size: [24, 24], col: 0x2f4a28, rot: [-Math.PI / 2, 0, 0] }
       ];
       panels.forEach((p) => {
         const m = new THREE.Mesh(
@@ -181,7 +301,11 @@ class AnimeArenaGame {
       buffTimer: 0,
       comboStep: 0,
       hitCombo: 0,
-      hitComboReset: 0
+      hitComboReset: 0,
+      hitFlashFrames: 0,
+      exprTimer: 0,
+      _autoExpr: 'idle',
+      _hadExprTimer: false
     };
   }
 
@@ -200,6 +324,7 @@ class AnimeArenaGame {
     this.selectedArena = arenaId;
     this.inMatch = true;
     this.matchOver = false;
+    this.hitstopTimer = 0;
     this.matchTimer = 180;
     this.dummyTotalDmg = 0;
     this.dummyMaxHit = 0;
@@ -251,6 +376,7 @@ class AnimeArenaGame {
   returnToMenu() {
     this.inMatch = false;
     this.matchOver = false;
+    this.hitstopTimer = 0;
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
@@ -266,6 +392,16 @@ class AnimeArenaGame {
     this.matchOver = true;
     window.AnimeArena.sound.play('ko');
     this.addShake(1.1);
+    if (winner && winner.visual && typeof winner.visual.setFaceExpression === 'function') {
+      winner.exprTimer = 0;
+      winner._autoExpr = 'win';
+      winner.visual.setFaceExpression('win');
+    }
+    if (loser && loser.visual && typeof loser.visual.setFaceExpression === 'function') {
+      loser.exprTimer = 0;
+      loser._autoExpr = 'hurt';
+      loser.visual.setFaceExpression('hurt');
+    }
     const localWon = winner === this.localPlayer;
     const koOverlay = document.getElementById('ko-overlay');
     document.getElementById('ko-title').textContent = localWon ? 'CHIẾN THẮNG!' : 'THẤT BẠI!';
@@ -281,9 +417,17 @@ class AnimeArenaGame {
   // ============================================================
   bindInputs() {
     window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.setSize(w, h);
+      if (this.composer) {
+        this.composer.setSize(w, h);
+      }
+      if (this.bloomPass) {
+        this.bloomPass.setSize(w, h);
+      }
     });
 
     window.addEventListener('keydown', (e) => {
@@ -584,7 +728,60 @@ class AnimeArenaGame {
 
     f.visual.root.position.copy(f.pos);
     f.visual.root.rotation.y = f.yaw;
-    window.AnimeArena.modelFactory.animateFighter(f.visual, f, dt, this.elapsed);
+    window.AnimeArena.modelFactory.animateFighter(f.visual, f, dt, this.fighterElapsed);
+  }
+
+  updateFighterHitFlash(f) {
+    if (!f) return;
+    if ((f.hitFlashFrames || 0) > 0) {
+      f.hitFlashFrames -= 1;
+      if (f.hitFlashFrames <= 0) {
+        f.hitFlashFrames = 0;
+        if (f.visual && typeof f.visual.setHitFlash === 'function') {
+          f.visual.setHitFlash(false);
+        }
+      }
+    }
+  }
+
+  updateFighterExpression(f, dt) {
+    if (!f || !f.visual || typeof f.visual.setFaceExpression !== 'function') return;
+
+    if (this.matchOver && f.hp > 0) {
+      if (f._autoExpr !== 'win') {
+        f._autoExpr = 'win';
+        f.visual.setFaceExpression('win');
+      }
+      return;
+    }
+
+    if (f.hp <= 0) {
+      if (f._autoExpr !== 'hurt') {
+        f._autoExpr = 'hurt';
+        f.visual.setFaceExpression('hurt');
+      }
+      return;
+    }
+
+    if ((f.exprTimer || 0) > 0) {
+      f.exprTimer = Math.max(0, f.exprTimer - dt);
+      f._hadExprTimer = true;
+      if (f.exprTimer <= 0) {
+        f._hadExprTimer = false;
+        const nextExpr = (f.stunTimer || 0) > 0 ? 'hurt' : 'idle';
+        f._autoExpr = nextExpr;
+        f.visual.setFaceExpression(nextExpr);
+      }
+    } else if ((f.stunTimer || 0) > 0) {
+      if (f._autoExpr !== 'hurt') {
+        f._autoExpr = 'hurt';
+        f.visual.setFaceExpression('hurt');
+      }
+    } else if (f._autoExpr === 'hurt' || f._autoExpr === 'win' || f._hadExprTimer) {
+      f._hadExprTimer = false;
+      f._autoExpr = 'idle';
+      f.visual.setFaceExpression('idle');
+    }
   }
 
   updateCamera(dt) {
@@ -676,6 +873,11 @@ class AnimeArenaGame {
 
   addShake(val) {
     this.shakeAmount = Math.min(1.8, Math.max(this.shakeAmount, val));
+  }
+
+  triggerHitstop(duration = 0.07) {
+    const dur = Math.max(0, Math.min(0.12, typeof duration === 'number' ? duration : 0.07));
+    this.hitstopTimer = Math.max(this.hitstopTimer, dur);
   }
 
   // ============================================================
@@ -1252,22 +1454,42 @@ class AnimeArenaGame {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += dt;
 
+    // Hitstop: crisp fighter freeze on heavy impacts while keeping camera shake,
+    // hit-flash countdown, and combat VFX particles ticking smoothly!
+    let dtFighter = dt;
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      dtFighter = 0;
+    }
+    this.fighterElapsed += dtFighter;
+
     this.arena.update(dt, this.elapsed);
 
     if (this.inMatch) {
-      if (!this.matchOver) {
-        this.updateLocalPlayer(dt);
-        if (this.mode === 'solo') {
-          this.ai.update(this.remotePlayer, this.localPlayer, dt, this.combat);
+      for (const f of this.fighters) {
+        this.updateFighterHitFlash(f);
+      }
+
+      if (dtFighter > 0) {
+        if (!this.matchOver) {
+          this.updateLocalPlayer(dtFighter);
+          if (this.mode === 'solo') {
+            this.ai.update(this.remotePlayer, this.localPlayer, dtFighter, this.combat);
+          }
+        }
+
+        for (const f of this.fighters) {
+          this.updateFighterPhysics(f, dtFighter);
         }
       }
 
+      this.combat.update(dt);
+
       for (const f of this.fighters) {
-        this.updateFighterPhysics(f, dt);
+        this.updateFighterExpression(f, dt);
       }
 
-      this.combat.update(dt);
-      this.updateHUD(dt);
+      this.updateHUD(dtFighter);
 
       // Online 30Hz state sync
       if (this.mode === 'online' && this.net.connected && this.localPlayer) {
@@ -1280,10 +1502,16 @@ class AnimeArenaGame {
     }
 
     this.updateCamera(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer) {
+      this.composer.render(dt);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  window.AnimeArena.game = new AnimeArenaGame();
+  const game = new AnimeArenaGame();
+  window.AnimeArena.game = game;
+  window.game = game;
 });
