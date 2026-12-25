@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ANIME MULTIVERSE CLASH 3D — Đối Kháng Đa Vũ Trụ</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=29" />
   <!-- Three.js r147 (UMD + GLTFLoader + Post-Processing Bloom) & PeerJS (WebRTC Online Rooms) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -29,159 +29,306 @@
   <div id="toast-msg" class="hidden"></div>
 
   <!-- =========================================================
-       MAIN MENU & ONLINE ROOM LOBBY OVERLAY
+       AAA GOLDEN-HOUR TITLE SCREEN & UNIFIED ACRYLIC MODALS
        ========================================================= -->
   <div id="menu-overlay">
-    <div class="menu-shell">
-      <header class="menu-header">
-        <div>
-          <div class="brand-kicker">DRAGON BALL • ONE PIECE • FATE/GRAND ORDER • NARUTO • SOLO LEVELING</div>
-          <h1>ANIME MULTIVERSE <span>CLASH 3D</span></h1>
-        </div>
-        <div class="header-tools">
-          <span class="toggle-chip">⚡ Roblox R6 Anime Engine</span>
-        </div>
+    <!-- Open Transparent Title Screen over live 3D golden-hour meadow & planted sword -->
+    <div id="title-screen-layer" class="title-screen-layer">
+      <header class="title-brand">
+        <h1 class="title-logo">ANIME MULTIVERSE</h1>
+        <div class="title-sub">CLASH 3D — THE NEW CHAPTER BEGINS</div>
+        <div class="title-series-line">DRAGON BALL &bull; ONE PIECE &bull; FATE &bull; NARUTO &bull; SOLO LEVELING</div>
       </header>
 
-      <!-- Mode Tabs -->
-      <div class="mode-tabs">
-        <button class="mode-tab active" data-tab="solo">⚔️ Đấu Với AI Bot</button>
-        <button class="mode-tab" data-tab="training">🥋 Đánh Người Rơm (Test Chiêu)</button>
-        <button class="mode-tab" data-tab="online">🌐 Chơi Online — Mã Phòng</button>
+      <nav class="title-nav-list" aria-label="Menu Chính">
+        <button id="nav-play" class="title-nav-item" type="button">
+          <span class="nav-slash" aria-hidden="true"></span>
+          <span class="nav-label">CHIẾN ĐẤU — ĐẤU AI</span>
+        </button>
+        <button id="nav-training" class="title-nav-item" type="button">
+          <span class="nav-slash" aria-hidden="true"></span>
+          <span class="nav-label">PHÒNG TẬP — NGƯỜI RƠM</span>
+        </button>
+        <button id="nav-online" class="title-nav-item" type="button">
+          <span class="nav-slash" aria-hidden="true"></span>
+          <span class="nav-label">CHƠI ONLINE — MÃ PHÒNG</span>
+        </button>
+        <button id="nav-roster" class="title-nav-item" type="button">
+          <span class="nav-slash" aria-hidden="true"></span>
+          <span class="nav-label">NHÂN VẬT &amp; SÀN ĐẤU</span>
+        </button>
+        <button id="nav-options" class="title-nav-item" type="button">
+          <span class="nav-slash" aria-hidden="true"></span>
+          <span class="nav-label">CÀI ĐẶT — OPTIONS</span>
+        </button>
+      </nav>
+
+      <div class="title-footer-hint">
+        <span>ANIME ARENA ENGINE v29</span>
+        <span class="hint-dot">&bull;</span>
+        <span>CHỌN CHẾ ĐỘ BÊN TRÁI ĐỂ BẮT ĐẦU</span>
       </div>
+    </div>
 
-      <div class="menu-grid">
-        <!-- Left Column: Character Selection -->
-        <section class="panel-box">
-          <div class="section-title">1. CHỌN NHÂN VẬT CỦA BẠN</div>
-          <div id="p1-char-grid" class="char-grid"></div>
-
-          <!-- Arena Selection -->
-          <div class="section-title" style="margin-top: 14px;">2. CHỌN ĐỊA HÌNH CHIẾN ĐẤU (3 MAP CHÍNH)</div>
-          <div id="arena-grid" class="arena-grid"></div>
-        </section>
-
-        <!-- Right Column: Mode-Specific Panel -->
-        <section class="panel-box right-col">
-          <!-- SOLO PANEL -->
-          <div id="panel-solo">
-            <div class="section-title">3. CHỌN ĐỐI THỦ AI BOT</div>
-            <div id="p2-char-grid" class="char-grid compact"></div>
-
-            <div class="bot-row">
-              <label for="bot-difficulty">Độ khó AI:</label>
-              <select id="bot-difficulty">
-                <option value="easy">Dễ (Tập luyện)</option>
-                <option value="normal" selected>Trung Bình (Cân bằng)</option>
-                <option value="hard">Khó (Siêu Chiến Binh)</option>
-              </select>
-            </div>
-
-            <button id="btn-start-solo" class="btn-primary big-cta">🔥 VÀO TRẬN ĐẤU NGAY</button>
+    <!-- Unified Frosted-Acrylic Sub-Panel Modal (hidden until user opens Play/Training/Online/Roster) -->
+    <div id="menu-panel-modal" class="acrylic-modal-backdrop hidden">
+      <div class="menu-shell acrylic-panel">
+        <header class="menu-header">
+          <div>
+            <div class="brand-kicker">DRAGON BALL &bull; ONE PIECE &bull; FATE/GRAND ORDER &bull; NARUTO &bull; SOLO LEVELING</div>
+            <h2 class="modal-brand-title">ANIME MULTIVERSE <span>CLASH 3D</span></h2>
           </div>
-
-          <!-- TRAINING DUMMY PANEL -->
-          <div id="panel-training" class="hidden">
-            <div class="section-title">3. PHÒNG TẬP LUYỆN — ĐÁNH NGƯỜI RƠM</div>
-            <p class="online-desc">
-              Test thoải mái mọi nhân vật, combo, hiệu ứng kỹ năng và các cấp biến hình trên hình nhân <strong>Người Rơm (5000 HP, tự hồi đầy máu)</strong>.
-            </p>
-            <div class="dummy-info-box">
-              <div>🎯 <b>Đo sát thương trực tiếp:</b> Hiển thị Tổng DMG & Đòn mạnh nhất.</div>
-              <div>⚡ <b>Giữ phím [G] để Vận Công:</b> Hồi năng lượng siêu tốc (+36/giây), đá bay lơ lửng & bùng hào quang!</div>
-              <div>🔥 <b>Bấm [F] khi đủ 50 năng lượng:</b> Biến hình SSJ1 → SSJ2 → SSJ3 → SSJ4 / Gear 3–5 / Cửu Vĩ / Gọi Igris & Beru!</div>
-            </div>
-            <button id="btn-start-training" class="btn-accent big-cta">🥋 VÀO SÂN TEST NGƯỜI RƠM NGAY</button>
+          <div class="header-tools">
+            <button id="btn-close-panel" class="btn-back-title" type="button">← Quay Lại Màn Hình Chính</button>
           </div>
+        </header>
 
-          <!-- ONLINE ROOM PANEL -->
-          <div id="panel-online" class="hidden">
-            <div class="section-title">3. PHÒNG ĐẤU ONLINE (MÃ PHÒNG)</div>
-            <p class="online-desc">
-              Chọn hoặc nhập <strong>Mã Phòng</strong> bất kỳ rồi bấm <strong>Tạo Phòng</strong>. Gửi mã phòng cho bạn bè để họ nhập vào và chiến đấu trực tuyến!
-            </p>
+        <!-- Mode Tabs -->
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-tab="solo" type="button">Đấu Với AI Bot</button>
+          <button class="mode-tab" data-tab="training" type="button">Phòng Tập — Người Rơm</button>
+          <button class="mode-tab" data-tab="online" type="button">Chơi Online — Mã Phòng</button>
+        </div>
 
-            <div class="field-group">
-              <label for="online-transport">Kênh kết nối:</label>
-              <select id="online-transport">
-                <option value="peerjs">🌐 Online Internet (PeerJS WebRTC — khác máy / khác mạng)</option>
-                <option value="local">💻 Cùng Máy / 2 Tab Trình Duyệt (Test nhanh không cần mạng)</option>
-              </select>
+        <div class="menu-grid">
+          <!-- Left Column: Character & Arena Selection -->
+          <section class="panel-box">
+            <div class="section-title">1. CHỌN NHÂN VẬT CỦA BẠN</div>
+            <div id="p1-char-grid" class="char-grid"></div>
+
+            <!-- Arena Selection -->
+            <div class="section-title" style="margin-top: 14px;">2. CHỌN ĐỊA HÌNH CHIẾN ĐẤU (3 MAP CHÍNH)</div>
+            <div id="arena-grid" class="arena-grid"></div>
+          </section>
+
+          <!-- Right Column: Mode-Specific Panel -->
+          <section class="panel-box right-col">
+            <!-- SOLO PANEL -->
+            <div id="panel-solo">
+              <div class="section-title">3. CHỌN ĐỐI THỦ AI BOT</div>
+              <div id="p2-char-grid" class="char-grid compact"></div>
+
+              <div class="bot-row">
+                <label for="bot-difficulty">Độ khó AI:</label>
+                <select id="bot-difficulty">
+                  <option value="easy">Dễ (Tập luyện)</option>
+                  <option value="normal" selected>Trung Bình (Cân bằng)</option>
+                  <option value="hard">Khó (Siêu Chiến Binh)</option>
+                </select>
+              </div>
+
+              <button id="btn-start-solo" class="btn-primary big-cta" type="button">VÀO TRẬN ĐẤU NGAY</button>
             </div>
 
-            <div class="field-group">
-              <label for="room-code-input">Mã Phòng của bạn:</label>
-              <div class="code-input-row">
-                <input id="room-code-input" type="text" placeholder="VD: GOKU99, NARUTO1..." maxlength="14" value="ANIME99" />
-                <button id="btn-gen-code" class="btn-secondary" title="Tạo mã phòng ngẫu nhiên">🎲</button>
+            <!-- TRAINING DUMMY PANEL -->
+            <div id="panel-training" class="hidden">
+              <div class="section-title">3. PHÒNG TẬP LUYỆN — ĐÁNH NGƯỜI RƠM</div>
+              <p class="online-desc">
+                Test thoải mái mọi nhân vật, combo, hiệu ứng kỹ năng và các cấp biến hình trên hình nhân <strong>Người Rơm (5000 HP, tự hồi đầy máu)</strong>.
+              </p>
+              <div class="dummy-info-box">
+                <div><b>Đo sát thương trực tiếp:</b> Hiển thị Tổng DMG &amp; Đòn mạnh nhất.</div>
+                <div><b>Giữ phím [G] hoặc tâm Vòng Chiêu:</b> Vận Công hồi năng lượng siêu tốc (+36/giây) &amp; bùng hào quang!</div>
+                <div><b>Bấm [F] hoặc Quả Cầu Nộ khi đủ 50 EN:</b> Biến hình SSJ1–4 &amp; Ultra / Gear 3–5 / Cửu Vĩ / Triệu hồi Igris &amp; Beru!</div>
+              </div>
+              <button id="btn-start-training" class="btn-accent big-cta" type="button">VÀO SÂN TEST NGƯỜI RƠM NGAY</button>
+            </div>
+
+            <!-- ONLINE ROOM PANEL -->
+            <div id="panel-online" class="hidden">
+              <div class="section-title">3. PHÒNG ĐẤU ONLINE (MÃ PHÒNG)</div>
+              <p class="online-desc">
+                Chọn hoặc nhập <strong>Mã Phòng</strong> bất kỳ rồi bấm <strong>Tạo Phòng</strong>. Gửi mã phòng cho bạn bè để họ nhập vào và chiến đấu trực tuyến!
+              </p>
+
+              <div class="field-group">
+                <label for="online-transport">Kênh kết nối:</label>
+                <select id="online-transport">
+                  <option value="peerjs">Online Internet (PeerJS WebRTC — khác máy / khác mạng)</option>
+                  <option value="local">Cùng Máy / 2 Tab Trình Duyệt (Test nhanh không cần mạng)</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="room-code-input">Mã Phòng của bạn:</label>
+                <div class="code-input-row">
+                  <input id="room-code-input" type="text" placeholder="VD: GOKU99, NARUTO1..." maxlength="14" value="ANIME99" />
+                  <button id="btn-gen-code" class="btn-secondary" type="button" title="Tạo mã phòng ngẫu nhiên">Ngẫu Nhiên</button>
+                </div>
+              </div>
+
+              <div class="room-btn-row">
+                <button id="btn-create-room" class="btn-primary" type="button">Tạo Phòng</button>
+                <button id="btn-join-room" class="btn-accent" type="button">Vào Phòng</button>
+              </div>
+
+              <div id="room-share-box" class="room-share-box hidden">
+                <div>
+                  <span class="muted small">MÃ PHÒNG ĐANG MỞ:</span>
+                  <div id="active-room-code" class="room-code-display">---</div>
+                </div>
+                <button id="btn-copy-code" class="btn-secondary" type="button">Sao Chép Mã</button>
+              </div>
+
+              <div id="room-status" class="room-status">Nhập mã phòng để Tạo Phòng mới hoặc Vào Phòng của bạn bè.</div>
+              <div id="online-peer-info" class="peer-info">Chưa có đối thủ kết nối vào phòng.</div>
+
+              <button id="btn-start-online" class="btn-primary big-cta" type="button" disabled>Chờ Bạn Bè Vào Phòng...</button>
+            </div>
+
+            <!-- Quick Controls Cheat Sheet -->
+            <div class="controls-card">
+              <div class="controls-title">HƯỚNG DẪN ĐIỀU KHIỂN NHANH</div>
+              <div class="controls-list">
+                <span><b>WASD</b> Di chuyển</span>
+                <span><b>Space</b> Nhảy (2 lần)</span>
+                <span><b>1, 2, 3, 4</b> 4 Kỹ năng</span>
+                <span><b>5 / M1</b> Đánh combo</span>
+                <span><b>6</b> Tuyệt kỹ</span>
+                <span><b>F (50 EN)</b> Biến hình / Gọi Bóng</span>
+                <span><b>Giữ G</b> Vận Công (+EN)</span>
+                <span><b>Chuột / Q-E</b> Xoay cam</span>
+                <span><b>R</b> Đổi góc quay (4 kiểu)</span>
+                <span><b>Shift</b> Chặn đòn</span>
               </div>
             </div>
+          </section>
+        </div>
+      </div>
+    </div>
 
-            <div class="room-btn-row">
-              <button id="btn-create-room" class="btn-primary">🏠 Tạo Phòng</button>
-              <button id="btn-join-room" class="btn-accent">🚪 Vào Phòng</button>
+    <!-- Unified Options Modal (hidden until user clicks #nav-options) -->
+    <div id="options-modal" class="acrylic-modal-backdrop hidden">
+      <div class="options-shell acrylic-panel">
+        <div class="options-header">
+          <div>
+            <div class="brand-kicker">SYSTEM SETTINGS</div>
+            <h2 class="options-title">CÀI ĐẶT — OPTIONS</h2>
+          </div>
+          <button id="btn-close-options" class="btn-back-title" type="button">← Đóng</button>
+        </div>
+
+        <div class="options-list">
+          <div class="option-row">
+            <div class="option-info">
+              <div class="option-name">Âm Thanh Chiến Đấu &amp; Hiệu Ứng</div>
+              <div class="option-desc">Bật hoặc tắt toàn bộ hiệu ứng âm thanh kỹ năng, va chạm và giao diện.</div>
             </div>
-
-            <div id="room-share-box" class="room-share-box hidden">
-              <div>
-                <span class="muted small">MÃ PHÒNG ĐANG MỞ:</span>
-                <div id="active-room-code" class="room-code-display">---</div>
-              </div>
-              <button id="btn-copy-code" class="btn-secondary">📋 Sao Chép Mã</button>
-            </div>
-
-            <div id="room-status" class="room-status">Nhập mã phòng để Tạo Phòng mới hoặc Vào Phòng của bạn bè.</div>
-            <div id="online-peer-info" class="peer-info">Chưa có đối thủ kết nối vào phòng.</div>
-
-            <button id="btn-start-online" class="btn-primary big-cta" disabled>Chờ Bạn Bè Vào Phòng...</button>
+            <button id="opt-mute-toggle" class="opt-toggle-btn is-on" type="button" aria-pressed="true">BẬT</button>
           </div>
 
-          <!-- Quick Controls Cheat Sheet -->
-          <div class="controls-card">
-            <div class="controls-title">🎮 HƯỚNG DẪN ĐIỀU KHIỂN</div>
-            <div class="controls-list">
-              <span><b>WASD</b> Di chuyển</span>
-              <span><b>Space</b> Nhảy (2 lần)</span>
-              <span><b>1, 2, 3, 4</b> 4 Kỹ năng</span>
-              <span><b>5 / Chuột Trái (M1)</b> Đánh combo</span>
-              <span><b>6</b> Tuyệt kỹ</span>
-              <span><b>F (50 EN)</b> Biến hình / Gọi Bóng</span>
-              <span><b>Giữ G</b> Vận Công hồi năng lượng</span>
-              <span><b>Chuột / Mũi tên / Q-E</b> Xoay cam</span>
-              <span><b>R</b> Đổi góc quay (4 kiểu)</span>
-              <span><b>Shift</b> Chặn đòn</span>
+          <div class="option-row">
+            <div class="option-info">
+              <div class="option-name">Hiệu Ứng Bloom Điện Ảnh (HDR)</div>
+              <div class="option-desc">Hào quang sáng rực cho chiêu thức năng lượng, ánh nắng và mắt nhân vật.</div>
             </div>
+            <button id="opt-bloom-toggle" class="opt-toggle-btn is-on" type="button" aria-pressed="true">BẬT</button>
           </div>
-        </section>
+
+          <div class="option-row">
+            <div class="option-info">
+              <div class="option-name">Góc Quay Camera Mặc Định</div>
+              <div class="option-desc">Chọn góc nhìn mặc định khi bắt đầu trận đấu (có thể đổi bằng phím [R]).</div>
+            </div>
+            <select id="opt-cam-select" class="opt-select">
+              <option value="0" selected>Sau Lưng (Khóa Mục Tiêu)</option>
+              <option value="1">Tự Do 360° (Chuột &amp; Phím)</option>
+              <option value="2">Đối Kháng Ngang (2.5D)</option>
+              <option value="3">Cận Cảnh Vai (Action)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="controls-card options-controls-summary">
+          <div class="controls-title">TÓM TẮT PHÍM ĐIỀU KHIỂN CHIẾN ĐẤU</div>
+          <div class="controls-list">
+            <span><b>W A S D</b> Di chuyển theo góc quay</span>
+            <span><b>Space</b> Nhảy / Nhảy đôi trên không</span>
+            <span><b>1 – 4</b> 4 Kỹ năng đặc trưng</span>
+            <span><b>5 / Chuột Trái</b> Chuỗi đánh thường M1</span>
+            <span><b>6</b> Tuyệt kỹ tối thượng (Ultimate)</span>
+            <span><b>F (50 EN)</b> Biến hình / Triệu hồi Bóng</span>
+            <span><b>Giữ G</b> Vận Công hồi năng lượng</span>
+            <span><b>Shift</b> Phòng thủ chặn đòn</span>
+            <span><b>R / L</b> Đổi góc quay / Khóa chuột 360°</span>
+            <span><b>Chuột / Q-E</b> Xoay góc nhìn tự do</span>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       IN-GAME ANIME FIGHTING HUD
+       CINEMATIC ANIME FIGHTING LOADING / VS SCREEN
+       ========================================================= -->
+  <div id="loading-overlay" class="hidden" aria-live="polite">
+    <div class="load-backdrop"></div>
+    <div class="load-speedlines" aria-hidden="true"></div>
+    <div class="load-slash-beam" aria-hidden="true"></div>
+
+    <div class="load-stage">
+      <div class="load-arena-pill">
+        <span class="load-arena-kicker">ARENA</span>
+        <span id="load-arena-name" class="load-arena-title">Thung Lũng Tận Cùng</span>
+      </div>
+
+      <div class="load-vs-grid">
+        <div class="load-fighter load-p1">
+          <div class="load-side-badge">PLAYER 1</div>
+          <div id="load-p1-series" class="load-series-tag">DRAGON BALL</div>
+          <div id="load-p1-name" class="load-fighter-name">Son Goku</div>
+        </div>
+
+        <div class="load-vs-crest" aria-hidden="true">
+          <div class="load-vs-diamond"></div>
+          <span class="load-vs-text">VS</span>
+        </div>
+
+        <div class="load-fighter load-p2">
+          <div class="load-side-badge">OPPONENT</div>
+          <div id="load-p2-series" class="load-series-tag">NARUTO</div>
+          <div id="load-p2-name" class="load-fighter-name">Naruto Uzumaki</div>
+        </div>
+      </div>
+
+      <div class="load-bottom-bar">
+        <div class="load-bar-meta">
+          <span id="load-tip-text" class="load-tip-text">Giữ [G] để Vận Công hồi năng lượng siêu tốc và bùng hào quang!</span>
+          <span id="load-pct-text" class="load-pct-text">0%</span>
+        </div>
+        <div class="load-bar-track">
+          <div id="load-bar-fill" class="load-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       REDESIGNED UNOBTRUSIVE IN-GAME ANIME FIGHTING HUD
        ========================================================= -->
   <div id="hud" class="hidden">
-    <!-- Top Health & Energy Bars -->
+    <!-- Top Red Acrylic Gradient Health & Energy Bars -->
     <div class="hud-top">
       <div class="fighter-bar p1">
         <div class="bar-meta">
           <span id="p1-name" class="fighter-name">Son Goku</span>
           <span id="p1-series" class="series-pill">DRAGON BALL</span>
         </div>
-        <div class="hp-track">
+        <div class="hp-track p1-track">
+          <div id="p1-hp-trail" class="hp-trail p1-trail"></div>
           <div id="p1-hp-bar" class="hp-fill p1-fill"></div>
           <span id="p1-hp-text" class="bar-val">1200 / 1200</span>
         </div>
-        <div class="en-track">
+        <div class="en-track p1-en-track">
           <div id="p1-en-bar" class="en-fill"></div>
-          <span id="p1-en-text" class="en-val">40 / 100</span>
+          <span id="p1-en-text" class="en-val">50 / 100</span>
         </div>
       </div>
 
       <div class="hud-center-box">
         <div id="hud-timer" class="match-timer">3:00</div>
-        <div id="hud-cam-mode" class="cam-pill">🎥 [R] Sau Lưng</div>
-        <div id="dummy-stats-pill" class="model-pill hidden">🎯 Tổng DMG: 0 | Max Hit: 0</div>
+        <div id="hud-cam-mode" class="cam-pill">[R] Sau Lưng</div>
+        <div id="dummy-stats-pill" class="model-pill hidden">Tổng DMG: 0 | Max Hit: 0</div>
       </div>
 
       <div class="fighter-bar p2">
@@ -189,59 +336,88 @@
           <span id="p2-series" class="series-pill">NARUTO</span>
           <span id="p2-name" class="fighter-name">Naruto Uzumaki</span>
         </div>
-        <div class="hp-track">
+        <div class="hp-track p2-track">
+          <div id="p2-hp-trail" class="hp-trail p2-trail"></div>
           <div id="p2-hp-bar" class="hp-fill p2-fill"></div>
           <span id="p2-hp-text" class="bar-val">1180 / 1180</span>
         </div>
-        <div class="en-track">
-          <div id="p2-en-bar" class="en-fill"></div>
+        <div class="en-track p2-en-track">
+          <div id="p2-en-bar" class="en-fill p2-en-fill"></div>
         </div>
       </div>
     </div>
 
-    <!-- Top-Right Quick Action Controls -->
+    <!-- Ultra-Compact Top-Right Quick Controls -->
     <div class="hud-actions">
-      <button id="btn-switch-cam" class="hud-btn">🎥 Đổi Góc Quay (R)</button>
-      <button id="btn-lock-mouse" class="hud-btn">🖱️ Khóa Chuột 360° (L)</button>
-      <button id="btn-mute" class="hud-btn">🔊 Âm Thanh</button>
-      <button id="btn-exit-match" class="hud-btn danger">🚪 Thoát</button>
+      <button id="btn-switch-cam" class="hud-btn" type="button" title="Đổi Góc Quay (R)">Cam [R]</button>
+      <button id="btn-lock-mouse" class="hud-btn" type="button" title="Khóa Chuột 360° (L)">360° [L]</button>
+      <button id="btn-mute" class="hud-btn" type="button" title="Bật / Tắt Âm Thanh">Âm Thanh</button>
+      <button id="btn-exit-match" class="hud-btn danger" type="button" title="Thoát về Màn Hình Chính">Thoát</button>
     </div>
 
     <!-- Combo Counter -->
     <div id="combo-counter" class="hidden">3 HIT COMBO!</div>
 
-    <!-- Bottom Clickable 6-Slot Skill Bar (1..6 + M1) -->
-    <div class="hud-bottom">
-      <div class="hud-hint-strip">
-        WASD: Di chuyển • Space: Nhảy • Shift: Chặn • <b>Giữ G: Vận Công</b> • <b>F (50 EN): Biến Hình</b> • R: Đổi Góc Quay • 1–6 / M1 hoặc Click ô chiêu
-      </div>
-      <div id="skill-bar" class="skill-bar"></div>
+    <!-- Bottom-Left Circular Clockwise Skill Wheel (12h -> 2h -> 4h -> 6h -> 8h -> 10h + Center G) -->
+    <div id="skill-wheel-wrap" class="skill-wheel-wrap">
+      <div class="skill-wheel-ring" aria-hidden="true"></div>
+      <div id="skill-bar" class="skill-wheel"></div>
     </div>
+
+    <!-- Unobtrusive Tiny Control Hint Strip -->
+    <div class="hud-hint-strip">
+      WASD Di chuyển &bull; Space Nhảy &bull; Shift Chặn &bull; 1–6 / M1 Chiêu &bull; Giữ G Vận Công &bull; F Biến Hình
+    </div>
+
+    <!-- Bottom-Right Circular Rage / Transformation Orb ([F]) -->
+    <button id="rage-orb-btn" class="rage-orb-btn" type="button" title="[F] Biến Hình / Triệu Hồi Bóng Tướng (Cần 50 EN)">
+      <span class="rage-halo-ring ring-1" aria-hidden="true"></span>
+      <span class="rage-halo-ring ring-2" aria-hidden="true"></span>
+      <svg class="rage-ring-svg" viewBox="0 0 118 118" aria-hidden="true">
+        <defs>
+          <linearGradient id="rageRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f97316" />
+            <stop offset="50%" stop-color="#facc15" />
+            <stop offset="100%" stop-color="#fef08a" />
+          </linearGradient>
+        </defs>
+        <circle class="rage-ring-track" cx="59" cy="59" r="50" />
+        <circle id="rage-ring-progress" class="rage-ring-progress" cx="59" cy="59" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+      </svg>
+      <span id="rage-orb-core" class="rage-orb-core">
+        <svg class="rage-emblem-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.2c1.8 3.2 4.6 5.1 4.6 8.9 0 2.9-2.1 5.1-4.6 5.1-2.5 0-4.6-2.2-4.6-5.1 0-1.5.6-2.9 1.5-4.1-.1 1.6.7 2.5 1.8 2.8-.6-2.5.1-5.2 1.3-7.6zm0 16.3c-3.7 0-6.8-2.8-6.8-6.6 0 4.6 2.8 8.9 6.8 9.9 4-1 6.8-5.3 6.8-9.9 0 3.8-3.1 6.6-6.8 6.6z" fill="currentColor" />
+        </svg>
+        <span id="rage-form-label" class="rage-form-label">AWAKEN</span>
+        <span id="rage-pct-text" class="rage-pct-text">50 / 50</span>
+      </span>
+      <span class="rage-key-badge">F</span>
+    </button>
   </div>
 
   <!-- =========================================================
        KO / VICTORY OVERLAY
        ========================================================= -->
   <div id="ko-overlay" class="hidden">
-    <div class="ko-card">
+    <div class="ko-card acrylic-panel">
       <div id="ko-title" class="ko-title">CHIẾN THẮNG!</div>
       <div id="ko-sub" class="ko-sub">Son Goku đã hạ gục đối thủ!</div>
       <div class="ko-btns">
-        <button id="btn-rematch" class="btn-primary">⚔️ Tái Đấu Ngay</button>
-        <button id="btn-ko-menu" class="btn-secondary">🏠 Về Menu Chính</button>
+        <button id="btn-rematch" class="btn-primary" type="button">Tái Đấu Ngay</button>
+        <button id="btn-ko-menu" class="btn-secondary" type="button">Về Màn Hình Chính</button>
       </div>
     </div>
   </div>
 
   <!-- Game Modules (Classic script load order works on BOTH http:// and double-click file://!) -->
   <script>if (window.THREE && THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
-  <script src="js/characters.js?v=28"></script>
-  <script src="js/audio.js?v=28"></script>
-  <script src="js/arenas.js?v=28"></script>
-  <script src="js/models.js?v=28"></script>
-  <script src="js/combat.js?v=28"></script>
-  <script src="js/ai.js?v=28"></script>
-  <script src="js/network.js?v=28"></script>
-  <script src="js/game.js?v=28"></script>
+  <script src="js/characters.js?v=29"></script>
+  <script src="js/audio.js?v=29"></script>
+  <script src="js/arenas.js?v=29"></script>
+  <script src="js/models.js?v=29"></script>
+  <script src="js/combat.js?v=29"></script>
+  <script src="js/ai.js?v=29"></script>
+  <script src="js/network.js?v=29"></script>
+  <script src="js/game.js?v=29"></script>
 </body>
 </html>

@@ -15,6 +15,14 @@ const CAMERA_MODES = [
   { id: 'close_ots', label: 'Cận Cảnh Vai (Action)' }
 ];
 
+const LOADING_TIPS = [
+  'Giữ [G] hoặc tâm Vòng Chiêu để Vận Công hồi năng lượng siêu tốc (+36/giây) và bùng hào quang!',
+  'Khi đủ 50 Năng Lượng, Quả Cầu Nộ [F] ở góc phải sẽ phát sáng rực rỡ — bấm ngay để Biến Hình!',
+  'Nhấn [R] bất kỳ lúc nào để chuyển giữa 4 góc quay điện ảnh (Khóa Mục Tiêu, 360°, 2.5D, Cận Cảnh).',
+  'Giữ [Shift] để Phòng Thủ chặn đòn nặng — phản công đúng nhịp để nối chuỗi Hit Combo cực đại!',
+  'Kết hợp đánh thường [M1 / 5] cùng kỹ năng [1–4] và Tuyệt Kỹ [6] để phá giáp và dứt điểm đối thủ!'
+];
+
 class AnimeArenaGame {
   constructor() {
     if (THREE.ColorManagement) {
@@ -42,6 +50,7 @@ class AnimeArenaGame {
     this.renderPass = null;
     this.bloomPass = null;
     this.outputPass = null;
+    this.bloomEnabled = true;
     this.initPostProcessing();
 
     this.arena = new window.AnimeArena.ArenaBuilder(this.scene);
@@ -85,9 +94,21 @@ class AnimeArenaGame {
     this.hudChargeHeld = false;
     this.dummyTotalDmg = 0;
     this.dummyMaxHit = 0;
+    this.p1HpTrailPct = 100;
+    this.p2HpTrailPct = 100;
+    this.p1TrailDelay = 0;
+    this.p2TrailDelay = 0;
+    this._lastP1HpPct = 100;
+    this._lastP2HpPct = 100;
+    this._loadingRafId = null;
+    this._loadingFadeTimeout = null;
+    this._loadingTipIndex = 0;
 
-    // Preview background arena while on Menu
+    // Preview background arena + iconic planted Hero Sword while on Title Screen
     this.arena.build(this.selectedArena);
+    this.titleSwordGroup = null;
+    this.titleSunMotes = [];
+    this.buildTitleHeroSword();
     this.previewAngle = 0;
 
     this.clock = new THREE.Clock();
@@ -258,6 +279,239 @@ class AnimeArenaGame {
   }
 
   // ============================================================
+  // AAA TITLE SCREEN 3D BACKDROP — PLANTED HERO SWORD & SUN MOTES
+  // ============================================================
+  buildTitleHeroSword() {
+    if (this.titleSwordGroup) {
+      this.scene.remove(this.titleSwordGroup);
+    }
+    const group = new THREE.Group();
+    group.position.set(4.2, 0, 1.8);
+
+    // Subtle mossy grass mound + weathered stones at sword entry point
+    const moundGeo = new THREE.CylinderGeometry(1.05, 1.75, 0.28, 18);
+    const moundMat = new THREE.MeshStandardMaterial({
+      color: 0x4b7d2c,
+      roughness: 0.9,
+      metalness: 0.02
+    });
+    const mound = new THREE.Mesh(moundGeo, moundMat);
+    mound.position.y = 0.08;
+    mound.receiveShadow = true;
+    group.add(mound);
+
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x64707a,
+      roughness: 0.88,
+      metalness: 0.05
+    });
+    const rockSpecs = [
+      { pos: [-0.82, 0.16, 0.48], scale: [0.45, 0.26, 0.36], rot: [0.2, 0.5, 0.1] },
+      { pos: [0.76, 0.14, -0.35], scale: [0.38, 0.22, 0.32], rot: [-0.15, 1.1, 0.2] },
+      { pos: [-0.25, 0.11, -0.78], scale: [0.34, 0.18, 0.28], rot: [0.1, -0.4, -0.15] }
+    ];
+    rockSpecs.forEach((rk) => {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), rockMat);
+      rock.position.set(rk.pos[0], rk.pos[1], rk.pos[2]);
+      rock.scale.set(rk.scale[0], rk.scale[1], rk.scale[2]);
+      rock.rotation.set(rk.rot[0], rk.rot[1], rk.rot[2]);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      group.add(rock);
+    });
+
+    // Stylized sunlit emerald-gold grass tuft blades ringing the planted sword
+    const grassBladeGeo = new THREE.ConeGeometry(0.085, 0.82, 4);
+    grassBladeGeo.translate(0, 0.41, 0);
+    const grassColors = [0x6bb832, 0x8ad042, 0x529b2c, 0xa8cf45];
+    this.titleGrassBlades = [];
+    for (let i = 0; i < 26; i++) {
+      const ang = (i / 26) * Math.PI * 2 + (i % 3) * 0.14;
+      const rad = 0.48 + (i % 4) * 0.34;
+      const mat = new THREE.MeshStandardMaterial({
+        color: grassColors[i % grassColors.length],
+        roughness: 0.84,
+        metalness: 0.02
+      });
+      const blade = new THREE.Mesh(grassBladeGeo, mat);
+      blade.position.set(Math.cos(ang) * rad, 0.05, Math.sin(ang) * rad);
+      const tiltX = (Math.random() - 0.5) * 0.42;
+      const tiltZ = (Math.random() - 0.5) * 0.42;
+      blade.rotation.set(tiltX, ang, tiltZ);
+      blade.scale.set(0.85 + (i % 3) * 0.22, 0.72 + (i % 4) * 0.24, 0.85);
+      blade.userData.baseRotZ = tiltZ;
+      blade.userData.phase = i * 0.65;
+      group.add(blade);
+      this.titleGrassBlades.push(blade);
+    }
+
+    // Iconic Crimson-Gold Ring-Hilted Anime Hero Greatsword (tilted dramatically into the meadow)
+    const swordPivot = new THREE.Group();
+    swordPivot.position.set(0, 0.14, 0);
+    swordPivot.rotation.set(0.09, -0.34, 0.26);
+
+    const crimsonMetal = new THREE.MeshStandardMaterial({
+      color: 0xc8242e,
+      metalness: 0.58,
+      roughness: 0.28,
+      envMapIntensity: 1.05
+    });
+    const darkSteel = new THREE.MeshStandardMaterial({
+      color: 0x262936,
+      metalness: 0.72,
+      roughness: 0.32
+    });
+    const goldAccent = new THREE.MeshStandardMaterial({
+      color: 0xebb134,
+      metalness: 0.78,
+      roughness: 0.24,
+      envMapIntensity: 1.15
+    });
+    const coreGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5d6,
+      emissive: 0xffd269,
+      emissiveIntensity: 1.65,
+      roughness: 0.18,
+      metalness: 0.1
+    });
+
+    // Lower planted blade body (plunged tip-first into the ground)
+    const bladeMain = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.35, 0.11), crimsonMetal);
+    bladeMain.position.y = 1.05;
+    bladeMain.castShadow = true;
+    swordPivot.add(bladeMain);
+
+    // Inner steel fuller & bevel edges along blade
+    const edgeLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.28, 0.06), darkSteel);
+    edgeLeft.position.set(-0.23, 1.02, 0);
+    swordPivot.add(edgeLeft);
+    const edgeRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.28, 0.06), darkSteel);
+    edgeRight.position.set(0.23, 1.02, 0);
+    swordPivot.add(edgeRight);
+
+    // Subtle glowing rune line down the blade spine
+    const runeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.78, 0.13), coreGlowMat);
+    runeStrip.position.y = 1.12;
+    swordPivot.add(runeStrip);
+
+    // Ornate Circular Energy Ring Core (centerpiece silhouette like the reference!)
+    const ringHousing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.125, 14, 36), crimsonMetal);
+    ringHousing.position.y = 2.66;
+    ringHousing.castShadow = true;
+    swordPivot.add(ringHousing);
+
+    const ringGoldRim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.042, 10, 32), goldAccent);
+    ringGoldRim.position.y = 2.66;
+    swordPivot.add(ringGoldRim);
+
+    const ringEnergy = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.036, 10, 32), coreGlowMat);
+    ringEnergy.position.y = 2.66;
+    swordPivot.add(ringEnergy);
+    this.titleSwordCore = ringEnergy;
+
+    // Sculpted side wing flanges flanking the circular ring
+    const wingGeo = new THREE.BoxGeometry(0.16, 0.92, 0.14);
+    const leftWing = new THREE.Mesh(wingGeo, crimsonMetal);
+    leftWing.position.set(-0.58, 2.34, 0);
+    leftWing.rotation.z = -0.22;
+    swordPivot.add(leftWing);
+
+    const rightWing = new THREE.Mesh(wingGeo, crimsonMetal);
+    rightWing.position.set(0.58, 2.34, 0);
+    rightWing.rotation.z = 0.22;
+    swordPivot.add(rightWing);
+
+    // Upper angled hilt arm & wrapped grip rising above the circular core
+    const hiltStem = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 1.18, 10), darkSteel);
+    hiltStem.position.set(-0.08, 3.68, 0);
+    hiltStem.rotation.z = 0.12;
+    hiltStem.castShadow = true;
+    swordPivot.add(hiltStem);
+
+    const hiltGuardBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.02, 0.14), crimsonMetal);
+    hiltGuardBar.position.set(0.06, 3.55, 0);
+    hiltGuardBar.rotation.z = 0.16;
+    swordPivot.add(hiltGuardBar);
+
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), goldAccent);
+    pommel.position.set(-0.16, 4.30, 0);
+    swordPivot.add(pommel);
+
+    group.add(swordPivot);
+
+    // Warm golden-hour backlit halo light behind the circular sword core
+    const backHaloLight = new THREE.PointLight(0xffbe55, 1.9, 16, 1.6);
+    backHaloLight.position.set(0.6, 2.8, -1.6);
+    group.add(backHaloLight);
+    this.titleHaloLight = backHaloLight;
+
+    // Floating warm golden-hour sunlight dust motes drifting across the meadow
+    this.titleSunMotes = [];
+    const moteGeo = new THREE.SphereGeometry(0.055, 6, 6);
+    for (let i = 0; i < 48; i++) {
+      const moteMat = new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? 0xfff5c2 : 0xffcb66,
+        transparent: true,
+        opacity: 0.45 + Math.random() * 0.45,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const mote = new THREE.Mesh(moteGeo, moteMat);
+      const bx = (Math.random() - 0.5) * 14;
+      const by = 0.4 + Math.random() * 5.2;
+      const bz = (Math.random() - 0.5) * 10;
+      mote.position.set(bx, by, bz);
+      const s = 0.55 + Math.random() * 1.15;
+      mote.scale.setScalar(s);
+      mote.userData = {
+        bx,
+        by,
+        bz,
+        speed: 0.25 + Math.random() * 0.45,
+        phase: Math.random() * Math.PI * 2,
+        driftX: 0.35 + Math.random() * 0.65
+      };
+      group.add(mote);
+      this.titleSunMotes.push(mote);
+    }
+
+    this.titleSwordGroup = group;
+    this.scene.add(group);
+  }
+
+  setTitleBackdropVisible(visible) {
+    if (this.titleSwordGroup) {
+      this.titleSwordGroup.visible = !!visible;
+    }
+  }
+
+  updateTitleBackdrop(dt) {
+    if (!this.titleSwordGroup || !this.titleSwordGroup.visible) return;
+    const t = this.elapsed;
+    if (this.titleSwordCore && this.titleSwordCore.material) {
+      this.titleSwordCore.material.emissiveIntensity = 1.45 + Math.sin(t * 2.2) * 0.32;
+    }
+    if (this.titleHaloLight) {
+      this.titleHaloLight.intensity = 1.75 + Math.sin(t * 1.8) * 0.35;
+    }
+    if (this.titleGrassBlades) {
+      for (let i = 0; i < this.titleGrassBlades.length; i++) {
+        const b = this.titleGrassBlades[i];
+        b.rotation.z = b.userData.baseRotZ + Math.sin(t * 2.1 + b.userData.phase) * 0.08;
+      }
+    }
+    for (let i = 0; i < this.titleSunMotes.length; i++) {
+      const m = this.titleSunMotes[i];
+      const u = m.userData;
+      m.position.x = u.bx + Math.sin(t * u.speed + u.phase) * u.driftX;
+      m.position.y = 0.35 + ((u.by + t * u.speed * 0.55) % 5.4);
+      m.position.z = u.bz + Math.cos(t * u.speed * 0.8 + u.phase) * 0.45;
+      m.material.opacity = 0.32 + 0.52 * (0.5 + 0.5 * Math.sin(t * 1.9 + u.phase));
+    }
+  }
+
+  // ============================================================
   // FIGHTER CREATION & MATCH LIFECYCLE
   // ============================================================
   createFighter(charId, spawnPos, yaw, isLocal) {
@@ -318,6 +572,83 @@ class AnimeArenaGame {
     this.remotePlayer = null;
   }
 
+  hideLoadingOverlayImmediate() {
+    if (this._loadingRafId) {
+      cancelAnimationFrame(this._loadingRafId);
+      this._loadingRafId = null;
+    }
+    if (this._loadingFadeTimeout) {
+      clearTimeout(this._loadingFadeTimeout);
+      this._loadingFadeTimeout = null;
+    }
+    const overlay = document.getElementById('loading-overlay');
+    if (overlay) {
+      overlay.classList.add('hidden');
+      overlay.classList.remove('fade-out');
+    }
+  }
+
+  showLoadingTransition(p1Cfg, p2Cfg, arenaId, bannerText, bannerColor) {
+    this.hideLoadingOverlayImmediate();
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay) {
+      this.showSkillBanner(bannerText, bannerColor);
+      return;
+    }
+
+    const arenaMeta = window.AnimeArena.ARENAS[arenaId] || { name: 'Đấu Trường Đa Vũ Trụ' };
+    const p1NameEl = document.getElementById('load-p1-name');
+    const p1SeriesEl = document.getElementById('load-p1-series');
+    const p2NameEl = document.getElementById('load-p2-name');
+    const p2SeriesEl = document.getElementById('load-p2-series');
+    const arenaNameEl = document.getElementById('load-arena-name');
+    const tipEl = document.getElementById('load-tip-text');
+    const pctEl = document.getElementById('load-pct-text');
+    const fillEl = document.getElementById('load-bar-fill');
+
+    if (p1NameEl) p1NameEl.textContent = p1Cfg ? p1Cfg.name : 'Player 1';
+    if (p1SeriesEl) p1SeriesEl.textContent = p1Cfg ? (p1Cfg.seriesTag || 'FIGHTER') : 'FIGHTER';
+    if (p2NameEl) p2NameEl.textContent = p2Cfg ? p2Cfg.name : 'Opponent';
+    if (p2SeriesEl) p2SeriesEl.textContent = p2Cfg ? (p2Cfg.seriesTag || 'OPPONENT') : 'OPPONENT';
+    if (arenaNameEl) arenaNameEl.textContent = arenaMeta.name;
+    if (tipEl) {
+      tipEl.textContent = LOADING_TIPS[this._loadingTipIndex % LOADING_TIPS.length];
+      this._loadingTipIndex += 1;
+    }
+    if (fillEl) fillEl.style.width = '0%';
+    if (pctEl) pctEl.textContent = '0%';
+
+    overlay.classList.remove('hidden', 'fade-out');
+
+    const durationMs = 1250;
+    let startTs = null;
+    const step = (now) => {
+      if (startTs === null) startTs = now;
+      const t = Math.max(0, Math.min(1, (now - startTs) / durationMs));
+      // Smooth anime ease-out curve for crisp loading progress
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      const pct = Math.max(0, Math.min(100, Math.round(eased * 100)));
+      if (fillEl) fillEl.style.width = `${pct}%`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+
+      if (t < 1) {
+        this._loadingRafId = requestAnimationFrame(step);
+      } else {
+        this._loadingRafId = null;
+        overlay.classList.add('fade-out');
+        this._loadingFadeTimeout = setTimeout(() => {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('fade-out');
+          this._loadingFadeTimeout = null;
+          if (this.inMatch) {
+            this.showSkillBanner(bannerText, bannerColor);
+          }
+        }, 320);
+      }
+    };
+    this._loadingRafId = requestAnimationFrame(step);
+  }
+
   startMatch(mode, p1Char, p2Char, arenaId) {
     window.AnimeArena.sound.play('transform');
     this.mode = mode;
@@ -328,6 +659,18 @@ class AnimeArenaGame {
     this.matchTimer = 180;
     this.dummyTotalDmg = 0;
     this.dummyMaxHit = 0;
+    this.p1HpTrailPct = 100;
+    this.p2HpTrailPct = 100;
+    this.p1TrailDelay = 0;
+    this.p2TrailDelay = 0;
+    this._lastP1HpPct = 100;
+    this._lastP2HpPct = 100;
+
+    // Hide Title Screen, Modals & Planted Hero Sword immediately
+    this.closeMenuPanels();
+    this.setTitleBackdropVisible(false);
+    document.getElementById('menu-overlay').classList.add('hidden');
+    document.getElementById('ko-overlay').classList.add('hidden');
 
     this.combat.clear();
     this.clearFighters();
@@ -353,35 +696,50 @@ class AnimeArenaGame {
     this.camOffsetYaw = 0;
     this.camPitch = 0.26;
 
-    // Show HUD, hide Menu
-    document.getElementById('menu-overlay').classList.add('hidden');
-    document.getElementById('ko-overlay').classList.add('hidden');
+    // Reset Red Acrylic HP trails immediately
+    const p1Trail = document.getElementById('p1-hp-trail');
+    const p2Trail = document.getElementById('p2-hp-trail');
+    if (p1Trail) p1Trail.style.width = '100%';
+    if (p2Trail) p2Trail.style.width = '100%';
+
+    // Show HUD underneath Loading VS Screen
     document.getElementById('hud').classList.remove('hidden');
 
     this.buildSkillBarHUD();
     this.updateHUDNames();
     this.updateCameraBadge();
+    this.updateRageOrbHUD(this.localPlayer);
     const dummyPanel = document.getElementById('dummy-stats-pill');
-    if (dummyPanel) dummyPanel.classList.toggle('hidden', mode !== 'training');
-    this.showSkillBanner(mode === 'training' ? 'CHẾ ĐỘ TẬP LUYỆN — ĐÁNH NGƯỜI RƠM!' : 'BẮT ĐẦU TRẬN ĐẤU!', mode === 'training' ? '#4ade80' : '#38bdf8');
+    if (dummyPanel) {
+      dummyPanel.classList.toggle('hidden', mode !== 'training');
+      dummyPanel.textContent = 'Tổng DMG: 0 | Max Hit: 0';
+    }
+
+    const bannerText = mode === 'training' ? 'CHẾ ĐỘ TẬP LUYỆN — ĐÁNH NGƯỜI RƠM!' : 'BẮT ĐẦU TRẬN ĐẤU!';
+    const bannerColor = mode === 'training' ? '#4ade80' : '#38bdf8';
+    this.showLoadingTransition(this.localPlayer.config, this.remotePlayer.config, arenaId, bannerText, bannerColor);
   }
 
   recordDummyDamage(dmg) {
     this.dummyTotalDmg += dmg;
     if (dmg > this.dummyMaxHit) this.dummyMaxHit = dmg;
     const el = document.getElementById('dummy-stats-pill');
-    if (el) el.textContent = `🎯 Tổng DMG: ${this.dummyTotalDmg} | Đòn mạnh nhất: ${this.dummyMaxHit}`;
+    if (el) el.textContent = `Tổng DMG: ${this.dummyTotalDmg} | Max Hit: ${this.dummyMaxHit}`;
   }
 
   returnToMenu() {
     this.inMatch = false;
     this.matchOver = false;
     this.hitstopTimer = 0;
+    this.hudChargeHeld = false;
+    this.hideLoadingOverlayImmediate();
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
     this.combat.clear();
     this.clearFighters();
+    this.setTitleBackdropVisible(true);
+    this.closeMenuPanels();
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('ko-overlay').classList.add('hidden');
     document.getElementById('menu-overlay').classList.remove('hidden');
@@ -435,6 +793,11 @@ class AnimeArenaGame {
       const code = e.code;
       this.keys[code] = true;
 
+      if (code === 'Escape' && !this.inMatch) {
+        this.closeMenuPanels();
+        return;
+      }
+
       if (!this.inMatch || this.matchOver) return;
 
       // Skills 1 - 6 (Numbers 1..6 and Numpad 1..6)
@@ -464,6 +827,11 @@ class AnimeArenaGame {
 
     // Mouse: Left Click (M1) on canvas = Basic Attack [5], Right Click drag = Free 360 Camera Orbit
     this.canvas.addEventListener('mousedown', (e) => {
+      if (code === 'Escape' && !this.inMatch) {
+        this.closeMenuPanels();
+        return;
+      }
+
       if (!this.inMatch || this.matchOver) return;
       if (e.button === 0) {
         this.useLocalSkill(5);
@@ -510,7 +878,7 @@ class AnimeArenaGame {
       this.pointerLocked = document.pointerLockElement === this.canvas;
       const btn = document.getElementById('btn-lock-mouse');
       if (btn) {
-        btn.textContent = this.pointerLocked ? '🔓 Mở Khóa Chuột (ESC)' : '🖱️ Khóa Chuột 360° (L)';
+        btn.textContent = this.pointerLocked ? 'Mở Chuột [ESC]' : '360° [L]';
       }
     });
   }
@@ -539,12 +907,14 @@ class AnimeArenaGame {
     this.camOffsetYaw = 0;
     window.AnimeArena.sound.play('ui');
     this.updateCameraBadge();
+    const camSel = document.getElementById('opt-cam-select');
+    if (camSel) camSel.value = String(this.camModeIndex);
     this.showToast(`Góc quay [R]: ${CAMERA_MODES[this.camModeIndex].label}`, '#38bdf8');
   }
 
   updateCameraBadge() {
     const el = document.getElementById('hud-cam-mode');
-    if (el) el.textContent = `🎥 [R] ${CAMERA_MODES[this.camModeIndex].label}`;
+    if (el) el.textContent = `[R] ${CAMERA_MODES[this.camModeIndex].label}`;
   }
 
   useLocalSkill(slotIndex) {
@@ -786,11 +1156,14 @@ class AnimeArenaGame {
 
   updateCamera(dt) {
     if (!this.inMatch || !this.localPlayer) {
-      // Sweeping cinematic menu preview orbit around selected arena
-      this.previewAngle += dt * 0.14;
-      const r = 46;
-      this.camera.position.set(Math.sin(this.previewAngle) * r, 22, Math.cos(this.previewAngle) * r);
-      this.camera.lookAt(0, 7, -14);
+      // Sweeping cinematic low golden-hour camera framing the planted Hero Sword on center-right
+      // while the left-aligned AAA Title Menu floats cleanly over open sunlit meadow & sky!
+      this.previewAngle += dt * 0.24;
+      const swayX = Math.sin(this.previewAngle) * 1.35;
+      const swayY = Math.sin(this.previewAngle * 0.7) * 0.22;
+      const swayZ = Math.cos(this.previewAngle * 0.85) * 0.75;
+      this.camera.position.set(-2.0 + swayX, 2.55 + swayY, 12.1 + swayZ);
+      this.camera.lookAt(1.05, 2.35, 1.15);
       return;
     }
 
@@ -990,93 +1363,207 @@ class AnimeArenaGame {
   }
 
   // ============================================================
-  // HUD & FLOATING DAMAGE POPUPS
+  // HUD, CIRCULAR SKILL WHEEL (CUSTOM SVG ICONS) & RAGE ORB
   // ============================================================
+  getSkillSvgIcon(skill, slotIndex) {
+    const sk = skill || {};
+    const id = String(sk.id || '').toLowerCase();
+    const type = String(sk.type || '').toLowerCase();
+    const key = String(sk.icon || '').toLowerCase();
+
+    // High-specificity thematic overrides for iconic anime abilities
+    if (key === 'charge') {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.2 3.2 5.2 5.4 5.2 9.4A5.2 5.2 0 0 1 12 17.2a5.2 5.2 0 0 1-5.2-5.3c0-1.9.8-3.6 2-5-.1 1.7.8 2.8 2 3.1-.7-2.6 0-5.2 1.2-7.5z" fill="currentColor" fill-opacity="0.26"/><path d="M7.5 19.8h9M9.5 22h5"/></svg>';
+    }
+    if (id.includes('enkidu') || id.includes('chain') || type.includes('chain') || type.includes('enkidu')) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="13" width="8" height="4.5" rx="2.2" transform="rotate(-45 7 15.2)"/><rect x="13" y="6.5" width="8" height="4.5" rx="2.2" transform="rotate(-45 17 8.8)"/><path d="M9.5 14.5l5-5"/><path d="M18.5 3.5l2 2-2.5 2.5" fill="currentColor" fill-opacity="0.3"/></svg>';
+    }
+    if (id.includes('gates') || id.includes('pinpoint') || id.includes('rapid_fire') || id.includes('royal_volley')) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="7" r="3" fill="currentColor" fill-opacity="0.22"/><circle cx="6.5" cy="17" r="3" fill="currentColor" fill-opacity="0.22"/><path d="M9.5 7h11.5M18 4.5l3 2.5-3 2.5M9.5 17h11.5M18 14.5l3 2.5-3 2.5M11 12h9.5"/></svg>';
+    }
+    if (id.includes('arise') || id.includes('army') || id.includes('summon') || id.includes('monarch') && key === 'clones') {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l1.8-9 4.2 4 2-6 2 6 4.2-4L20 17z" fill="currentColor" fill-opacity="0.26"/><path d="M5 20h14"/><circle cx="12" cy="4.2" r="1.1" fill="currentColor"/></svg>';
+    }
+    if (id.includes('thunder') || id.includes('kaminari') || id.includes('lightning') || type.includes('lightning')) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2L4.5 13.5h6.5L9.5 22l10-12h-6.5L13.5 2z" fill="currentColor" fill-opacity="0.3"/></svg>';
+    }
+    if (id.includes('rasenshuriken') || id.includes('shuriken')) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.2l2.4 6.6 6.8 1.2-5.4 4.2 1.6 6.8-5.4-4-5.4 4 1.6-6.8-5.4-4.2 6.8-1.2z" fill="currentColor" fill-opacity="0.22"/><circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.45"/></svg>';
+    }
+
+    const icons = {
+      beam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="3.2" fill="currentColor" fill-opacity="0.35"/><path d="M8.8 12H21.5M14.5 7.2L21.5 12l-7 4.8"/><path d="M9.5 8.5l4-2M9.5 15.5l4 2" opacity="0.65"/></svg>',
+      fist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12.2V8.2a1.8 1.8 0 0 1 3.6 0v2M10.1 7.4a1.8 1.8 0 0 1 3.6 0v3.2M13.7 8.4a1.8 1.8 0 0 1 3.6 0v4.8a5.8 5.8 0 0 1-5.8 5.8h-1.4a5.4 5.4 0 0 1-5.4-5.4v-2.4a1.8 1.8 0 0 1 1.8-1.8z" fill="currentColor" fill-opacity="0.22"/><path d="M18.5 5.5l2-1.5M19.5 10l2.2-.3"/></svg>',
+      dragon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 18.5C5.5 12 10 7.2 19 5c-2.2 4.4-1.4 7.8 1.8 10.2-5.8-.2-10.2 1.8-17.3 3.3z" fill="currentColor" fill-opacity="0.25"/><path d="M12.5 9.5l3.5-1.2M7.5 15c2.2-1.4 4.8-2 8-1.8"/><circle cx="15.2" cy="9.6" r="1.1" fill="currentColor"/></svg>',
+      orb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5" fill="currentColor" fill-opacity="0.2"/><path d="M7.2 11.5a4.8 4.8 0 0 1 9.1-1.6M16.8 12.5a4.8 4.8 0 0 1-9.1 1.6"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>',
+      wind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h11.5a2.8 2.8 0 1 0-2.6-3.8"/><path d="M3 14h15a2.8 2.8 0 1 1-2.6 3.8"/><path d="M3 19h8.5"/></svg>',
+      teleport: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5L4.5 13.5h6.5L9.8 21.5 19.5 10.5H13l0-8z" fill="currentColor" fill-opacity="0.28"/></svg>',
+      barrage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5m0 0l8-8-2.2 5.2L9 12z" fill="currentColor" fill-opacity="0.25"/><path d="M5 10l4-4 3 1M13 19l5-5 1-3"/><circle cx="18.5" cy="14" r="1.4" fill="currentColor"/></svg>',
+      slash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 19.5C8.5 16.5 14.8 10.4 20.5 3.5"/><path d="M7.5 20.5C12.2 16.8 16.6 12.6 20.5 8.5" opacity="0.62"/><path d="M16.5 4.2l4-.7-.7 4"/></svg>',
+      dagger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l5.5-5.5M9.5 14.5L20 4l-3.2 8.2-4.6 4.6z" fill="currentColor" fill-opacity="0.28"/><path d="M7.2 12.2l4.6 4.6"/></svg>',
+      sword: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.8 3.2l-9.2 10.4-3.4-3.4-1.8 1.8 3.2 3.2-4.8 4.8 1.8 1.8 4.8-4.8 3.2 3.2 1.8-1.8-3.4-3.4 9.2-10.4z" fill="currentColor" fill-opacity="0.24"/></svg>',
+      clones: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6.2" r="2.4" fill="currentColor" fill-opacity="0.3"/><path d="M8.2 19.2v-4.6a3.8 3.8 0 0 1 7.6 0v4.6"/><circle cx="5.4" cy="9.2" r="1.9" opacity="0.65"/><circle cx="18.6" cy="9.2" r="1.9" opacity="0.65"/><path d="M3 18.2v-2.4a2.6 2.6 0 0 1 3.4-2.4M21 18.2v-2.4a2.6 2.6 0 0 0-3.4-2.4" opacity="0.65"/></svg>',
+      domain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,2.2 20.6,7.1 20.6,16.9 12,21.8 3.4,16.9 3.4,7.1" fill="currentColor" fill-opacity="0.16"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+      gravity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.8" fill="currentColor" fill-opacity="0.32"/><circle cx="12" cy="12" r="8.6" stroke-dasharray="3.2 2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+      shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l8 3v6.2c0 4.9-3.4 8.3-8 9.8-4.6-1.5-8-4.9-8-9.8V5.8l8-3z" fill="currentColor" fill-opacity="0.24"/><path d="M12 6.8v10.2M8.2 10.6h7.6" opacity="0.72"/></svg>',
+      ultimate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.3 6.2 6.5.8-5 4.2 1.5 6.4L12 16.3 6.7 19.6l1.5-6.4-5-4.2 6.5-.8z" fill="currentColor" fill-opacity="0.32"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>'
+    };
+
+    if (icons[key]) return icons[key];
+    if (slotIndex === 6) return icons.ultimate;
+    if (slotIndex === 5) return icons.fist;
+    return icons.ultimate;
+  }
+
   buildSkillBarHUD() {
     const bar = document.getElementById('skill-bar');
+    if (!bar || !this.localPlayer) return;
     bar.innerHTML = '';
-    const form = window.AnimeArena.getFighterFormData(this.localPlayer.charId, this.localPlayer.formIndex);
-    const skills = form.skills;
-    const icons = window.AnimeArena.SKILL_ICONS_SVG;
 
+    const form = window.AnimeArena.getFighterFormData(this.localPlayer.charId, this.localPlayer.formIndex);
+    const skills = (form.skills || []).slice().sort((a, b) => a.slot - b.slot);
+
+    // Strictly clockwise radial slots: 1 (12h) -> 2 (2h) -> 3 (4h) -> 4 (6h) -> 5/M1 (8h) -> 6 Ult (10h)
     skills.forEach((sk) => {
       const btn = document.createElement('button');
-      btn.className = `skill-slot ${sk.slot === 6 ? 'ultimate-slot' : ''} ${sk.slot === 5 ? 'attack-slot' : ''}`;
-      btn.dataset.slot = sk.slot;
-      btn.style.setProperty('--sk-color', sk.color);
+      btn.type = 'button';
+      btn.className = `wheel-slot wheel-pos-${sk.slot} ${sk.slot === 6 ? 'ultimate-slot' : ''} ${sk.slot === 5 ? 'attack-slot' : ''}`;
+      btn.dataset.slot = String(sk.slot);
+      btn.style.setProperty('--sk-color', sk.color || '#38bdf8');
       btn.title = `[${sk.key}] ${sk.name} — ${sk.desc} (Năng lượng: ${sk.energyCost})`;
+      const badgeKey = sk.slot === 5 ? 'M1' : sk.key;
       btn.innerHTML = `
-        <span class="skill-key">${sk.key}</span>
-        <div class="skill-icon">${icons[sk.icon] || icons.ultimate}</div>
-        <div class="skill-name">${sk.shortName}</div>
-        ${sk.energyCost > 0 ? `<span class="skill-cost">${sk.energyCost}</span>` : '<span class="skill-cost free">M1</span>'}
-        <div class="skill-cd-overlay"><span class="skill-cd-text"></span></div>
+        <span class="key-badge">${badgeKey}</span>
+        <span class="skill-svg-icon">${this.getSkillSvgIcon(sk, sk.slot)}</span>
+        <span class="cost-badge ${sk.energyCost > 0 ? '' : 'free'}">${sk.energyCost > 0 ? sk.energyCost : 'M1'}</span>
+        <span class="wheel-tooltip">[${sk.key}] ${sk.shortName}</span>
+        <span class="cd-mask"><span class="cd-text"></span></span>
       `;
-      btn.addEventListener('mousedown', (e) => {
+      btn.addEventListener('mousedown', (e) => e.stopPropagation());
+      btn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.useLocalSkill(sk.slot);
       });
       bar.appendChild(btn);
     });
 
-    // Dedicated clickable [F] Button for Goku/Luffy/Naruto Evolution OR Jin-Woo Igris & Beru Summon!
-    if (this.localPlayer.config.forms && this.localPlayer.config.forms.length > 1) {
-      const nextIdx = this.localPlayer.formIndex + 1;
-      const nextForm = this.localPlayer.config.forms[nextIdx];
-      const fBtn = document.createElement('button');
-      fBtn.id = 'btn-transform-f';
-      fBtn.className = 'skill-slot transform-slot';
-      fBtn.style.setProperty('--sk-color', nextForm ? nextForm.auraColor : '#fde047');
-      fBtn.innerHTML = `
-        <span class="skill-key">F</span>
-        <div class="skill-icon">${icons.ultimate}</div>
-        <div class="skill-name">${nextForm ? nextForm.badge.split(' ')[0] + ' ' + (nextForm.badge.split(' ')[1] || '') : 'MAX FORM'}</div>
-        <span class="skill-cost">${nextForm ? '50' : 'MAX'}</span>
-      `;
-      fBtn.title = nextForm
-        ? `[F] Biến hình lên ${nextForm.name} (Cần 50 năng lượng, +10% sức mạnh & 4 chiêu biểu tượng mới!)`
-        : 'Đã đạt hình thái tối thượng cao nhất!';
-      fBtn.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-        this.combat.transformFighter(this.localPlayer, false);
-      });
-      bar.appendChild(fBtn);
-    } else if (this.localPlayer.config.fAbility === 'summon_shadow_commander') {
-      const fBtn = document.createElement('button');
-      fBtn.id = 'btn-transform-f';
-      fBtn.className = 'skill-slot transform-slot';
-      fBtn.style.setProperty('--sk-color', '#a855f7');
-      fBtn.innerHTML = `
-        <span class="skill-key">F</span>
-        <div class="skill-icon">${icons.clones}</div>
-        <div class="skill-name">Igris / Beru</div>
-        <span class="skill-cost">50</span>
-      `;
-      fBtn.title = '[F] TRỖI DẬY! Triệu hồi Bóng Tướng IGRIS hoặc BERU (Cần 50 năng lượng)';
-      fBtn.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-        this.combat.transformFighter(this.localPlayer, false);
-      });
-      bar.appendChild(fBtn);
-    }
-
-    // Dedicated press-and-hold [G] Vận Công (Charge Energy) button!
+    // Center Hub Button: Press-and-Hold [G] Vận Công (Charge Ki / Energy)
     const gBtn = document.createElement('button');
+    gBtn.type = 'button';
     gBtn.id = 'btn-charge-g';
-    gBtn.className = 'skill-slot charge-slot';
+    gBtn.className = 'wheel-slot wheel-center charge-slot';
     gBtn.style.setProperty('--sk-color', '#38bdf8');
-    gBtn.title = 'Giữ phím [G] hoặc giữ nút này để Vận Công hồi Năng Lượng siêu nhanh (+36/giây)!';
+    gBtn.title = 'Giữ phím [G] hoặc giữ nút tâm để Vận Công hồi Năng Lượng siêu nhanh (+36/giây)!';
     gBtn.innerHTML = `
-      <span class="skill-key">G</span>
-      <div class="skill-icon">${icons.orb}</div>
-      <div class="skill-name">Vận Công</div>
-      <span class="skill-cost free">+EN</span>
+      <span class="key-badge">G</span>
+      <span class="skill-svg-icon">${this.getSkillSvgIcon({ icon: 'charge' }, 0)}</span>
+      <span class="cost-badge free">+EN</span>
+      <span class="wheel-tooltip">[G] Vận Công (+EN)</span>
     `;
     const stopCharge = () => { this.hudChargeHeld = false; };
-    gBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); this.hudChargeHeld = true; });
-    gBtn.addEventListener('mouseup', stopCharge);
-    gBtn.addEventListener('mouseleave', stopCharge);
+    gBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+    gBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.hudChargeHeld = true;
+    });
+    gBtn.addEventListener('pointerup', stopCharge);
+    gBtn.addEventListener('pointerleave', stopCharge);
+    gBtn.addEventListener('pointercancel', stopCharge);
     bar.appendChild(gBtn);
+
+    this.updateRageOrbHUD(this.localPlayer);
+    this.updateSkillCooldownHUD(this.localPlayer);
+  }
+
+  updateSkillCooldownHUD(p1) {
+    if (!p1) return;
+    const activeForm = window.AnimeArena.getFighterFormData(p1.charId, p1.formIndex);
+    const slots = document.querySelectorAll('#skill-bar .wheel-slot[data-slot]');
+    slots.forEach((btn) => {
+      const s = Number(btn.dataset.slot);
+      const sk = activeForm.skills[s - 1];
+      if (!sk) return;
+      const cd = p1.cooldowns[s] || 0;
+      const cdText = btn.querySelector('.cd-text');
+      const noEnergy = p1.energy < sk.energyCost;
+
+      btn.classList.toggle('no-en', noEnergy && cd <= 0);
+      btn.classList.toggle('no-energy', noEnergy && cd <= 0);
+      if (cd > 0) {
+        if (cdText) cdText.textContent = cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1);
+        btn.classList.add('on-cd');
+      } else {
+        if (cdText) cdText.textContent = '';
+        btn.classList.remove('on-cd');
+      }
+    });
+
+    const gBtn = document.getElementById('btn-charge-g');
+    if (gBtn) {
+      gBtn.classList.toggle('is-charging', !!p1.charging);
+    }
+  }
+
+  updateRageOrbHUD(p1) {
+    if (!p1) return;
+    const orbBtn = document.getElementById('rage-orb-btn');
+    const ringEl = document.getElementById('rage-ring-progress');
+    const labelEl = document.getElementById('rage-form-label');
+    const pctEl = document.getElementById('rage-pct-text');
+    if (!orbBtn) return;
+
+    const RING_C = 314.16;
+    let hasNextForm = false;
+    let isMaxed = false;
+    let progress = 0;
+    let isReady = false;
+    let label = 'AWAKEN';
+    let pctText = `${Math.min(50, Math.floor(p1.energy))} / 50`;
+    let titleText = '[F] Biến Hình / Thức Tỉnh (Cần 50 EN)';
+
+    if (p1.config.forms && p1.config.forms.length > 1) {
+      const nextIdx = p1.formIndex + 1;
+      const nextForm = p1.config.forms[nextIdx];
+      hasNextForm = !!nextForm;
+      isMaxed = !hasNextForm;
+      progress = isMaxed ? 1 : Math.max(0, Math.min(1, p1.energy / 50));
+      isReady = hasNextForm && p1.energy >= 50;
+      if (nextForm) {
+        const cleanBadge = String(nextForm.badge || nextForm.name || 'EVOLVE').replace(/\s*\(.*?\)\s*/g, '').trim();
+        label = cleanBadge.length > 11 ? cleanBadge.split(' ')[0] : cleanBadge;
+        pctText = isReady ? 'READY!' : `${Math.min(50, Math.floor(p1.energy))} / 50`;
+        titleText = `[F] Biến hình lên ${nextForm.name} (Cần 50 EN)`;
+      } else {
+        label = 'MAX FORM';
+        pctText = 'MAX';
+        titleText = 'Đã đạt hình thái tối thượng cao nhất!';
+      }
+    } else if (p1.config.fAbility === 'summon_shadow_commander') {
+      hasNextForm = true;
+      isMaxed = false;
+      progress = Math.max(0, Math.min(1, p1.energy / 50));
+      isReady = p1.energy >= 50;
+      label = 'IGRIS/BERU';
+      pctText = isReady ? 'READY!' : `${Math.min(50, Math.floor(p1.energy))} / 50`;
+      titleText = '[F] Triệu hồi Bóng Tướng IGRIS / BERU (Cần 50 EN)';
+    } else {
+      hasNextForm = false;
+      isMaxed = true;
+      progress = Math.max(0, Math.min(1, p1.energy / Math.max(1, p1.maxEnergy)));
+      isReady = false;
+      label = 'MAX FORM';
+      pctText = `${Math.floor(p1.energy)}%`;
+      titleText = `${p1.config.name} đang ở trạng thái tối đa`;
+    }
+
+    if (ringEl) {
+      ringEl.style.strokeDashoffset = (RING_C * (1 - progress)).toFixed(2);
+    }
+    if (labelEl) labelEl.textContent = label;
+    if (pctEl) pctEl.textContent = pctText;
+    orbBtn.title = titleText;
+    orbBtn.classList.toggle('rage-ready', isReady);
+    orbBtn.classList.toggle('rage-max', isMaxed);
   }
 
   updateHUDNames() {
@@ -1092,8 +1579,9 @@ class AnimeArenaGame {
       : (this.remotePlayer.config.forms ? f2.badge : this.remotePlayer.config.seriesTag);
   }
 
-  updateHUD(dt) {
+  updateHUD(dt, dtVisual) {
     if (!this.inMatch || !this.localPlayer || !this.remotePlayer) return;
+    const dtVis = typeof dtVisual === 'number' ? dtVisual : dt;
 
     if (this.mode === 'training') {
       document.getElementById('hud-timer').textContent = '∞ TEST';
@@ -1112,12 +1600,40 @@ class AnimeArenaGame {
     const p1 = this.localPlayer;
     const p2 = this.remotePlayer;
 
-    document.getElementById('p1-hp-bar').style.width = `${(p1.hp / p1.maxHp) * 100}%`;
+    const p1Pct = Math.max(0, Math.min(100, (p1.hp / p1.maxHp) * 100));
+    const p2Pct = Math.max(0, Math.min(100, (p2.hp / p2.maxHp) * 100));
+
+    // Delayed white-gold chip-damage trail behind Red Acrylic HP fills
+    if (p1Pct < this._lastP1HpPct - 0.05) this.p1TrailDelay = 0.28;
+    if (p1Pct >= this.p1HpTrailPct) {
+      this.p1HpTrailPct = p1Pct;
+    } else if (this.p1TrailDelay > 0) {
+      this.p1TrailDelay = Math.max(0, this.p1TrailDelay - dtVis);
+    } else {
+      this.p1HpTrailPct = Math.max(p1Pct, this.p1HpTrailPct - dtVis * 34);
+    }
+    this._lastP1HpPct = p1Pct;
+
+    if (p2Pct < this._lastP2HpPct - 0.05) this.p2TrailDelay = 0.28;
+    if (p2Pct >= this.p2HpTrailPct) {
+      this.p2HpTrailPct = p2Pct;
+    } else if (this.p2TrailDelay > 0) {
+      this.p2TrailDelay = Math.max(0, this.p2TrailDelay - dtVis);
+    } else {
+      this.p2HpTrailPct = Math.max(p2Pct, this.p2HpTrailPct - dtVis * 34);
+    }
+    this._lastP2HpPct = p2Pct;
+
+    document.getElementById('p1-hp-bar').style.width = `${p1Pct.toFixed(2)}%`;
+    const p1TrailEl = document.getElementById('p1-hp-trail');
+    if (p1TrailEl) p1TrailEl.style.width = `${this.p1HpTrailPct.toFixed(2)}%`;
     document.getElementById('p1-hp-text').textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp}`;
     document.getElementById('p1-en-bar').style.width = `${(p1.energy / p1.maxEnergy) * 100}%`;
     document.getElementById('p1-en-text').textContent = `${Math.floor(p1.energy)} / ${p1.maxEnergy}`;
 
-    document.getElementById('p2-hp-bar').style.width = `${(p2.hp / p2.maxHp) * 100}%`;
+    document.getElementById('p2-hp-bar').style.width = `${p2Pct.toFixed(2)}%`;
+    const p2TrailEl = document.getElementById('p2-hp-trail');
+    if (p2TrailEl) p2TrailEl.style.width = `${this.p2HpTrailPct.toFixed(2)}%`;
     document.getElementById('p2-hp-text').textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp}`;
     document.getElementById('p2-en-bar').style.width = `${(p2.energy / p2.maxEnergy) * 100}%`;
 
@@ -1134,22 +1650,22 @@ class AnimeArenaGame {
     const p1Series = document.getElementById('p1-series');
     const p2Series = document.getElementById('p2-series');
     if (p1.gilgameshImmortalTimer > 0) {
-      p1Series.textContent = `👑 BẤT TỬ & TẤT SÁT: ${p1.gilgameshImmortalTimer.toFixed(1)}s`;
+      p1Series.textContent = `BẤT TỬ & TẤT SÁT: ${p1.gilgameshImmortalTimer.toFixed(1)}s`;
       p1Series.style.background = 'rgba(239,68,68,0.85)';
       p1Series.style.color = '#fef08a';
     } else if (p1.charId === 'goku' && p1.formIndex === 5) {
-      p1Series.textContent = '⚡ ULTRA (NÉ 50% | -2% HP/s)';
+      p1Series.textContent = 'ULTRA (NÉ 50% | -2% HP/s)';
       p1Series.style.background = 'rgba(56,189,248,0.38)';
       p1Series.style.color = '#f8fafc';
     } else {
       p1Series.style.background = '';
       p1Series.style.color = '';
       if (p1.charId === 'gilgamesh') {
-        p1Series.textContent = p1.gilgameshPassiveUsed ? 'FATE/GRAND ORDER' : '👑 HP≤30%: BẤT TỬ 10s';
+        p1Series.textContent = p1.gilgameshPassiveUsed ? 'FATE/GRAND ORDER' : 'HP≤30%: BẤT TỬ 10s';
       }
     }
     if (p2.gilgameshImmortalTimer > 0) {
-      p2Series.textContent = `👑 BẤT TỬ & TẤT SÁT: ${p2.gilgameshImmortalTimer.toFixed(1)}s`;
+      p2Series.textContent = `BẤT TỬ & TẤT SÁT: ${p2.gilgameshImmortalTimer.toFixed(1)}s`;
       p2Series.style.background = 'rgba(239,68,68,0.85)';
       p2Series.style.color = '#fef08a';
     } else {
@@ -1157,44 +1673,9 @@ class AnimeArenaGame {
       p2Series.style.color = '';
     }
 
-    // Skill Cooldowns & Mana States (dynamically read active form skills!)
-    const activeForm = window.AnimeArena.getFighterFormData(p1.charId, p1.formIndex);
-    const slots = document.querySelectorAll('#skill-bar .skill-slot[data-slot]');
-    slots.forEach((btn) => {
-      const s = Number(btn.dataset.slot);
-      const sk = activeForm.skills[s - 1];
-      if (!sk) return;
-      const cd = p1.cooldowns[s];
-      const overlay = btn.querySelector('.skill-cd-overlay');
-      const cdText = btn.querySelector('.skill-cd-text');
-      const noEnergy = p1.energy < sk.energyCost;
-
-      btn.classList.toggle('no-energy', noEnergy && cd <= 0);
-      if (cd > 0) {
-        overlay.style.height = `${Math.min(100, (cd / sk.cooldown) * 100)}%`;
-        cdText.textContent = cd >= 1 ? Math.ceil(cd) : cd.toFixed(1);
-        btn.classList.add('on-cd');
-      } else {
-        overlay.style.height = '0%';
-        cdText.textContent = '';
-        btn.classList.remove('on-cd');
-      }
-    });
-
-    // Pulse [F] Button when >= 50 energy (for Multi-Form OR Jin-Woo Igris/Beru Summon!)
-    const fBtn = document.getElementById('btn-transform-f');
-    if (fBtn) {
-      if (p1.config.forms) {
-        const canEvolve = p1.formIndex < p1.config.forms.length - 1 && p1.energy >= 50;
-        const maxed = p1.formIndex >= p1.config.forms.length - 1;
-        fBtn.classList.toggle('ready-evolve', canEvolve);
-        fBtn.classList.toggle('no-energy', !canEvolve && !maxed);
-      } else if (p1.config.fAbility === 'summon_shadow_commander') {
-        const canSummon = p1.energy >= 50;
-        fBtn.classList.toggle('ready-evolve', canSummon);
-        fBtn.classList.toggle('no-energy', !canSummon);
-      }
-    }
+    // Circular Clockwise Skill Wheel Cooldowns & Bottom-Right Rage/Transform Orb
+    this.updateSkillCooldownHUD(p1);
+    this.updateRageOrbHUD(p1);
   }
 
   spawnDamagePopup(worldPos, text, color) {
@@ -1235,22 +1716,153 @@ class AnimeArenaGame {
   }
 
   // ============================================================
-  // MENU & UI WIRING
+  // MENU, AAA TITLE NAVIGATION, OPTIONS MODAL & UI WIRING
   // ============================================================
+  switchMenuTab(target) {
+    const tabName = target || 'solo';
+    document.querySelectorAll('.mode-tab').forEach((t) => {
+      t.classList.toggle('active', t.dataset.tab === tabName);
+    });
+    const soloPanel = document.getElementById('panel-solo');
+    const trainingPanel = document.getElementById('panel-training');
+    const onlinePanel = document.getElementById('panel-online');
+    if (soloPanel) soloPanel.classList.toggle('hidden', tabName !== 'solo');
+    if (trainingPanel) trainingPanel.classList.toggle('hidden', tabName !== 'training');
+    if (onlinePanel) onlinePanel.classList.toggle('hidden', tabName !== 'online');
+  }
+
+  openMenuPanel(tabName) {
+    window.AnimeArena.sound.play('ui');
+    this.switchMenuTab(tabName || 'solo');
+    const optModal = document.getElementById('options-modal');
+    if (optModal) optModal.classList.add('hidden');
+    const panelModal = document.getElementById('menu-panel-modal');
+    if (panelModal) panelModal.classList.remove('hidden');
+  }
+
+  openOptionsModal() {
+    window.AnimeArena.sound.play('ui');
+    const panelModal = document.getElementById('menu-panel-modal');
+    if (panelModal) panelModal.classList.add('hidden');
+    this.syncOptionsUI();
+    const optModal = document.getElementById('options-modal');
+    if (optModal) optModal.classList.remove('hidden');
+  }
+
+  closeMenuPanels() {
+    const panelModal = document.getElementById('menu-panel-modal');
+    const optModal = document.getElementById('options-modal');
+    if (panelModal) panelModal.classList.add('hidden');
+    if (optModal) optModal.classList.add('hidden');
+  }
+
+  syncAudioUI() {
+    const muted = !!(window.AnimeArena.sound && window.AnimeArena.sound.muted);
+    const hudMute = document.getElementById('btn-mute');
+    if (hudMute) hudMute.textContent = muted ? 'Tắt Tiếng' : 'Âm Thanh';
+    const optMute = document.getElementById('opt-mute-toggle');
+    if (optMute) {
+      optMute.textContent = muted ? 'TẮT' : 'BẬT';
+      optMute.setAttribute('aria-pressed', muted ? 'false' : 'true');
+      optMute.classList.toggle('is-on', !muted);
+      optMute.classList.toggle('is-off', muted);
+    }
+  }
+
+  syncOptionsUI() {
+    this.syncAudioUI();
+    const optBloom = document.getElementById('opt-bloom-toggle');
+    if (optBloom) {
+      optBloom.textContent = this.bloomEnabled ? 'BẬT' : 'TẮT';
+      optBloom.setAttribute('aria-pressed', this.bloomEnabled ? 'true' : 'false');
+      optBloom.classList.toggle('is-on', this.bloomEnabled);
+      optBloom.classList.toggle('is-off', !this.bloomEnabled);
+    }
+    const camSel = document.getElementById('opt-cam-select');
+    if (camSel) {
+      camSel.value = String(this.camModeIndex);
+    }
+  }
+
   bindUI() {
     this.renderCharacterGrids();
     this.renderArenaGrid();
+    this.syncOptionsUI();
 
-    // Tab switches (Solo vs Online Room)
+    // AAA Title Screen Left Navigation
+    const navPlay = document.getElementById('nav-play');
+    const navTraining = document.getElementById('nav-training');
+    const navOnline = document.getElementById('nav-online');
+    const navRoster = document.getElementById('nav-roster');
+    const navOptions = document.getElementById('nav-options');
+    const btnClosePanel = document.getElementById('btn-close-panel');
+    const btnCloseOptions = document.getElementById('btn-close-options');
+    const panelModal = document.getElementById('menu-panel-modal');
+    const optModal = document.getElementById('options-modal');
+
+    if (navPlay) navPlay.addEventListener('click', () => this.openMenuPanel('solo'));
+    if (navTraining) navTraining.addEventListener('click', () => this.openMenuPanel('training'));
+    if (navOnline) navOnline.addEventListener('click', () => this.openMenuPanel('online'));
+    if (navRoster) navRoster.addEventListener('click', () => this.openMenuPanel('solo'));
+    if (navOptions) navOptions.addEventListener('click', () => this.openOptionsModal());
+    if (btnClosePanel) {
+      btnClosePanel.addEventListener('click', () => {
+        window.AnimeArena.sound.play('ui');
+        this.closeMenuPanels();
+      });
+    }
+    if (btnCloseOptions) {
+      btnCloseOptions.addEventListener('click', () => {
+        window.AnimeArena.sound.play('ui');
+        this.closeMenuPanels();
+      });
+    }
+    if (panelModal) {
+      panelModal.addEventListener('click', (e) => {
+        if (e.target === panelModal) this.closeMenuPanels();
+      });
+    }
+    if (optModal) {
+      optModal.addEventListener('click', (e) => {
+        if (e.target === optModal) this.closeMenuPanels();
+      });
+    }
+
+    // Options Modal Controls (Audio Mute, HDR Bloom Toggle, Default Camera Mode)
+    const optMute = document.getElementById('opt-mute-toggle');
+    if (optMute) {
+      optMute.addEventListener('click', () => {
+        window.AnimeArena.sound.toggleMute();
+        this.syncAudioUI();
+        if (!window.AnimeArena.sound.muted) window.AnimeArena.sound.play('ui');
+      });
+    }
+    const optBloom = document.getElementById('opt-bloom-toggle');
+    if (optBloom) {
+      optBloom.addEventListener('click', () => {
+        window.AnimeArena.sound.play('ui');
+        this.bloomEnabled = !this.bloomEnabled;
+        if (this.bloomPass) {
+          this.bloomPass.enabled = this.bloomEnabled;
+        }
+        this.syncOptionsUI();
+      });
+    }
+    const optCam = document.getElementById('opt-cam-select');
+    if (optCam) {
+      optCam.addEventListener('change', (e) => {
+        window.AnimeArena.sound.play('ui');
+        this.camModeIndex = Math.max(0, Math.min(CAMERA_MODES.length - 1, Number(e.target.value) || 0));
+        this.camOffsetYaw = 0;
+        this.updateCameraBadge();
+      });
+    }
+
+    // Tab switches (Solo vs Training vs Online Room)
     document.querySelectorAll('.mode-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         window.AnimeArena.sound.play('ui');
-        document.querySelectorAll('.mode-tab').forEach((t) => t.classList.remove('active'));
-        tab.classList.add('active');
-        const target = tab.dataset.tab;
-        document.getElementById('panel-solo').classList.toggle('hidden', target !== 'solo');
-        document.getElementById('panel-training').classList.toggle('hidden', target !== 'training');
-        document.getElementById('panel-online').classList.toggle('hidden', target !== 'online');
+        this.switchMenuTab(tab.dataset.tab);
       });
     });
 
@@ -1309,13 +1921,24 @@ class AnimeArenaGame {
     });
     document.getElementById('btn-mute').addEventListener('click', (e) => {
       e.stopPropagation();
-      const muted = window.AnimeArena.sound.toggleMute();
-      e.target.textContent = muted ? '🔇 Tắt Tiếng' : '🔊 Âm Thanh';
+      window.AnimeArena.sound.toggleMute();
+      this.syncAudioUI();
     });
     document.getElementById('btn-exit-match').addEventListener('click', (e) => {
       e.stopPropagation();
       this.returnToMenu();
     });
+
+    // Bottom-Right Circular Rage / Transformation Orb ([F])
+    const rageOrbBtn = document.getElementById('rage-orb-btn');
+    if (rageOrbBtn) {
+      rageOrbBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      rageOrbBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!this.inMatch || this.matchOver || !this.localPlayer) return;
+        this.combat.transformFighter(this.localPlayer, false);
+      });
+    }
 
     // KO Rematch & Menu
     document.getElementById('btn-rematch').addEventListener('click', () => {
@@ -1327,6 +1950,8 @@ class AnimeArenaGame {
           this.net.sendRematch();
           this.showToast('Đã gửi yêu cầu tái đấu tới Chủ phòng!', '#38bdf8');
         }
+      } else if (this.mode === 'training') {
+        this.startMatch('training', this.selectedP1Char, 'dummy', this.selectedArena);
       } else {
         this.startMatch('solo', this.selectedP1Char, this.selectedP2Char, this.selectedArena);
       }
@@ -1489,7 +2114,7 @@ class AnimeArenaGame {
         this.updateFighterExpression(f, dt);
       }
 
-      this.updateHUD(dtFighter);
+      this.updateHUD(dtFighter, dt);
 
       // Online 30Hz state sync
       if (this.mode === 'online' && this.net.connected && this.localPlayer) {
@@ -1499,6 +2124,8 @@ class AnimeArenaGame {
           this.net.sendState(this.localPlayer);
         }
       }
+    } else {
+      this.updateTitleBackdrop(dt);
     }
 
     this.updateCamera(dt);
