@@ -15,6 +15,7 @@ class CharacterModelFactory {
     this.customModelUrls = {};
     this.onlineUrlCache = {};
     this.faceCache = {};
+    this.jinwooMatCache = {};
     this.toonGradient = this.createToonGradient();
     this.inkOutlineMat = new THREE.MeshBasicMaterial({ color: 0x09090b, side: THREE.BackSide });
     this.hitFlashMat = new THREE.MeshStandardMaterial({
@@ -101,7 +102,12 @@ class CharacterModelFactory {
     const cid = visual.charId;
     if (cid === 'goku' || cid === 'luffy' || cid === 'naruto') return String(fi);
     if (cid === 'gilgamesh') return (fi >= 1 || visual.awakened) ? '1' : '0';
-    if (cid === 'jinwoo') return (fi >= 4 || visual.awakened) ? '1' : '0';
+    if (cid === 'jinwoo') {
+      if (fi >= 6) return 'helmet';
+      if (fi >= 4 || visual.awakened) return 'monarch';
+      if (fi >= 1) return 'mid';
+      return 'erank';
+    }
     if (cid === 'saber') return (fi >= 1 || visual.awakened) ? '1' : '0';
     return '0';
   }
@@ -247,7 +253,7 @@ class CharacterModelFactory {
     if (charId === 'goku') return this.createGokuFaceOverlay(parseInt(formKey, 10) || 0, state);
     if (charId === 'luffy') return this.createLuffyFaceOverlay(parseInt(formKey, 10) || 0, state);
     if (charId === 'gilgamesh') return this.createGilgameshFaceOverlay(parseInt(formKey, 10) || 0, state);
-    if (charId === 'jinwoo') return this.createJinWooFaceOverlay(parseInt(formKey, 10) >= 1, state);
+    if (charId === 'jinwoo') return this.createJinWooFaceOverlay(formKey, state);
     if (charId === 'naruto') return this.createNarutoFaceOverlay(parseInt(formKey, 10) || 0, state);
     return this.createSaberFaceOverlay(parseInt(formKey, 10) >= 1, state);
   }
@@ -896,45 +902,147 @@ class CharacterModelFactory {
     });
   }
 
-  // --- 4. SUNG JIN-WOO 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (1:1 ABA Glowing Violet-White Eyes!) ---
-  createJinWooFaceOverlay(awakened = false, state = 'idle') {
+  // --- 4. SUNG JIN-WOO 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (All 7 ABA Stages!) ---
+  // Tiers: 'erank' (Stage 0: steel-blue eyes + white cheek bandage),
+  //        'mid' (Stages 1-3: sharp cold dark-steel/ice-blue eyes),
+  //        'monarch' (Stages 4-5 & Awakened: 1:1 ABA glowing violet-white Shadow Monarch eyes!),
+  //        'helmet' (Stage 6: glowing neon-violet horned knight visor eyes!)
+  createJinWooFaceOverlay(tier = 'monarch', state = 'idle') {
+    const faceTier = (tier === 'erank' || tier === 'mid' || tier === 'monarch' || tier === 'helmet')
+      ? tier
+      : (tier ? 'monarch' : 'mid');
+
     return this.createCurvedFaceOverlay((ctx, ectx) => {
       const cx = 256;
       const eyeDx = 144;
       const ey = 262;
 
-      // Subtle dark cast shadow beneath shaggy bangs across forehead & upper eyes
-      const bangShadow = ctx.createLinearGradient(0, 90, 0, 262);
-      bangShadow.addColorStop(0, 'rgba(10, 8, 18, 0.56)');
-      bangShadow.addColorStop(0.6, 'rgba(16, 12, 26, 0.25)');
+      // === STAGE 6: HORNED SHADOW MONARCH KNIGHT VISOR EYES & ENERGY SEAMS ===
+      if (faceTier === 'helmet') {
+        // Dark obsidian faceplate backing inside visor slit
+        ctx.fillStyle = '#07050c';
+        ctx.fillRect(cx - 380, 0, 760, 512);
+
+        // Glowing neon-violet vertical forehead & cheek energy seams matching ABA Shadow Monarch helmet!
+        const drawSeam = (g, col, lw) => {
+          g.strokeStyle = col;
+          g.lineWidth = lw;
+          g.lineCap = 'round';
+          g.lineJoin = 'round';
+          g.beginPath();
+          // Central brow-to-nose crown seam
+          g.moveTo(cx, 54); g.lineTo(cx, 232);
+          g.moveTo(cx - 46, 154); g.lineTo(cx, 204); g.lineTo(cx + 46, 154);
+          // Cheekplate angular armor seams
+          g.moveTo(cx - 196, 304); g.lineTo(cx - 98, 356); g.lineTo(cx - 64, 444);
+          g.moveTo(cx + 196, 304); g.lineTo(cx + 98, 356); g.lineTo(cx + 64, 444);
+          g.moveTo(cx - 48, 386); g.lineTo(cx, 412); g.lineTo(cx + 48, 386);
+          g.stroke();
+        };
+        drawSeam(ctx, 'rgba(168, 85, 247, 0.55)', 18);
+        drawSeam(ctx, '#e9d5ff', 6);
+        drawSeam(ectx, '#a855f7', 14);
+        drawSeam(ectx, '#ffffff', 4.5);
+
+        // Slanted glowing neon-violet knight visor eyes reacting dynamically across all 4 states!
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * 134;
+          const vey = ey + 2;
+          const drawVisor = (g, col) => {
+            g.fillStyle = col;
+            g.beginPath();
+            if (state === 'hurt') {
+              // Flickering jagged pinched visor slits on hit recoil
+              g.moveTo(ex - s * 54, vey + 8);
+              g.lineTo(ex + s * 64, vey - 10);
+              g.lineTo(ex + s * 48, vey + 12);
+              g.lineTo(ex - s * 46, vey + 18);
+            } else if (state === 'attack') {
+              // Blazing widened furious V-visor
+              g.moveTo(ex - s * 64, vey + 10);
+              g.lineTo(ex + s * 86, vey - 34);
+              g.lineTo(ex + s * 68, vey + 22);
+              g.lineTo(ex - s * 54, vey + 26);
+            } else if (state === 'win') {
+              // Narrowed cool triumphant royal visor glow
+              g.moveTo(ex - s * 60, vey + 6);
+              g.lineTo(ex + s * 78, vey - 22);
+              g.lineTo(ex + s * 62, vey + 12);
+              g.lineTo(ex - s * 52, vey + 16);
+            } else {
+              // Iconic ABA Shadow Monarch glowing V-slanted visor eyes
+              g.moveTo(ex - s * 62, vey + 8);
+              g.lineTo(ex + s * 80, vey - 26);
+              g.lineTo(ex + s * 66, vey + 16);
+              g.lineTo(ex - s * 52, vey + 20);
+            }
+            g.closePath();
+            g.fill();
+          };
+
+          // Outer lavender aura bloom
+          const ag = ctx.createRadialGradient(ex + s * 8, vey, 8, ex + s * 8, vey, 96);
+          ag.addColorStop(0, 'rgba(245, 208, 254, 0.92)');
+          ag.addColorStop(0.45, 'rgba(168, 85, 247, 0.65)');
+          ag.addColorStop(1, 'rgba(168, 85, 247, 0)');
+          ctx.fillStyle = ag;
+          ctx.fillRect(ex - 96, vey - 96, 192, 192);
+
+          drawVisor(ctx, '#f5d0fe');
+          const eg = ectx.createRadialGradient(ex + s * 8, vey, 6, ex + s * 8, vey, 82);
+          eg.addColorStop(0, '#ffffff');
+          eg.addColorStop(0.4, '#e9d5ff');
+          eg.addColorStop(0.75, '#a855f7');
+          eg.addColorStop(1, '#000000');
+          ectx.fillStyle = eg;
+          ectx.beginPath(); ectx.ellipse(ex + s * 8, vey, 84, 42, -s * 0.22, 0, Math.PI * 2); ectx.fill();
+          drawVisor(ectx, '#ffffff');
+        });
+        return state === 'hurt' ? 1.15 : (state === 'attack' ? 2.15 : 1.85);
+      }
+
+      // === STAGES 0..5 (HUMAN / AWAKENED FACES) ===
+      const isERank = faceTier === 'erank';
+      const isMid = faceTier === 'mid';
+      const isMonarch = faceTier === 'monarch';
+
+      // 1. Subtle dark cast shadow beneath shaggy bangs across forehead & upper eyes
+      const bangShadow = ctx.createLinearGradient(0, 76, 0, isERank ? 228 : 258);
+      bangShadow.addColorStop(0, isERank ? 'rgba(12, 10, 16, 0.34)' : 'rgba(10, 8, 18, 0.52)');
+      bangShadow.addColorStop(0.62, isERank ? 'rgba(16, 12, 22, 0.14)' : 'rgba(16, 12, 26, 0.24)');
       bangShadow.addColorStop(1, 'rgba(16, 12, 26, 0)');
       ctx.fillStyle = bangShadow;
-      ctx.fillRect(cx - 380, 90, 760, 172);
+      ctx.fillRect(cx - 380, 76, 760, 182);
 
-      // Pitch-black upper hairline cap under crown
-      ctx.fillStyle = '#09090d';
-      ctx.fillRect(cx - 380, 0, 760, 108);
+      // Pitch-black upper hairline cap hidden cleanly beneath sculpted crown
+      ctx.fillStyle = '#08080c';
+      ctx.fillRect(cx - 380, 0, 760, 96);
 
-      // Eyebrows
-      ctx.fillStyle = '#2d1c16';
+      // 2. Eyebrows (softer earnest brows in E Rank, sharp cold Monarch brows in higher stages)
+      ctx.fillStyle = isERank ? '#231a16' : '#2d1c16';
       [-1, 1].forEach((s) => {
         ctx.beginPath();
         if (state === 'hurt') {
           ctx.moveTo(cx + s * 36, 206);
-          ctx.lineTo(cx + s * 210, 232);
-          ctx.lineTo(cx + s * 208, 244);
+          ctx.lineTo(cx + s * 208, 232);
+          ctx.lineTo(cx + s * 206, 244);
           ctx.lineTo(cx + s * 34, 218);
         } else if (state === 'attack') {
-          ctx.moveTo(cx + s * 26, 240);
-          ctx.lineTo(cx + s * 214, 198);
-          ctx.lineTo(cx + s * 218, 212);
-          ctx.lineTo(cx + s * 30, 252);
+          ctx.moveTo(cx + s * 24, 240);
+          ctx.lineTo(cx + s * 214, 196);
+          ctx.lineTo(cx + s * 218, 211);
+          ctx.lineTo(cx + s * 28, 253);
         } else if (state === 'win') {
           const lift = s === 1 ? -12 : 2;
-          ctx.moveTo(cx + s * 36, 224 + lift * 0.4);
-          ctx.lineTo(cx + s * 210, 204 + lift);
-          ctx.lineTo(cx + s * 212, 216 + lift);
-          ctx.lineTo(cx + s * 40, 236 + lift * 0.4);
+          ctx.moveTo(cx + s * 36, 222 + lift * 0.4);
+          ctx.lineTo(cx + s * 210, 202 + lift);
+          ctx.lineTo(cx + s * 212, 214 + lift);
+          ctx.lineTo(cx + s * 40, 234 + lift * 0.4);
+        } else if (isERank) {
+          ctx.moveTo(cx + s * 38, 222);
+          ctx.lineTo(cx + s * 204, 214);
+          ctx.lineTo(cx + s * 206, 224);
+          ctx.lineTo(cx + s * 40, 233);
         } else {
           ctx.moveTo(cx + s * 36, 226);
           ctx.lineTo(cx + s * 212, 210);
@@ -945,30 +1053,123 @@ class CharacterModelFactory {
         ctx.fill();
       });
 
-      // Signature Cold Glowing Violet-White Shadow Monarch Eyes!
+      // 3. Stage-Accurate Anime Eyes!
       let emIntensity = 0;
       if (state === 'hurt') {
         this.drawHurtWinceEyes(ctx, cx, eyeDx, ey, '#0e0a14', 10);
-        // Faint violet flicker bleeding between tightly shut lids
+        if (isMonarch) {
+          // Faint violet flicker bleeding between tightly shut lids
+          [-1, 1].forEach((s) => {
+            const ex = cx + s * eyeDx;
+            const eg = ectx.createRadialGradient(ex, ey + 2, 2, ex, ey + 2, 26);
+            eg.addColorStop(0, '#c084fc');
+            eg.addColorStop(1, '#000000');
+            ectx.fillStyle = eg;
+            ectx.beginPath(); ectx.ellipse(ex, ey + 2, 24, 9, 0, 0, Math.PI * 2); ectx.fill();
+          });
+          emIntensity = 0.55;
+        }
+      } else if (isERank) {
+        // STAGE 0 (E Rank): Soft earnest steel-blue anime eyes (NO violet glow yet!)
         [-1, 1].forEach((s) => {
-          const ex = cx + s * eyeDx;
-          const eg = ectx.createRadialGradient(ex, ey + 2, 2, ex, ey + 2, 26);
-          eg.addColorStop(0, '#c084fc');
-          eg.addColorStop(1, '#000000');
-          ectx.fillStyle = eg;
-          ectx.beginPath(); ectx.ellipse(ex, ey + 2, 24, 9, 0, 0, Math.PI * 2); ectx.fill();
-        });
-        emIntensity = 0.65;
-      } else {
-        const boost = awakened || state === 'attack';
-        [-1, 1].forEach((s) => {
-          const ex = cx + s * eyeDx;
-          const auraR = boost ? 96 : 78;
+          const ex = cx + s * (eyeDx - 6);
+          const openH = state === 'attack' ? 28 : (state === 'win' ? 20 : 24);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 62, ey - 2);
+          ctx.lineTo(ex + s * 68, ey - 16);
+          ctx.lineTo(ex + s * 58, ey + openH);
+          ctx.lineTo(ex - s * 52, ey + openH);
+          ctx.closePath();
+          ctx.fill();
 
-          // Radiant lavender-violet aura bleeding gently around eye socket
+          // Deep steel-blue anime iris with sky-blue lower glow crescent
+          const ig = ctx.createRadialGradient(ex, ey + 8, 3, ex, ey + 4, 28);
+          ig.addColorStop(0.0, '#93c5fd');
+          ig.addColorStop(0.45, '#3b82f6');
+          ig.addColorStop(0.82, '#1d4ed8');
+          ig.addColorStop(1.0, '#172554');
+          ctx.fillStyle = ig;
+          ctx.beginPath(); ctx.arc(ex, ey + 4, 26, 0, Math.PI * 2); ctx.fill();
+
+          // Crisp pupil + twin anime catchlights
+          ctx.fillStyle = '#090d16';
+          ctx.beginPath(); ctx.arc(ex, ey + 4, 10.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ex - s * 10, ey - 6, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex + s * 8, ey + 11, 3.8, 0, Math.PI * 2); ctx.fill();
+
+          // Crisp black upper lash line & fine lower lid
+          ctx.fillStyle = '#0c0d14';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 66, ey - 6);
+          ctx.lineTo(ex + s * 74, ey - 22);
+          ctx.lineTo(ex + s * 68, ey - 8);
+          ctx.lineTo(ex - s * 58, ey + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(42, 32, 28, 0.55)';
+          ctx.lineWidth = 3.8;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 48, ey + openH + 2);
+          ctx.lineTo(ex + s * 54, ey + openH + 1);
+          ctx.stroke();
+        });
+      } else if (isMid) {
+        // STAGES 1..3 (Underdog / Necromancer / Ant Killer): Sharp cold dark-steel / icy grey-blue eyes!
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          const openH = state === 'attack' ? 24 : (state === 'win' ? 16 : 20);
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 68, ey + 1);
+          ctx.lineTo(ex + s * 76, ey - 16);
+          ctx.lineTo(ex + s * 62, ey + openH);
+          ctx.lineTo(ex - s * 54, ey + openH);
+          ctx.closePath();
+          ctx.fill();
+
+          // Cold sharp dark-steel / ice-blue iris
+          const ig = ctx.createRadialGradient(ex, ey + 5, 3, ex, ey + 3, 27);
+          ig.addColorStop(0.0, '#bae6fd');
+          ig.addColorStop(0.42, '#475569');
+          ig.addColorStop(0.78, '#1e293b');
+          ig.addColorStop(1.0, '#090d16');
+          ctx.fillStyle = ig;
+          ctx.beginPath(); ctx.arc(ex, ey + 3, 25, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#05070c';
+          ctx.beginPath(); ctx.arc(ex, ey + 3, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ex - s * 9, ey - 5, 6.2, 0, Math.PI * 2); ctx.fill();
+
+          // Heavy sharp dark upper lash casting cold intense stare
+          ctx.fillStyle = '#0a0b10';
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 74, ey - 3);
+          ctx.lineTo(ex + s * 82, ey - 22);
+          ctx.lineTo(ex + s * 76, ey - 6);
+          ctx.lineTo(ex - s * 66, ey + 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(42, 34, 46, 0.58)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(ex - s * 52, ey + openH + 2);
+          ctx.lineTo(ex + s * 58, ey + openH + 1);
+          ctx.stroke();
+        });
+      } else {
+        // STAGES 4..5 & AWAKENED (Giant Killer / King): Exact 1:1 ABA Blazing Luminous Violet-White Eyes!
+        const boost = state === 'attack';
+        [-1, 1].forEach((s) => {
+          const ex = cx + s * eyeDx;
+          const auraR = boost ? 96 : 82;
+
+          // Radiant lavender-violet aura bleeding softly around eye socket
           const auraG = ctx.createRadialGradient(ex, ey + 2, 8, ex, ey + 2, auraR);
-          auraG.addColorStop(0, boost ? 'rgba(233, 213, 255, 0.90)' : 'rgba(216, 180, 254, 0.74)');
-          auraG.addColorStop(0.45, boost ? 'rgba(168, 85, 247, 0.66)' : 'rgba(168, 85, 247, 0.48)');
+          auraG.addColorStop(0, boost ? 'rgba(243, 232, 255, 0.94)' : 'rgba(233, 213, 255, 0.82)');
+          auraG.addColorStop(0.45, boost ? 'rgba(168, 85, 247, 0.68)' : 'rgba(168, 85, 247, 0.52)');
           auraG.addColorStop(1, 'rgba(168, 85, 247, 0)');
           ctx.fillStyle = auraG;
           ctx.fillRect(ex - auraR - 4, ey - auraR, auraR * 2 + 8, auraR * 2 + 8);
@@ -987,8 +1188,8 @@ class CharacterModelFactory {
           // Luminous violet-purple iris + intense white-hot pupil core
           const irisG = ctx.createRadialGradient(ex, ey + 3, 4, ex, ey + 3, 30);
           irisG.addColorStop(0.0, '#ffffff');
-          irisG.addColorStop(0.36, '#faf5ff');
-          irisG.addColorStop(0.62, '#c084fc');
+          irisG.addColorStop(0.38, '#faf5ff');
+          irisG.addColorStop(0.64, '#c084fc');
           irisG.addColorStop(0.86, '#9333ea');
           irisG.addColorStop(1.0, 'rgba(107, 33, 168, 0.15)');
           ctx.fillStyle = irisG;
@@ -997,17 +1198,17 @@ class CharacterModelFactory {
           ctx.fill();
 
           // Crisp horizontal violet-white light flare streak across pupil
-          const flareW = boost ? 74 : 56;
+          const flareW = boost ? 76 : 60;
           const flareG = ctx.createLinearGradient(ex - flareW, ey + 3, ex + flareW, ey + 3);
           flareG.addColorStop(0, 'rgba(192, 132, 252, 0)');
-          flareG.addColorStop(0.28, 'rgba(233, 213, 255, 0.90)');
+          flareG.addColorStop(0.28, 'rgba(233, 213, 255, 0.92)');
           flareG.addColorStop(0.5, '#ffffff');
-          flareG.addColorStop(0.72, 'rgba(233, 213, 255, 0.90)');
+          flareG.addColorStop(0.72, 'rgba(233, 213, 255, 0.92)');
           flareG.addColorStop(1, 'rgba(192, 132, 252, 0)');
           ctx.fillStyle = flareG;
           ctx.fillRect(ex - flareW, ey - 4, flareW * 2, 14);
 
-          // Sharp dark upper lash line casting cold menacing shadow
+          // Sharp jet-black upper lash line casting cold menacing shadow
           ctx.fillStyle = '#0e0a14';
           ctx.beginPath();
           ctx.moveTo(ex - s * 76, ey - 2);
@@ -1025,22 +1226,41 @@ class CharacterModelFactory {
           ctx.lineTo(ex + s * 60, ey + openH + 1);
           ctx.stroke();
 
-          // Emissive glow map triggering UnrealBloomPass cleanly!
-          const eg = ectx.createRadialGradient(ex, ey + 3, 5, ex, ey + 3, boost ? 74 : 58);
+          // Emissive glow map triggering UnrealBloomPass cleanly without overexposure!
+          const eg = ectx.createRadialGradient(ex, ey + 3, 5, ex, ey + 3, boost ? 76 : 62);
           eg.addColorStop(0.0, '#ffffff');
           eg.addColorStop(0.28, '#f3e8ff');
-          eg.addColorStop(0.54, '#c084fc');
-          eg.addColorStop(0.80, '#7c3aed');
+          eg.addColorStop(0.56, '#c084fc');
+          eg.addColorStop(0.82, '#7c3aed');
           eg.addColorStop(1.0, '#000000');
           ectx.fillStyle = eg;
           ectx.beginPath();
-          ectx.ellipse(ex, ey + 3, boost ? 74 : 58, boost ? 34 : 26, 0, 0, Math.PI * 2);
+          ectx.ellipse(ex, ey + 3, boost ? 76 : 62, boost ? 34 : 26, 0, 0, Math.PI * 2);
           ectx.fill();
         });
-        emIntensity = (awakened ? 2.05 : 1.55) + (state === 'attack' ? 0.35 : 0);
+        emIntensity = state === 'attack' ? 1.85 : 1.55;
       }
 
-      // Clean thin vertical center nose bridge shadow
+      // 4. Stage 0 (E Rank): Iconic Crisp White Adhesive Bandage Plaster on Viewer's Right Cheek!
+      if (isERank) {
+        ctx.save();
+        ctx.translate(cx + 154, 336);
+        ctx.rotate(-0.14);
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 4;
+        ctx.fillRect(-52, -22, 104, 44);
+        ctx.strokeRect(-52, -22, 104, 44);
+        // Inner sterile gauze pad
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-20, -16, 40, 32);
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.55)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(-20, -16, 40, 32);
+        ctx.restore();
+      }
+
+      // 5. Clean thin vertical center nose bridge shadow (1:1 match to close-up reference!)
       const ng = ctx.createLinearGradient(cx, 300, cx, 366);
       ng.addColorStop(0, 'rgba(110, 66, 40, 0.12)');
       ng.addColorStop(0.35, 'rgba(104, 62, 36, 0.72)');
@@ -1051,27 +1271,37 @@ class CharacterModelFactory {
       ctx.moveTo(cx - 5, 300); ctx.lineTo(cx + 5, 300); ctx.lineTo(cx + 7, 364); ctx.lineTo(cx - 7, 364); ctx.closePath();
       ctx.fill();
 
-      // Stoic Mouth / Attack Grit / Cool Monarch Smirk
+      // 6. Expressive Mouths across all 4 states
       if (state === 'attack') {
-        this.drawAttackMouth(ctx, cx, 408, 62, 34, true);
+        this.drawAttackMouth(ctx, cx, 408, 66, isERank ? 44 : 36, !isERank);
       } else if (state === 'hurt') {
-        this.drawHurtMouth(ctx, cx, 408, 52);
+        this.drawHurtMouth(ctx, cx, 408, 54);
       } else if (state === 'win') {
-        // Cool Shadow Monarch smirk ("Arise.")
-        ctx.strokeStyle = '#3b2114';
-        ctx.lineWidth = 6.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(cx - 50, 412);
-        ctx.quadraticCurveTo(cx + 12, 416, cx + 70, 388);
-        ctx.stroke();
+        if (isERank) {
+          ctx.strokeStyle = '#5a3220';
+          ctx.lineWidth = 6.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(cx - 48, 402);
+          ctx.quadraticCurveTo(cx + 4, 424, cx + 56, 394);
+          ctx.stroke();
+        } else {
+          // Cool Shadow Monarch smirk ("Arise.")
+          ctx.strokeStyle = '#3b2114';
+          ctx.lineWidth = 6.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(cx - 50, 412);
+          ctx.quadraticCurveTo(cx + 12, 416, cx + 70, 388);
+          ctx.stroke();
+        }
       } else {
         ctx.strokeStyle = '#744c34';
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(cx - 56, 408);
-        ctx.quadraticCurveTo(cx, 400, cx + 56, 408);
+        ctx.quadraticCurveTo(cx, isERank ? 412 : 400, cx + 56, 408);
         ctx.stroke();
         ctx.strokeStyle = 'rgba(108, 66, 42, 0.72)';
         ctx.lineWidth = 7;
@@ -5142,194 +5372,584 @@ class CharacterModelFactory {
   }
 
   createJinWooMaterials(stage = 0) {
-    const mk = (drawFn) => {
+    const st = Math.max(0, Math.min(6, stage | 0));
+    if (this.jinwooMatCache && this.jinwooMatCache[st]) {
+      return this.jinwooMatCache[st];
+    }
+
+    const mkCloth = (drawFn, drawBumpFn = null) => {
       const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d'); drawFn(ctx);
+      const ctx = c.getContext('2d');
+      drawFn(ctx);
       const tex = this.setSRGB(new THREE.CanvasTexture(c));
-      return new THREE.MeshToonMaterial({ map: tex, gradientMap: this.toonGradient });
+      let bumpTex = null;
+      if (drawBumpFn) {
+        const bc = document.createElement('canvas'); bc.width = 256; bc.height = 256;
+        const bctx = bc.getContext('2d');
+        bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, 256, 256);
+        drawBumpFn(bctx);
+        bumpTex = new THREE.CanvasTexture(bc);
+        bumpTex.needsUpdate = true;
+      }
+      return new THREE.MeshStandardMaterial({
+        map: tex,
+        bumpMap: bumpTex,
+        bumpScale: bumpTex ? 0.014 : 0,
+        roughness: 0.80,
+        metalness: 0.04,
+        envMapIntensity: 0.34
+      });
     };
 
-    // Exact ABA Wiki outfits across Stages 0..6!
-    const palettes = [
-      { coat: '#2563eb', coat2: '#1d4ed8', inner: '#f8fafc', trim: '#93c5fd', accent: '#cbd5e1', pant: '#334155', boot: '#1e293b', baseHex: 0x1d4ed8 }, // 0 E Rank Blue Hoodie
-      { coat: '#1e293b', coat2: '#0f172a', inner: '#334155', trim: '#38bdf8', accent: '#94a3b8', pant: '#1e293b', boot: '#0f172a', baseHex: 0x1e293b }, // 1 Underdog Jacket
-      { coat: '#131724', coat2: '#0b0e18', inner: '#1f2336', trim: '#8b5cf6', accent: '#38bdf8', pant: '#141826', boot: '#090b12', baseHex: 0x0e111b }, // 2 Necromancer Job Change
-      { coat: '#111420', coat2: '#090b14', inner: '#1e293b', trim: '#38bdf8', accent: '#e0f2fe', pant: '#141826', boot: '#090b12', baseHex: 0x0f121e }, // 3 Ant Killer Jeju Island
-      { coat: '#0f172a', coat2: '#090d1a', inner: '#1e1b4b', trim: '#6366f1', accent: '#38bdf8', pant: '#111827', boot: '#090b12', baseHex: 0x0f172a }, // 4 Giant Killer Japan Crisis
-      { coat: '#0d0b1a', coat2: '#070610', inner: '#1e1433', trim: '#c084fc', accent: '#e11d48', pant: '#110f20', boot: '#070610', baseHex: 0x0c0a18 }, // 5 King Final Battle
-      { coat: '#120826', coat2: '#06030f', inner: '#2e1065', trim: '#a855f7', accent: '#38bdf8', pant: '#0c061a', boot: '#05020d', baseHex: 0x0e0620 }  // 6 Shadow Monarch Armor
-    ];
-    const pal = palettes[Math.max(0, Math.min(palettes.length - 1, stage))];
-    const coatBase = new THREE.MeshToonMaterial({ color: pal.baseHex, gradientMap: this.toonGradient });
-    const skinTone = '#f2d9c6';
+    const mkMonarchArmor = (drawFn) => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const e = document.createElement('canvas'); e.width = 512; e.height = 512;
+      const ectx = e.getContext('2d');
+      ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, 512, 512);
+      const b = document.createElement('canvas'); b.width = 512; b.height = 512;
+      const bctx = b.getContext('2d');
+      bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, 512, 512);
 
-    const torsoFront = mk((ctx) => {
-      const cg = ctx.createLinearGradient(0, 0, 512, 512);
-      cg.addColorStop(0, pal.coat); cg.addColorStop(0.5, pal.coat2); cg.addColorStop(1, pal.coat);
-      ctx.fillStyle = cg; ctx.fillRect(0, 0, 512, 512);
+      const drawGlowCrack = (pts, w = 10) => {
+        const strokePts = (g, col, lw) => {
+          g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath();
+          pts.forEach((p, i) => { if (i === 0) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); });
+          g.stroke();
+        };
+        strokePts(ctx, 'rgba(139, 92, 246, 0.55)', w * 2.1);
+        strokePts(ctx, '#c084fc', w);
+        strokePts(ctx, '#faf5ff', Math.max(2.5, w * 0.42));
+        strokePts(ectx, '#9333ea', w * 1.6);
+        strokePts(ectx, '#e9d5ff', w * 0.8);
+        strokePts(ectx, '#ffffff', Math.max(2.2, w * 0.35));
+        strokePts(bctx, '#282828', w * 1.2);
+      };
 
-      if (stage === 0) {
-        // E Rank Hunter: blue zip-up hoodie + white undershirt + drawstrings
-        ctx.fillStyle = '#e2e8f0';
-        ctx.beginPath(); ctx.moveTo(192, 0); ctx.lineTo(320, 0); ctx.lineTo(286, 150); ctx.lineTo(226, 150); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 8;
-        ctx.beginPath(); ctx.moveTo(256, 145); ctx.lineTo(256, 468); ctx.stroke();
-        ctx.lineWidth = 6; ctx.strokeStyle = '#ffffff';
-        ctx.beginPath(); ctx.moveTo(216, 40); ctx.lineTo(216, 175); ctx.moveTo(296, 40); ctx.lineTo(296, 175); ctx.stroke();
-        // Hoodie pocket
-        ctx.fillStyle = '#1e40af'; ctx.fillRect(92, 330, 328, 96);
-        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 8; ctx.strokeRect(92, 330, 328, 96);
-      } else if (stage === 6) {
-        // Shadow Monarch Full Obsidian-Violet Armor Chestplate
-        ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 10;
+      drawFn(ctx, ectx, bctx, drawGlowCrack);
+
+      const map = this.setSRGB(new THREE.CanvasTexture(c));
+      const emissiveMap = this.setSRGB(new THREE.CanvasTexture(e));
+      const bumpMap = new THREE.CanvasTexture(b);
+      bumpMap.needsUpdate = true;
+
+      return new THREE.MeshStandardMaterial({
+        map,
+        bumpMap,
+        bumpScale: 0.024,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap,
+        emissiveIntensity: st === 6 ? 1.62 : 1.48,
+        roughness: 0.28,
+        metalness: 0.64,
+        envMapIntensity: 1.05
+      });
+    };
+
+    const drawClothFoldsBump = (bctx) => {
+      bctx.strokeStyle = '#565656'; bctx.lineWidth = 4;
+      for (let i = 0; i < 6; i++) {
+        bctx.beginPath();
+        bctx.moveTo(18 + i * 38, 22); bctx.quadraticCurveTo(34 + i * 36, 128, 14 + i * 40, 232);
+        bctx.stroke();
+      }
+    };
+
+    const skinERank = '#d6ad8a';
+    const skinTone = '#c89f79';
+    let result;
+
+    if (st === 0) {
+      // === STAGE 0: E RANK HUNTER (1:1 ABA Wiki: Royal-Blue Hoodie + Black Drawstrings + Olive Backpack Straps + Striped Hem + Green/White Sneakers) ===
+      const sideBlue = new THREE.MeshStandardMaterial({ color: 0x225a9c, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.32 });
+      const torsoFront = mkCloth((ctx) => {
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, '#2a6bb8'); g.addColorStop(0.5, '#22599c'); g.addColorStop(1, '#1c4a82');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+        // Subtle tan neck & folded hoodie collar opening
+        ctx.fillStyle = skinERank;
+        ctx.beginPath(); ctx.moveTo(192, 0); ctx.lineTo(320, 0); ctx.lineTo(256, 56); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#0c182c'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(164, 0); ctx.quadraticCurveTo(256, 98, 348, 0); ctx.stroke();
+        // Bold comic cloth V-drape fold lines across chest & waist
+        ctx.strokeStyle = '#0f2342'; ctx.lineWidth = 7; ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(46, 52); ctx.lineTo(256, 158); ctx.lineTo(466, 52);
-        ctx.moveTo(80, 210); ctx.lineTo(256, 300); ctx.lineTo(432, 210);
-        ctx.moveTo(256, 158); ctx.lineTo(256, 410);
+        ctx.moveTo(135, 118); ctx.quadraticCurveTo(256, 206, 375, 118);
+        ctx.moveTo(118, 232); ctx.quadraticCurveTo(240, 296, 384, 214);
+        ctx.moveTo(126, 326); ctx.quadraticCurveTo(256, 376, 392, 314);
+        ctx.moveTo(188, 368); ctx.lineTo(324, 368);
         ctx.stroke();
-        // Glowing cyan Monarch core diamond
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath(); ctx.moveTo(256, 165); ctx.lineTo(306, 222); ctx.lineTo(256, 282); ctx.lineTo(206, 222); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 5; ctx.stroke();
-      } else {
-        // Stylish Hunter Jacket / Trench Coat (Stages 1..5)
-        ctx.fillStyle = pal.inner;
-        ctx.beginPath(); ctx.moveTo(186, 0); ctx.lineTo(326, 0); ctx.lineTo(298, 410); ctx.lineTo(214, 410); ctx.closePath(); ctx.fill();
+        // Black hood drawstrings hanging down center chest
+        ctx.strokeStyle = '#0d111a'; ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(222, 62); ctx.quadraticCurveTo(212, 134, 218, 198);
+        ctx.moveTo(290, 62); ctx.quadraticCurveTo(302, 134, 294, 192);
+        ctx.stroke();
+        // Iconic OLIVE-GREEN BACKPACK STRAPS over both shoulders!
         [-1, 1].forEach((s) => {
-          const lx = 256 + s * 70;
-          ctx.strokeStyle = pal.trim; ctx.lineWidth = stage >= 4 ? 8 : 6;
-          ctx.beginPath(); ctx.moveTo(256 + s * 42, 16); ctx.lineTo(256 + s * 40, 410); ctx.stroke();
-          ctx.strokeStyle = pal.accent; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(256 + s * 145, 22); ctx.lineTo(256 + s * 228, 72); ctx.stroke();
-          if (stage >= 2) {
-            ctx.fillStyle = '#94a3b8';
-            [170, 240, 310].forEach((by) => { ctx.beginPath(); ctx.arc(lx + s * 16, by, 7, 0, Math.PI * 2); ctx.fill(); });
-          }
+          ctx.fillStyle = '#3f5f3a';
+          ctx.strokeStyle = '#142112'; ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(256 + s * 158, 0);
+          ctx.lineTo(256 + s * 222, 0);
+          ctx.quadraticCurveTo(256 + s * 212, 236, 256 + s * 246, 404);
+          ctx.lineTo(256 + s * 184, 404);
+          ctx.quadraticCurveTo(256 + s * 148, 236, 256 + s * 158, 0);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Strap buckle detail
+          ctx.fillStyle = '#1f2937';
+          ctx.fillRect(256 + s * (s > 0 ? 182 : 226), 278, 44, 24);
         });
-        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.moveTo(256, 22); ctx.lineTo(256, 404); ctx.stroke();
-      }
+        // Dark-grey & white horizontal striped ribbed hoodie hem
+        ctx.fillStyle = '#2c3340'; ctx.fillRect(0, 424, 512, 88);
+        ctx.fillStyle = '#cbd5e1';
+        [436, 458, 480].forEach((sy) => ctx.fillRect(0, sy, 512, 9));
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
 
-      // Waist belt (Stages 1..6)
-      if (stage >= 1) {
-        ctx.fillStyle = '#070910'; ctx.fillRect(0, 404, 512, 56);
-        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(216, 410, 80, 44);
-        ctx.fillStyle = '#0f172a'; ctx.fillRect(228, 420, 56, 24);
-        ctx.fillStyle = pal.accent; ctx.fillRect(246, 426, 20, 12);
-      }
-      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 14; ctx.strokeRect(6, 6, 500, 500);
-    });
+      const torsoBack = mkCloth((ctx) => {
+        ctx.fillStyle = '#22599c'; ctx.fillRect(0, 0, 512, 512);
+        // Folded hoodie hood at upper back
+        ctx.fillStyle = '#1b477e'; ctx.fillRect(120, 0, 272, 118);
+        ctx.strokeStyle = '#0c182c'; ctx.lineWidth = 9; ctx.strokeRect(120, 4, 272, 114);
+        // Olive-green Hunter Backpack on back!
+        ctx.fillStyle = '#3f5f3a'; ctx.fillRect(72, 112, 368, 304);
+        ctx.strokeStyle = '#142112'; ctx.lineWidth = 10; ctx.strokeRect(72, 112, 368, 304);
+        ctx.fillStyle = '#324c2e'; ctx.fillRect(108, 268, 296, 118);
+        ctx.strokeRect(108, 268, 296, 118);
+        // Striped hem
+        ctx.fillStyle = '#2c3340'; ctx.fillRect(0, 424, 512, 88);
+        ctx.fillStyle = '#cbd5e1';
+        [436, 458, 480].forEach((sy) => ctx.fillRect(0, sy, 512, 9));
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
 
-    const torsoBack = mk((ctx) => {
-      ctx.fillStyle = pal.coat2; ctx.fillRect(0, 0, 512, 512);
-      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.moveTo(0, 130); ctx.quadraticCurveTo(256, 170, 512, 130); ctx.stroke();
-      if (stage >= 2) {
-        // Growing Shadow Monarch rune emblem on back (brightest on King & Monarch!)
-        ctx.strokeStyle = pal.trim; ctx.lineWidth = stage >= 5 ? 10 : 7;
-        ctx.beginPath(); ctx.moveTo(256, 170); ctx.lineTo(286, 230); ctx.lineTo(256, 300); ctx.lineTo(226, 230); ctx.closePath(); ctx.stroke();
-        ctx.strokeStyle = pal.accent; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(256, 194); ctx.lineTo(270, 230); ctx.lineTo(256, 272); ctx.lineTo(242, 230); ctx.closePath(); ctx.stroke();
-      }
-      if (stage >= 1) { ctx.fillStyle = '#070910'; ctx.fillRect(0, 404, 512, 56); }
-      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 14; ctx.strokeRect(6, 6, 500, 500);
-    });
+      const armMat = mkCloth((ctx) => {
+        ctx.fillStyle = '#2561a8'; ctx.fillRect(0, 0, 512, 376);
+        ctx.strokeStyle = '#0f2342'; ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(40, 148); ctx.quadraticCurveTo(256, 198, 472, 136);
+        ctx.moveTo(48, 266); ctx.quadraticCurveTo(256, 308, 464, 252);
+        ctx.stroke();
+        // Striped dark/light cuff
+        ctx.fillStyle = '#2c3340'; ctx.fillRect(0, 356, 512, 54);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 368, 512, 9); ctx.fillRect(0, 388, 512, 9);
+        // Warm tan hand
+        ctx.fillStyle = skinERank; ctx.fillRect(0, 410, 512, 102);
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
 
-    const armMat = mk((ctx) => {
-      ctx.fillStyle = pal.coat; ctx.fillRect(0, 0, 512, stage === 6 ? 512 : 388);
-      if (stage === 6) {
-        // Armored gauntlets
-        ctx.fillStyle = '#2e1065'; ctx.fillRect(0, 320, 512, 192);
-        ctx.fillStyle = '#38bdf8'; ctx.fillRect(0, 320, 512, 16);
-      } else {
-        ctx.fillStyle = pal.coat2; ctx.fillRect(0, 356, 512, 26);
-        ctx.fillStyle = pal.trim; ctx.fillRect(0, 378, 512, 10);
-        ctx.fillStyle = skinTone; ctx.fillRect(0, 388, 512, 124);
-      }
-      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
-    });
+      const legMat = mkCloth((ctx) => {
+        // Dark navy baggy pants
+        ctx.fillStyle = '#1e2444'; ctx.fillRect(0, 0, 512, 404);
+        ctx.strokeStyle = '#0d1124'; ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(148, 24); ctx.lineTo(176, 384);
+        ctx.moveTo(364, 24); ctx.lineTo(336, 384);
+        ctx.moveTo(48, 232); ctx.quadraticCurveTo(256, 262, 464, 232);
+        ctx.stroke();
+        // Iconic Forest-Green, Grey & White E-Rank Sneakers!
+        ctx.fillStyle = '#366846'; ctx.fillRect(0, 404, 512, 108);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(88, 416, 336, 48);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 476, 512, 36);
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
 
-    const legMat = mk((ctx) => {
-      ctx.fillStyle = pal.pant; ctx.fillRect(0, 0, 512, 360);
-      ctx.strokeStyle = pal.trim; ctx.lineWidth = stage === 6 ? 10 : 5;
-      if (stage >= 2) { ctx.beginPath(); ctx.moveTo(0, 180); ctx.lineTo(512, 180); ctx.stroke(); }
-      ctx.fillStyle = pal.boot; ctx.fillRect(0, 360, 512, 152);
-      ctx.strokeStyle = stage === 6 ? '#a855f7' : '#475569'; ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.moveTo(0, 445); ctx.lineTo(512, 445); ctx.stroke();
-      ctx.strokeStyle = '#04050a'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
-    });
+      result = { torsoMats: [sideBlue, sideBlue, sideBlue, sideBlue, torsoFront, torsoBack], armMat, legMat, coatBase: sideBlue };
+    } else if (st === 1) {
+      // === STAGE 1: UNDERDOG (1:1 ABA Wiki: Open Medium-Blue Jacket over Black Tee + Rolled Sleeves w/ Tan Forearms + Blue Jeans) ===
+      const sideBlue = new THREE.MeshStandardMaterial({ color: 0x2a76c4, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.35 });
+      const torsoFront = mkCloth((ctx) => {
+        // Fitted charcoal-black t-shirt center
+        ctx.fillStyle = '#141720'; ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = skinTone;
+        ctx.beginPath(); ctx.moveTo(192, 0); ctx.lineTo(320, 0); ctx.lineTo(256, 48); ctx.closePath(); ctx.fill();
+        // Open medium-bright blue jacket halves + sky-blue lapel trim
+        ctx.fillStyle = '#2b78c6';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(174, 0); ctx.lineTo(148, 512); ctx.lineTo(0, 512); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(512, 0); ctx.lineTo(338, 0); ctx.lineTo(364, 512); ctx.lineTo(512, 512); ctx.closePath(); ctx.fill();
+        // Crisp light-blue lapel edges & black comic outlines
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.moveTo(166, 0); ctx.lineTo(140, 512); ctx.moveTo(346, 0); ctx.lineTo(372, 512); ctx.stroke();
+        ctx.strokeStyle = '#0b192c'; ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(176, 0); ctx.lineTo(150, 512);
+        ctx.moveTo(336, 0); ctx.lineTo(362, 512);
+        ctx.moveTo(20, 290); ctx.lineTo(120, 340);
+        ctx.moveTo(492, 290); ctx.lineTo(392, 340);
+        ctx.stroke();
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
 
-    return { torsoMats: [coatBase, coatBase, coatBase, coatBase, torsoFront, torsoBack], armMat, legMat, coatBase };
+      const torsoBack = mkCloth((ctx) => {
+        ctx.fillStyle = '#2b78c6'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#0f2744'; ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.moveTo(0, 128); ctx.lineTo(512, 128); ctx.moveTo(256, 128); ctx.lineTo(256, 480); ctx.stroke();
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
+
+      const armMat = mkCloth((ctx) => {
+        // Rolled blue jacket sleeve -> light-blue cuff -> bare muscular tan forearm!
+        ctx.fillStyle = '#2b78c6'; ctx.fillRect(0, 0, 512, 316);
+        ctx.fillStyle = '#7dd3fc'; ctx.fillRect(0, 294, 512, 26);
+        ctx.strokeStyle = '#0b192c'; ctx.lineWidth = 8; ctx.strokeRect(4, 294, 504, 26);
+        ctx.fillStyle = skinTone; ctx.fillRect(0, 320, 512, 192);
+        ctx.strokeStyle = '#6b4228'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(164, 342); ctx.lineTo(188, 444); ctx.moveTo(348, 342); ctx.lineTo(324, 444); ctx.stroke();
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      const legMat = mkCloth((ctx) => {
+        // Vibrant cobalt-blue denim jeans with bold comic knee folds
+        ctx.fillStyle = '#2556b8'; ctx.fillRect(0, 0, 512, 412);
+        ctx.strokeStyle = '#0c1c42'; ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(76, 168); ctx.quadraticCurveTo(256, 224, 436, 168);
+        ctx.moveTo(64, 272); ctx.quadraticCurveTo(256, 318, 448, 272);
+        ctx.moveTo(256, 20); ctx.lineTo(256, 148);
+        ctx.stroke();
+        // Dark brown/charcoal laced boots
+        ctx.fillStyle = '#272324'; ctx.fillRect(0, 412, 512, 100);
+        ctx.strokeStyle = '#78716c'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(140, 436); ctx.lineTo(372, 436); ctx.moveTo(140, 468); ctx.lineTo(372, 468); ctx.stroke();
+        ctx.strokeStyle = '#090c14'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      result = { torsoMats: [sideBlue, sideBlue, sideBlue, sideBlue, torsoFront, torsoBack], armMat, legMat, coatBase: sideBlue };
+    } else if (st === 2) {
+      // === STAGE 2: NECROMANCER (1:1 ABA Wiki: Deep Cobalt-Navy Hoodie + Crisp Drawstrings + Jet-Black Pants + Black/White Sneakers) ===
+      const sideNavy = new THREE.MeshStandardMaterial({ color: 0x1a4484, roughness: 0.80, metalness: 0.04, envMapIntensity: 0.34 });
+      const torsoFront = mkCloth((ctx) => {
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, '#1f4f96'); g.addColorStop(0.55, '#173e78'); g.addColorStop(1, '#112e5c');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = skinTone;
+        ctx.beginPath(); ctx.moveTo(206, 0); ctx.lineTo(306, 0); ctx.lineTo(256, 40); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#081326'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(154, 0); ctx.quadraticCurveTo(256, 92, 358, 0); ctx.stroke();
+        // Crisp light-grey/white hood drawstrings
+        ctx.strokeStyle = '#dbeafe'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(214, 58); ctx.quadraticCurveTo(206, 146, 214, 218);
+        ctx.moveTo(298, 58); ctx.quadraticCurveTo(306, 146, 298, 212);
+        ctx.stroke();
+        // Bold comic hoodie crease shading
+        ctx.strokeStyle = '#0a1830'; ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(78, 178); ctx.quadraticCurveTo(212, 260, 424, 152);
+        ctx.moveTo(86, 294); ctx.quadraticCurveTo(256, 358, 434, 272);
+        ctx.moveTo(132, 384); ctx.lineTo(380, 384);
+        ctx.stroke();
+        ctx.fillStyle = '#0f254a'; ctx.fillRect(0, 444, 512, 68);
+        ctx.strokeStyle = '#070a12'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
+
+      const torsoBack = mkCloth((ctx) => {
+        ctx.fillStyle = '#173e78'; ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#123160'; ctx.fillRect(114, 0, 284, 128);
+        ctx.strokeStyle = '#081326'; ctx.lineWidth = 10; ctx.strokeRect(114, 4, 284, 124);
+        ctx.fillStyle = '#0f254a'; ctx.fillRect(0, 444, 512, 68);
+        ctx.strokeStyle = '#070a12'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
+
+      const armMat = mkCloth((ctx) => {
+        ctx.fillStyle = '#1c498c'; ctx.fillRect(0, 0, 512, 386);
+        ctx.strokeStyle = '#0a1830'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(42, 184); ctx.quadraticCurveTo(256, 224, 470, 174); ctx.stroke();
+        ctx.fillStyle = '#0f254a'; ctx.fillRect(0, 352, 512, 42);
+        ctx.fillStyle = skinTone; ctx.fillRect(0, 394, 512, 118);
+        ctx.strokeStyle = '#070a12'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      const legMat = mkCloth((ctx) => {
+        ctx.fillStyle = '#12141c'; ctx.fillRect(0, 0, 512, 418);
+        ctx.strokeStyle = '#252938'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(158, 36); ctx.lineTo(176, 392); ctx.moveTo(354, 36); ctx.lineTo(336, 392); ctx.stroke();
+        // Black sneakers with crisp white sole & toe highlights
+        ctx.fillStyle = '#0b0c12'; ctx.fillRect(0, 418, 512, 94);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 480, 512, 32);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(142, 442, 228, 22);
+        ctx.strokeStyle = '#05060a'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      result = { torsoMats: [sideNavy, sideNavy, sideNavy, sideNavy, torsoFront, torsoBack], armMat, legMat, coatBase: sideNavy };
+    } else if (st === 3) {
+      // === STAGE 3: ANT KILLER (1:1 ABA Wiki: Open Pitch-Black Trenchcoat + Pushed-Up Sleeves w/ Tan Forearms + Rumpled White Shirt + Collarbone!) ===
+      const coatBlack = new THREE.MeshStandardMaterial({ color: 0x0d0e14, roughness: 0.72, metalness: 0.08, envMapIntensity: 0.36 });
+      const torsoFront = mkCloth((ctx) => {
+        // Untucked rumpled crisp white button-up shirt in center
+        ctx.fillStyle = '#e8edf5'; ctx.fillRect(118, 0, 276, 466);
+        // Open collar showing sculpted tan neck & collarbone linework
+        ctx.fillStyle = skinTone;
+        ctx.beginPath(); ctx.moveTo(176, 0); ctx.lineTo(336, 0); ctx.lineTo(256, 86); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#5c3822'; ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(206, 26); ctx.quadraticCurveTo(234, 46, 250, 44);
+        ctx.moveTo(306, 26); ctx.quadraticCurveTo(278, 46, 262, 44);
+        ctx.stroke();
+        // Crisp black-ink horizontal rumpled shirt folds (1:1 match to Jeju Island Ant Killer!)
+        ctx.strokeStyle = '#1e2430'; ctx.lineWidth = 6.5; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(156, 118); ctx.quadraticCurveTo(256, 146, 356, 114);
+        ctx.moveTo(144, 194); ctx.quadraticCurveTo(256, 224, 368, 186);
+        ctx.moveTo(148, 276); ctx.quadraticCurveTo(256, 304, 364, 270);
+        ctx.moveTo(152, 356); ctx.quadraticCurveTo(256, 384, 360, 350);
+        ctx.moveTo(164, 424); ctx.quadraticCurveTo(256, 446, 348, 418);
+        ctx.stroke();
+        // Wide open pitch-black trenchcoat panels on left & right
+        ctx.fillStyle = '#0c0d12';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(156, 0); ctx.lineTo(132, 512); ctx.lineTo(0, 512); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(512, 0); ctx.lineTo(356, 0); ctx.lineTo(380, 512); ctx.lineTo(512, 512); ctx.closePath(); ctx.fill();
+        // Black trousers waistband peek under untucked shirt
+        ctx.fillStyle = '#0c0d12'; ctx.fillRect(128, 462, 256, 50);
+        // Subtle grey-charcoal lapel seam sheen
+        ctx.strokeStyle = '#262938'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(154, 0); ctx.lineTo(130, 512); ctx.moveTo(358, 0); ctx.lineTo(382, 512); ctx.stroke();
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
+
+      const torsoBack = mkCloth((ctx) => {
+        ctx.fillStyle = '#0c0d12'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#222534'; ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, 142); ctx.quadraticCurveTo(256, 178, 512, 142);
+        ctx.moveTo(256, 168); ctx.lineTo(256, 492);
+        ctx.stroke();
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
+
+      const armMat = mkCloth((ctx) => {
+        // Pushed-up pitch-black trenchcoat sleeve showing muscular tan forearms!
+        ctx.fillStyle = '#0c0d12'; ctx.fillRect(0, 0, 512, 268);
+        ctx.strokeStyle = '#252838'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(0, 242); ctx.lineTo(512, 242); ctx.stroke();
+        ctx.fillStyle = skinTone; ctx.fillRect(0, 268, 512, 244);
+        // Crisp anime forearm tendon & muscle contour lines!
+        ctx.strokeStyle = '#5c3822'; ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(156, 294); ctx.quadraticCurveTo(188, 376, 164, 446);
+        ctx.moveTo(356, 294); ctx.quadraticCurveTo(324, 376, 348, 446);
+        ctx.stroke();
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      const legMat = mkCloth((ctx) => {
+        ctx.fillStyle = '#0e1017'; ctx.fillRect(0, 0, 512, 424);
+        ctx.strokeStyle = '#222534'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(160, 28); ctx.lineTo(176, 404); ctx.moveTo(352, 28); ctx.lineTo(336, 404); ctx.stroke();
+        ctx.fillStyle = '#07080d'; ctx.fillRect(0, 424, 512, 88);
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(40, 466); ctx.lineTo(472, 466); ctx.stroke();
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      result = { torsoMats: [coatBlack, coatBlack, coatBlack, coatBlack, torsoFront, torsoBack], armMat, legMat, coatBase: coatBlack };
+    } else if (st === 4) {
+      // === STAGE 4: GIANT KILLER (1:1 ABA Wiki: Sharp All-Black Button-Up Collared Shirt + Black Trousers!) ===
+      const shirtBlack = new THREE.MeshStandardMaterial({ color: 0x0d0e15, roughness: 0.70, metalness: 0.08, envMapIntensity: 0.36 });
+      const torsoFront = mkCloth((ctx) => {
+        ctx.fillStyle = '#0e1018'; ctx.fillRect(0, 0, 512, 512);
+        // Small crisp V-neck tan skin peek + sharp black shirt collar lapels
+        ctx.fillStyle = skinTone;
+        ctx.beginPath(); ctx.moveTo(222, 0); ctx.lineTo(290, 0); ctx.lineTo(256, 56); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#2d3246'; ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(162, 0); ctx.lineTo(256, 78); ctx.lineTo(350, 0);
+        ctx.moveTo(256, 78); ctx.lineTo(256, 496);
+        ctx.stroke();
+        // Subtle tailored shirt buttons down placket
+        ctx.fillStyle = '#3f465e';
+        [136, 212, 288, 364, 434].forEach((by) => {
+          ctx.beginPath(); ctx.arc(256, by, 7, 0, Math.PI * 2); ctx.fill();
+        });
+        // Sleek dark cloth contour creases
+        ctx.strokeStyle = '#1d2030'; ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(58, 174); ctx.quadraticCurveTo(156, 206, 224, 172);
+        ctx.moveTo(454, 174); ctx.quadraticCurveTo(356, 206, 288, 172);
+        ctx.moveTo(64, 344); ctx.quadraticCurveTo(164, 364, 228, 336);
+        ctx.moveTo(448, 344); ctx.quadraticCurveTo(348, 364, 284, 336);
+        ctx.stroke();
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
+
+      const torsoBack = mkCloth((ctx) => {
+        ctx.fillStyle = '#0d0e16'; ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#232738'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(0, 128); ctx.lineTo(512, 128); ctx.moveTo(256, 128); ctx.lineTo(256, 488); ctx.stroke();
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 500);
+      }, drawClothFoldsBump);
+
+      const armMat = mkCloth((ctx) => {
+        ctx.fillStyle = '#0e1018'; ctx.fillRect(0, 0, 512, 396);
+        ctx.strokeStyle = '#25293b'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(0, 366); ctx.lineTo(512, 366); ctx.stroke();
+        ctx.fillStyle = skinTone; ctx.fillRect(0, 396, 512, 116);
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      const legMat = mkCloth((ctx) => {
+        ctx.fillStyle = '#0d0f16'; ctx.fillRect(0, 0, 512, 428);
+        ctx.strokeStyle = '#222636'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(164, 34); ctx.lineTo(178, 412); ctx.moveTo(348, 34); ctx.lineTo(334, 412); ctx.stroke();
+        ctx.fillStyle = '#06070c'; ctx.fillRect(0, 428, 512, 84);
+        ctx.strokeStyle = '#040508'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 502);
+      }, drawClothFoldsBump);
+
+      result = { torsoMats: [shirtBlack, shirtBlack, shirtBlack, shirtBlack, torsoFront, torsoBack], armMat, legMat, coatBase: shirtBlack };
+    } else {
+      // === STAGES 5 (KING) & 6 (SHADOW MONARCH): 1:1 ABA FULL BLACK MONARCH PLATE ARMOR + BLAZING NEON-VIOLET ENERGY CRACKS! ===
+      const armorSide = new THREE.MeshStandardMaterial({
+        color: 0x0a0712,
+        emissive: 0x2e1065,
+        emissiveIntensity: 0.45,
+        roughness: 0.28,
+        metalness: 0.66,
+        envMapIntensity: 1.0
+      });
+
+      const torsoFront = mkMonarchArmor((ctx, ectx, bctx, crack) => {
+        const bg = ctx.createLinearGradient(0, 0, 512, 512);
+        bg.addColorStop(0, '#090611'); bg.addColorStop(0.5, '#130b24'); bg.addColorStop(1, '#07050e');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+
+        // Raised metallic plate bevel highlights on bump map
+        bctx.fillStyle = '#b4b4b4';
+        bctx.fillRect(36, 44, 198, 176); bctx.fillRect(278, 44, 198, 176);
+        bctx.fillRect(68, 250, 376, 196);
+
+        // Iconic ABA Jagged Neon-Violet Chestplate Crack Veins (1:1 match to King & Shadow Monarch!)
+        crack([[24, 36], [156, 84], [256, 134], [356, 84], [488, 36]], 10);
+        crack([[256, 16], [256, 488]], 10);
+        crack([[24, 152], [134, 186], [256, 254], [378, 186], [488, 152]], 9);
+        crack([[48, 286], [174, 326], [256, 368], [338, 326], [464, 286]], 8.5);
+        crack([[68, 404], [192, 434], [256, 464], [320, 434], [444, 404]], 8);
+        // Diagonal jagged energy fracture forks across pecs
+        crack([[104, 72], [142, 138], [108, 224]], 6.5);
+        crack([[408, 72], [370, 138], [404, 224]], 6.5);
+        crack([[20, 20], [492, 20], [492, 492], [20, 492], [20, 20]], 6);
+
+        // Stage 6 Shadow Monarch: BLAZING WHITE-VIOLET CHEST CORE STARBURST!
+        if (st === 6) {
+          const cg = ctx.createRadialGradient(256, 208, 12, 256, 208, 136);
+          cg.addColorStop(0.0, '#ffffff');
+          cg.addColorStop(0.28, '#f5d0fe');
+          cg.addColorStop(0.58, 'rgba(168, 85, 247, 0.85)');
+          cg.addColorStop(1.0, 'rgba(126, 34, 206, 0)');
+          ctx.fillStyle = cg; ctx.fillRect(96, 64, 320, 288);
+
+          const eg = ectx.createRadialGradient(256, 208, 12, 256, 208, 132);
+          eg.addColorStop(0.0, '#ffffff');
+          eg.addColorStop(0.36, '#f3e8ff');
+          eg.addColorStop(0.72, '#a855f7');
+          eg.addColorStop(1.0, '#000000');
+          ectx.fillStyle = eg; ectx.beginPath(); ectx.arc(256, 208, 132, 0, Math.PI * 2); ectx.fill();
+        }
+      });
+
+      const torsoBack = mkMonarchArmor((ctx, ectx, bctx, crack) => {
+        ctx.fillStyle = '#090611'; ctx.fillRect(0, 0, 512, 512);
+        crack([[256, 20], [256, 492]], 10);
+        crack([[36, 86], [164, 152], [256, 198], [348, 152], [476, 86]], 9);
+        crack([[54, 244], [184, 294], [256, 326], [328, 294], [458, 244]], 8.5);
+        crack([[76, 392], [198, 424], [256, 452], [314, 424], [436, 392]], 8);
+        crack([[20, 20], [492, 20], [492, 492], [20, 492], [20, 20]], 6);
+      });
+
+      const armMat = mkMonarchArmor((ctx, ectx, bctx, crack) => {
+        ctx.fillStyle = '#090611'; ctx.fillRect(0, 0, 512, 512);
+        crack([[24, 96], [168, 134], [344, 134], [488, 96]], 9);
+        crack([[24, 232], [256, 286], [488, 232]], 9);
+        crack([[24, 368], [256, 412], [488, 368]], 9);
+        crack([[256, 34], [234, 186], [278, 324], [256, 488]], 7.5);
+        crack([[18, 18], [494, 18], [494, 494], [18, 494], [18, 18]], 6);
+      });
+
+      const legMat = mkMonarchArmor((ctx, ectx, bctx, crack) => {
+        ctx.fillStyle = '#090611'; ctx.fillRect(0, 0, 512, 512);
+        // Segmented overlapping horizontal V-chevron leg armor seams matching King & Shadow Monarch!
+        crack([[24, 74], [256, 124], [488, 74]], 9);
+        crack([[24, 178], [256, 232], [488, 178]], 9.5);
+        crack([[24, 292], [256, 342], [488, 292]], 9);
+        crack([[24, 404], [256, 446], [488, 404]], 9);
+        crack([[256, 20], [256, 492]], 7.5);
+        crack([[18, 18], [494, 18], [494, 494], [18, 494], [18, 18]], 6);
+      });
+
+      result = { torsoMats: [armorSide, armorSide, armorSide, armorSide, torsoFront, torsoBack], armMat, legMat, coatBase: armorSide };
+    }
+
+    if (this.jinwooMatCache) this.jinwooMatCache[st] = result;
+    return result;
   }
 
   dressJinWooR6(torso, head, lArm, rArm, lLeg, rLeg, extra) {
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xc89f79, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.25 });
-    const violetTrim = new THREE.MeshBasicMaterial({ color: 0x8b5cf6 });
-    const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd6ad8a, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25 });
     const mats = this.createJinWooMaterials(0);
 
-    // Pitch-black silky-matte PBR hair texture + bumpMap (stays razor-sharp jet-black like reference!)
+    // 1. SILKY-MATTE JET-BLACK ANIME HAIR MATERIALS (Smooth skull-cap + subtle low-contrast lock strands!)
     const hCanvas = document.createElement('canvas');
-    hCanvas.width = 256; hCanvas.height = 128;
+    hCanvas.width = 512; hCanvas.height = 256;
     const hctx = hCanvas.getContext('2d');
-    const hg = hctx.createLinearGradient(0, 0, 256, 0);
-    hg.addColorStop(0.0, '#07070a');
-    hg.addColorStop(0.5, '#0e0e15');
-    hg.addColorStop(1.0, '#060609');
+    const hg = hctx.createLinearGradient(0, 0, 512, 0);
+    hg.addColorStop(0.00, '#06060a'); // Deep jet-black root
+    hg.addColorStop(0.32, '#0c0d14'); // Silky velvet black
+    hg.addColorStop(0.52, '#131520'); // Subtle natural satin crown sheen
+    hg.addColorStop(0.76, '#0a0b11'); // Deep charcoal-black mid-lower
+    hg.addColorStop(1.00, '#050508'); // Pitch-black tips
     hctx.fillStyle = hg;
-    hctx.fillRect(0, 0, 256, 128);
+    hctx.fillRect(0, 0, 512, 256);
+
     const bCanvas = document.createElement('canvas');
-    bCanvas.width = 256; bCanvas.height = 128;
+    bCanvas.width = 512; bCanvas.height = 256;
     const bctx = bCanvas.getContext('2d');
     bctx.fillStyle = '#808080';
-    bctx.fillRect(0, 0, 256, 128);
-    for (let s = 0; s < 32; s++) {
-      const sy = (s / 32) * 128;
-      hctx.strokeStyle = s % 2 === 0 ? 'rgba(34, 34, 52, 0.28)' : 'rgba(2, 2, 5, 0.35)';
-      hctx.lineWidth = 2.0;
-      hctx.beginPath(); hctx.moveTo(0, sy); hctx.lineTo(256, sy); hctx.stroke();
-      bctx.strokeStyle = s % 2 === 0 ? '#a8a8a8' : '#585858';
-      bctx.lineWidth = 2.2;
-      bctx.beginPath(); bctx.moveTo(0, sy); bctx.lineTo(256, sy); bctx.stroke();
+    bctx.fillRect(0, 0, 512, 256);
+
+    // Subtle low-contrast silky hair-fiber streaks (NO corrugated wire-brush ridges!)
+    for (let s = 0; s < 56; s++) {
+      const sy = (s / 56) * 256;
+      const isHi = s % 2 === 0;
+      hctx.strokeStyle = isHi ? 'rgba(38, 42, 62, 0.14)' : 'rgba(2, 2, 5, 0.24)';
+      hctx.lineWidth = 2.2;
+      hctx.beginPath(); hctx.moveTo(0, sy); hctx.lineTo(512, sy); hctx.stroke();
+      bctx.strokeStyle = isHi ? '#8d8d8d' : '#737373';
+      bctx.lineWidth = 2.0;
+      bctx.beginPath(); bctx.moveTo(0, sy); bctx.lineTo(512, sy); bctx.stroke();
     }
+
     const jwHairMap = this.setSRGB(new THREE.CanvasTexture(hCanvas));
     const jwHairBump = new THREE.CanvasTexture(bCanvas);
+    jwHairBump.needsUpdate = true;
+
+    // Dedicated smooth silky jet-black skull-cap material (NO striped bumpMap -> ZERO horizontal rings on back of head!)
+    const blackCapMat = new THREE.MeshStandardMaterial({
+      color: 0x090a0f,
+      roughness: 0.74,
+      metalness: 0.02,
+      envMapIntensity: 0.16
+    });
 
     const blackHairMat = new THREE.MeshStandardMaterial({
       map: jwHairMap,
       bumpMap: jwHairBump,
-      bumpScale: 0.012,
-      color: 0x101016,
-      roughness: 0.68,
-      metalness: 0.06,
-      envMapIntensity: 0.35
+      bumpScale: 0.003,
+      color: 0xffffff,
+      roughness: 0.66,
+      metalness: 0.02,
+      envMapIntensity: 0.19
     });
 
-    // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane 1:1 ABA Glowing Violet-White Eye Face!
-    this.buildR6Head(head, skinMat, blackHairMat, extra);
-
-    // 2. 1:1 SCULPTED MESSY PITCH-BLACK ABA SHAGGY HAIR (Matched strand-for-strand to reference photo!)
-    const mainCap = new THREE.Mesh(new THREE.SphereGeometry(0.398, 22, 16), blackHairMat);
-    mainCap.position.set(0.0, 0.54, -0.03);
-    mainCap.scale.set(1.13, 0.84, 1.14);
-    mainCap.castShadow = true;
-    head.add(mainCap);
-
-    const frontCushion = new THREE.Mesh(new THREE.SphereGeometry(0.35, 18, 12), blackHairMat);
-    frontCushion.position.set(-0.01, 0.52, 0.14);
-    frontCushion.scale.set(1.14, 0.62, 0.86);
-    head.add(frontCushion);
-
-    const backCap = new THREE.Mesh(new THREE.SphereGeometry(0.376, 18, 14), blackHairMat);
-    backCap.position.set(0.0, 0.32, -0.15);
-    backCap.scale.set(1.09, 0.96, 0.88);
-    head.add(backCap);
+    // Standardized Flush Roblox R6 Domed Head + Curved-Plane Face Decal (+Z, ZERO Z-fighting!)
+    const headParts = this.buildR6Head(head, skinMat, blackCapMat, extra);
+    extra.sjHeadTopDome = headParts.topDome;
 
     // Helper: 3D directional tapered anime hair blade (works in ANY direction via TubeGeometry UV.x!)
     const makeBlackStrand = (pts, baseR, flatZ = 0.62) => {
       const vecs = pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
       const crv = new THREE.CatmullRomCurve3(vecs);
-      const geo = new THREE.TubeGeometry(crv, 12, baseR, 8, false);
+      const geo = new THREE.TubeGeometry(crv, 14, baseR, 8, false);
       const pos = geo.attributes.position;
       const uv = geo.attributes.uv;
       for (let i = 0; i < pos.count; i++) {
@@ -5346,56 +5966,26 @@ class CharacterModelFactory {
       return mesh;
     };
 
-    // Exact silhouette on r=0.36, y=0.0..0.60 R6 head (eyes at y ≈ 0.28..0.315, -X = viewer's LEFT, +X = viewer's RIGHT!)
-    const jwStrands = [
-      // === A. TOP CROWN COWLICKS & MESSY WISPS ===
-      // 1. Iconic tall sharp triangular peak at ~1 o'clock curving UP & slightly LEFT!
-      { r: 0.112, fz: 0.75, pts: [[0.15, 0.65, 0.02], [0.18, 0.78, 0.02], [0.14, 0.90, 0.01], [0.075, 1.01, 0.00]] },
-      // Supporting crown dome wave
-      { r: 0.122, fz: 0.80, pts: [[-0.02, 0.67, 0.04], [0.055, 0.80, 0.03], [0.14, 0.86, 0.01], [0.23, 0.84, -0.02]] },
-      // 2. Upper-left sharp wispy tuft (~10:30) flicking up-left
-      { r: 0.094, fz: 0.72, pts: [[-0.13, 0.66, 0.04], [-0.22, 0.78, 0.03], [-0.31, 0.83, 0.00], [-0.38, 0.86, -0.03]] },
-      // 3. Upper-left curved stray wisp (~10 o'clock)
-      { r: 0.084, fz: 0.70, pts: [[-0.23, 0.63, 0.06], [-0.35, 0.72, 0.04], [-0.45, 0.74, 0.01], [-0.50, 0.71, -0.02]] },
-      // 4. Upper-right curved wispy tuft (~2 o'clock)
-      { r: 0.090, fz: 0.72, pts: [[0.24, 0.65, 0.02], [0.36, 0.73, 0.00], [0.45, 0.73, -0.03], [0.50, 0.68, -0.05]] },
-      // 5. Mid-right small sharp flick (~3 o'clock)
-      { r: 0.076, fz: 0.72, pts: [[0.37, 0.50, 0.03], [0.46, 0.49, 0.02], [0.52, 0.47, 0.00], [0.56, 0.44, -0.03]] },
+    const addHairBaseCaps = (grp, capScaleX = 1.12, capScaleY = 0.84) => {
+      const mainCap = new THREE.Mesh(new THREE.SphereGeometry(0.398, 22, 16), blackCapMat);
+      mainCap.position.set(0.0, 0.54, -0.03);
+      mainCap.scale.set(capScaleX, capScaleY, 1.13);
+      mainCap.castShadow = true;
+      grp.add(mainCap);
 
-      // === B. SIGNATURE LEFT-SIDE DRAMATIC FLARED SPIKES (Viewer's LEFT = -X!) ===
-      { r: 0.106, fz: 0.72, pts: [[-0.33, 0.54, 0.06], [-0.47, 0.51, 0.04], [-0.60, 0.50, 0.01], [-0.70, 0.54, -0.02]] },
-      { r: 0.100, fz: 0.72, pts: [[-0.34, 0.46, 0.09], [-0.48, 0.42, 0.07], [-0.60, 0.39, 0.04], [-0.67, 0.37, 0.01]] },
-      { r: 0.088, fz: 0.70, pts: [[-0.35, 0.37, 0.13], [-0.46, 0.33, 0.11], [-0.54, 0.30, 0.08], [-0.59, 0.28, 0.05]] },
+      const frontCushion = new THREE.Mesh(new THREE.SphereGeometry(0.35, 18, 12), blackCapMat);
+      frontCushion.position.set(0.0, 0.54, 0.14);
+      frontCushion.scale.set(1.12, 0.58, 0.82);
+      grp.add(frontCushion);
 
-      // === C. SIGNATURE HEAVY SHAGGY FRONT BANGS (Partially Veiling Glowing Violet Eyes!) ===
-      // 1. Far-left cheek framing sideburn curving inward along left edge of face
-      { r: 0.094, fz: 0.65, pts: [[-0.36, 0.54, 0.15], [-0.39, 0.41, 0.20], [-0.37, 0.28, 0.24], [-0.31, 0.20, 0.27]] },
-      // 2. Outer-left bang sweeping down-inward past outer edge of left eye
-      { r: 0.100, fz: 0.58, pts: [[-0.29, 0.62, 0.22], [-0.32, 0.48, 0.30], [-0.30, 0.35, 0.33], [-0.22, 0.25, 0.34]] },
-      // 3. Left-eye veiling bang (dips cleanly over top half of left eye so violet glow shines right underneath!)
-      { r: 0.108, fz: 0.55, pts: [[-0.18, 0.65, 0.29], [-0.20, 0.52, 0.36], [-0.19, 0.40, 0.385], [-0.15, 0.315, 0.38]] },
-      // 4. Left-inner jagged bang dipping between left eye & center
-      { r: 0.106, fz: 0.55, pts: [[-0.085, 0.67, 0.32], [-0.085, 0.53, 0.395], [-0.065, 0.40, 0.41], [-0.02, 0.285, 0.40]] },
-      // 5. SIGNATURE LONG CENTRAL-RIGHT SWEEP BANG (drops lowest between eyes toward +X!)
-      { r: 0.118, fz: 0.55, pts: [[0.00, 0.68, 0.33], [0.02, 0.53, 0.405], [0.055, 0.38, 0.42], [0.105, 0.24, 0.402]] },
-      // 6. Central-right overlapping mid bang
-      { r: 0.098, fz: 0.55, pts: [[0.095, 0.66, 0.32], [0.105, 0.53, 0.39], [0.12, 0.41, 0.396], [0.145, 0.305, 0.38]] },
-      // *(Deliberate narrow vertical slit at x ≈ +0.17..+0.21 letting skin/brow peek right above viewer's right eye!)*
-      // 7. Thin wispy micro-strand inside upper slit
-      { r: 0.038, fz: 0.55, pts: [[0.18, 0.62, 0.30], [0.19, 0.50, 0.36], [0.19, 0.41, 0.365], [0.175, 0.345, 0.355]] },
-      // 8. Right-outer eye bang sweeping over outer half of viewer's right eye
-      { r: 0.102, fz: 0.58, pts: [[0.255, 0.63, 0.255], [0.285, 0.49, 0.32], [0.295, 0.37, 0.33], [0.255, 0.275, 0.33]] },
-      // 9. Right cheek framing lock curving gently inward
-      { r: 0.098, fz: 0.65, pts: [[0.34, 0.58, 0.17], [0.38, 0.45, 0.21], [0.37, 0.31, 0.225], [0.32, 0.22, 0.235]] },
-      // 10. Signature razor-sharp right jawline sideburn tapering cleanly down the right edge!
-      { r: 0.060, fz: 0.68, pts: [[0.38, 0.50, 0.085], [0.405, 0.35, 0.105], [0.40, 0.21, 0.105], [0.38, 0.08, 0.095]] },
+      const backCap = new THREE.Mesh(new THREE.SphereGeometry(0.378, 18, 14), blackCapMat);
+      backCap.position.set(0.0, 0.32, -0.15);
+      backCap.scale.set(1.09, 0.96, 0.88);
+      grp.add(backCap);
+    };
 
-      // === D. UPPER-FOREHEAD FILLER LAYER (Seamless thick shaggy hair bulk!) ===
-      { r: 0.118, fz: 0.65, pts: [[-0.235, 0.69, 0.17], [-0.255, 0.58, 0.28], [-0.22, 0.47, 0.33], [-0.16, 0.38, 0.34]] },
-      { r: 0.118, fz: 0.65, pts: [[-0.04, 0.71, 0.21], [-0.03, 0.60, 0.33], [0.00, 0.48, 0.38], [0.04, 0.36, 0.38]] },
-      { r: 0.112, fz: 0.65, pts: [[0.21, 0.67, 0.17], [0.255, 0.56, 0.265], [0.275, 0.45, 0.30], [0.245, 0.35, 0.31]] },
-
-      // === E. FULL 360° LAYERED SHAGGY SIDES & BACK HAIR (Clean 3rd-person gameplay view!) ===
+    // Shared 360° back & rear-side layered hair strands (ZERO bald gaps from behind/3-4!)
+    const sharedBackStrands = [
       { r: 0.122, fz: 0.75, pts: [[-0.34, 0.56, -0.065], [-0.415, 0.42, -0.095], [-0.435, 0.27, -0.105], [-0.38, 0.12, -0.085]] },
       { r: 0.122, fz: 0.75, pts: [[0.34, 0.56, -0.065], [0.415, 0.42, -0.095], [0.435, 0.27, -0.105], [0.38, 0.12, -0.085]] },
       { r: 0.132, fz: 0.78, pts: [[-0.235, 0.60, -0.19], [-0.29, 0.43, -0.29], [-0.30, 0.25, -0.32], [-0.265, 0.07, -0.30]] },
@@ -5407,13 +5997,195 @@ class CharacterModelFactory {
       { r: 0.100, fz: 0.75, pts: [[0.17, 0.61, -0.21], [0.255, 0.54, -0.35], [0.32, 0.47, -0.445], [0.37, 0.40, -0.50]] }
     ];
 
-    jwStrands.forEach((s) => {
+    // === HAIR TIER 1: STAGES 0..2 (E Rank / Underdog / Necromancer) — Soft Fuller Rounded Shaggy Bowl-Cut Bangs! ===
+    const hairERank = new THREE.Group();
+    addHairBaseCaps(hairERank, 1.11, 0.85);
+    const eRankStrands = [
+      // Soft rounded crown contour wisps (no wild flared side spikes!)
+      { r: 0.102, fz: 0.76, pts: [[0.06, 0.68, 0.04], [0.11, 0.79, 0.02], [0.17, 0.83, -0.02], [0.24, 0.80, -0.05]] },
+      { r: 0.095, fz: 0.74, pts: [[-0.08, 0.68, 0.04], [-0.17, 0.77, 0.02], [-0.26, 0.79, -0.01], [-0.34, 0.76, -0.04]] },
+      // Soft fuller bowl-cut bangs hovering cleanly in front of curved face overlay (r > 0.39) & framing eyes cleanly!
+      { r: 0.096, fz: 0.58, pts: [[-0.36, 0.54, 0.15], [-0.41, 0.39, 0.21], [-0.39, 0.23, 0.25], [-0.34, 0.11, 0.26]] },
+      { r: 0.100, fz: 0.55, pts: [[-0.28, 0.62, 0.24], [-0.32, 0.49, 0.32], [-0.30, 0.36, 0.35], [-0.25, 0.28, 0.35]] },
+      { r: 0.104, fz: 0.54, pts: [[-0.17, 0.65, 0.31], [-0.19, 0.53, 0.385], [-0.18, 0.41, 0.405], [-0.15, 0.335, 0.395]] },
+      { r: 0.102, fz: 0.54, pts: [[-0.06, 0.67, 0.34], [-0.06, 0.54, 0.41], [-0.05, 0.42, 0.425], [-0.03, 0.325, 0.415]] },
+      { r: 0.104, fz: 0.54, pts: [[0.06, 0.67, 0.34], [0.06, 0.54, 0.41], [0.055, 0.42, 0.425], [0.05, 0.32, 0.415]] },
+      { r: 0.102, fz: 0.54, pts: [[0.17, 0.65, 0.31], [0.185, 0.53, 0.385], [0.18, 0.41, 0.405], [0.16, 0.335, 0.395]] },
+      { r: 0.100, fz: 0.55, pts: [[0.28, 0.62, 0.24], [0.32, 0.49, 0.32], [0.30, 0.36, 0.35], [0.25, 0.28, 0.35]] },
+      { r: 0.096, fz: 0.58, pts: [[0.36, 0.54, 0.15], [0.41, 0.39, 0.21], [0.39, 0.23, 0.25], [0.34, 0.11, 0.26]] },
+      // Upper forehead filler layer for thick seamless shaggy crown
+      { r: 0.118, fz: 0.62, pts: [[-0.22, 0.69, 0.18], [-0.25, 0.58, 0.30], [-0.22, 0.47, 0.35], [-0.16, 0.39, 0.36]] },
+      { r: 0.118, fz: 0.62, pts: [[0.00, 0.71, 0.22], [0.00, 0.60, 0.35], [0.00, 0.49, 0.395], [0.00, 0.39, 0.395]] },
+      { r: 0.118, fz: 0.62, pts: [[0.22, 0.69, 0.18], [0.25, 0.58, 0.30], [0.22, 0.47, 0.35], [0.16, 0.39, 0.36]] },
+      ...sharedBackStrands
+    ];
+    eRankStrands.forEach((s) => {
       const m = makeBlackStrand(s.pts, s.r, s.fz);
-      head.add(m);
+      hairERank.add(m);
       extra.hairMeshes.push(m);
     });
+    head.add(hairERank);
+    extra.sjHairERank = hairERank;
 
-    // 3. Flush Roblox R6 Torso (2:2:1) + Upright Trench Collar + Billowing Split Coat Tails!
+    // === HAIR TIER 2: STAGES 3..5 (Ant Killer / Giant Killer / King) — 1:1 Iconic Tousled Shadow Monarch Hair! ===
+    const hairMonarch = new THREE.Group();
+    addHairBaseCaps(hairMonarch, 1.13, 0.84);
+    const monarchStrands = [
+      // A. TOP CROWN COWLICKS & MESSY WISPS
+      { r: 0.112, fz: 0.75, pts: [[0.15, 0.65, 0.02], [0.18, 0.78, 0.02], [0.14, 0.90, 0.01], [0.075, 1.01, 0.00]] },
+      { r: 0.122, fz: 0.80, pts: [[-0.02, 0.67, 0.04], [0.055, 0.80, 0.03], [0.14, 0.86, 0.01], [0.23, 0.84, -0.02]] },
+      { r: 0.094, fz: 0.72, pts: [[-0.13, 0.66, 0.04], [-0.22, 0.78, 0.03], [-0.31, 0.83, 0.00], [-0.38, 0.86, -0.03]] },
+      { r: 0.084, fz: 0.70, pts: [[-0.23, 0.63, 0.06], [-0.35, 0.72, 0.04], [-0.45, 0.74, 0.01], [-0.50, 0.71, -0.02]] },
+      { r: 0.090, fz: 0.72, pts: [[0.24, 0.65, 0.02], [0.36, 0.73, 0.00], [0.45, 0.73, -0.03], [0.50, 0.68, -0.05]] },
+      { r: 0.076, fz: 0.72, pts: [[0.37, 0.50, 0.03], [0.46, 0.49, 0.02], [0.52, 0.47, 0.00], [0.56, 0.44, -0.03]] },
+
+      // B. SIGNATURE 3 LEFT-SIDE DRAMATIC FLARED SPIKES (Viewer's LEFT = -X!)
+      { r: 0.106, fz: 0.72, pts: [[-0.33, 0.54, 0.06], [-0.47, 0.51, 0.04], [-0.60, 0.50, 0.01], [-0.70, 0.54, -0.02]] },
+      { r: 0.100, fz: 0.72, pts: [[-0.34, 0.46, 0.09], [-0.48, 0.42, 0.07], [-0.60, 0.39, 0.04], [-0.67, 0.37, 0.01]] },
+      { r: 0.088, fz: 0.70, pts: [[-0.35, 0.37, 0.13], [-0.46, 0.33, 0.11], [-0.54, 0.30, 0.08], [-0.59, 0.28, 0.05]] },
+
+      // C. SIGNATURE JAGGED SHAGGY FRONT BANGS (Veiling upper lashes with clean clearance in front of r=0.375 curved face!)
+      { r: 0.094, fz: 0.65, pts: [[-0.36, 0.54, 0.16], [-0.40, 0.41, 0.22], [-0.38, 0.28, 0.26], [-0.32, 0.20, 0.29]] },
+      { r: 0.100, fz: 0.56, pts: [[-0.29, 0.62, 0.24], [-0.33, 0.48, 0.32], [-0.31, 0.35, 0.355], [-0.24, 0.265, 0.365]] },
+      { r: 0.106, fz: 0.54, pts: [[-0.18, 0.65, 0.31], [-0.20, 0.52, 0.385], [-0.19, 0.405, 0.405], [-0.155, 0.325, 0.40]] },
+      { r: 0.104, fz: 0.54, pts: [[-0.085, 0.67, 0.34], [-0.085, 0.53, 0.415], [-0.065, 0.405, 0.428], [-0.025, 0.30, 0.42]] },
+      // Iconic long central-right diagonal bang dipping neatly between both glowing eyes!
+      { r: 0.116, fz: 0.54, pts: [[0.00, 0.68, 0.35], [0.02, 0.53, 0.422], [0.055, 0.385, 0.436], [0.10, 0.255, 0.422]] },
+      { r: 0.096, fz: 0.54, pts: [[0.095, 0.66, 0.34], [0.105, 0.53, 0.41], [0.12, 0.415, 0.416], [0.14, 0.318, 0.404]] },
+      // Iconic narrow vertical brow slit at x ≈ +0.17..+0.21 with fine wispy micro-strand!
+      { r: 0.036, fz: 0.54, pts: [[0.18, 0.62, 0.32], [0.19, 0.50, 0.385], [0.19, 0.415, 0.392], [0.178, 0.35, 0.382]] },
+      { r: 0.100, fz: 0.56, pts: [[0.255, 0.63, 0.27], [0.29, 0.49, 0.345], [0.30, 0.37, 0.36], [0.26, 0.285, 0.355]] },
+      { r: 0.096, fz: 0.64, pts: [[0.34, 0.58, 0.18], [0.39, 0.45, 0.23], [0.38, 0.31, 0.25], [0.33, 0.22, 0.26]] },
+      // Signature razor-sharp right jawline sideburn
+      { r: 0.058, fz: 0.66, pts: [[0.38, 0.50, 0.095], [0.41, 0.35, 0.115], [0.405, 0.21, 0.115], [0.385, 0.08, 0.105]] },
+
+      // D. UPPER-FOREHEAD FILLER LAYER
+      { r: 0.118, fz: 0.64, pts: [[-0.235, 0.69, 0.18], [-0.255, 0.58, 0.30], [-0.22, 0.47, 0.355], [-0.16, 0.39, 0.365]] },
+      { r: 0.118, fz: 0.64, pts: [[-0.04, 0.71, 0.22], [-0.03, 0.60, 0.35], [0.00, 0.485, 0.398], [0.04, 0.37, 0.398]] },
+      { r: 0.112, fz: 0.64, pts: [[0.21, 0.67, 0.18], [0.255, 0.56, 0.285], [0.275, 0.45, 0.325], [0.245, 0.36, 0.335]] },
+      ...sharedBackStrands
+    ];
+    monarchStrands.forEach((s) => {
+      const m = makeBlackStrand(s.pts, s.r, s.fz);
+      hairMonarch.add(m);
+      extra.hairMeshes.push(m);
+    });
+    hairMonarch.visible = false;
+    head.add(hairMonarch);
+    extra.sjHairMonarch = hairMonarch;
+
+    // === HAIR TIER 3 (STAGE 6 ONLY): 3D SCULPTED HORNED SHADOW MONARCH KNIGHT HELMET! ===
+    const helmetGrp = new THREE.Group();
+    const helmObsidian = new THREE.MeshStandardMaterial({
+      color: 0x090612,
+      emissive: 0x1e0b3a,
+      emissiveIntensity: 0.35,
+      metalness: 0.72,
+      roughness: 0.24,
+      envMapIntensity: 1.15
+    });
+    const helmGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xf5d0fe,
+      emissive: 0xc084fc,
+      emissiveIntensity: 1.75,
+      roughness: 0.18,
+      metalness: 0.2
+    });
+
+    // Upper obsidian helmet crown dome & back shell (leaves front recessed visor window open for r=0.375 glowing visor decal!)
+    const helmDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.415, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      helmObsidian
+    );
+    helmDome.position.set(0, 0.44, -0.01);
+    helmDome.scale.set(1.04, 0.96, 1.05);
+    helmDome.castShadow = true;
+    helmetGrp.add(helmDome);
+
+    const helmBack = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.405, 0.42, 0.56, 20, 1, false, Math.PI * 0.36, Math.PI * 1.28),
+      helmObsidian
+    );
+    helmBack.position.y = 0.29;
+    helmetGrp.add(helmBack);
+
+    // Angular brow visor overhang & pointed chin guard framing the glowing visor slit
+    const helmBrow = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.15, 0.14), helmObsidian);
+    helmBrow.position.set(0, 0.46, 0.355);
+    helmBrow.rotation.x = 0.16;
+    helmetGrp.add(helmBrow);
+    const helmBrowTrim = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.028, 0.155), helmGlowMat);
+    helmBrowTrim.position.set(0, 0.40, 0.365);
+    helmetGrp.add(helmBrowTrim);
+
+    const helmChin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.18, 0.12), helmObsidian);
+    helmChin.position.set(0, 0.08, 0.355);
+    helmChin.rotation.x = -0.14;
+    helmetGrp.add(helmChin);
+    const helmChinTrim = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.026, 0.132), helmGlowMat);
+    helmChinTrim.position.set(0, 0.16, 0.362);
+    helmetGrp.add(helmChinTrim);
+
+    // Angular cheek armor guards framing left/right of visor
+    [-1, 1].forEach((s) => {
+      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.32), helmObsidian);
+      cheek.position.set(s * 0.37, 0.26, 0.16);
+      cheek.rotation.y = s * 0.22;
+      helmetGrp.add(cheek);
+      const cheekGlow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.36, 0.05), helmGlowMat);
+      cheekGlow.position.set(s * 0.32, 0.26, 0.31);
+      cheekGlow.rotation.z = -s * 0.12;
+      helmetGrp.add(cheekGlow);
+    });
+
+    // Tall jagged central crown spike + flanking spikes
+    const crownCenter = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.46, 4), helmObsidian);
+    crownCenter.position.set(0, 0.94, 0.06);
+    crownCenter.rotation.x = -0.12;
+    helmetGrp.add(crownCenter);
+    const crownCenterGlow = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.38, 0.04), helmGlowMat);
+    crownCenterGlow.position.set(0, 0.80, 0.16);
+    helmetGrp.add(crownCenterGlow);
+
+    [-1, 1].forEach((s) => {
+      const subSpike = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.32, 4), helmObsidian);
+      subSpike.position.set(s * 0.20, 0.84, 0.04);
+      subSpike.rotation.z = -s * 0.34;
+      helmetGrp.add(subSpike);
+
+      // Dramatic outward-curving black Shadow Monarch demon horns!
+      const hPts = [
+        new THREE.Vector3(s * 0.32, 0.56, 0.04),
+        new THREE.Vector3(s * 0.54, 0.62, 0.05),
+        new THREE.Vector3(s * 0.68, 0.78, 0.03),
+        new THREE.Vector3(s * 0.72, 0.98, 0.00)
+      ];
+      const hCrv = new THREE.CatmullRomCurve3(hPts);
+      const hGeo = new THREE.TubeGeometry(hCrv, 14, 0.095, 8, false);
+      const hPos = hGeo.attributes.position;
+      const hUv = hGeo.attributes.uv;
+      for (let i = 0; i < hPos.count; i++) {
+        const t = Math.max(0, Math.min(1, hUv.getX(i)));
+        const prof = Math.pow(Math.max(0.03, 1 - t), 0.72);
+        const cp = hCrv.getPoint(t);
+        hPos.setXYZ(i, cp.x + (hPos.getX(i) - cp.x) * prof, cp.y + (hPos.getY(i) - cp.y) * prof, cp.z + (hPos.getZ(i) - cp.z) * prof);
+      }
+      hGeo.computeVertexNormals();
+      const hornMesh = new THREE.Mesh(hGeo, helmObsidian);
+      hornMesh.castShadow = true;
+      helmetGrp.add(hornMesh);
+
+      const hGlowGeo = new THREE.TubeGeometry(hCrv, 12, 0.022, 6, false);
+      const hGlow = new THREE.Mesh(hGlowGeo, helmGlowMat);
+      hGlow.position.z = 0.055;
+      helmetGrp.add(hGlow);
+    });
+
+    helmetGrp.visible = false;
+    head.add(helmetGrp);
+    extra.sjMonarchHelmet = helmetGrp;
+
+    // 2. Flush Roblox R6 Torso (2:2:1 — 1.04 x 1.06 x 0.52)
     const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.06, 0.52), mats.torsoMats);
     torsoMesh.position.y = 0.53;
     torsoMesh.castShadow = true;
@@ -5421,45 +6193,41 @@ class CharacterModelFactory {
     torso.add(torsoMesh);
     extra.r6TorsoMesh = torsoMesh;
 
-    // Upright high trench coat collar framing his jawline (Stages 2..5)
+    // 3. Stage 3 (Ant Killer) Open Pitch-Black Trenchcoat Collar & Flowing Coat Tails!
+    const trenchBlackMat = new THREE.MeshStandardMaterial({ color: 0x0b0c12, roughness: 0.72, metalness: 0.08, envMapIntensity: 0.35 });
     const collarGrp = new THREE.Group();
-    const backCollar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.10), mats.coatBase);
+    const backCollar = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.26, 0.10), trenchBlackMat);
     backCollar.position.set(0, 1.12, -0.24);
     backCollar.rotation.x = -0.18;
     this.addInkOutline(backCollar, 1.04);
     collarGrp.add(backCollar);
     [-1, 1].forEach((s) => {
-      const sideCollar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.42), mats.coatBase);
-      sideCollar.position.set(s * 0.42, 1.10, -0.06);
-      sideCollar.rotation.z = s * 0.20;
+      const sideCollar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.26, 0.44), trenchBlackMat);
+      sideCollar.position.set(s * 0.44, 1.10, -0.05);
+      sideCollar.rotation.z = s * 0.22;
       this.addInkOutline(sideCollar, 1.04);
       collarGrp.add(sideCollar);
     });
-    collarGrp.visible = false; // E Rank (0) & Underdog (1) wear hoodie/short jacket
+    collarGrp.visible = false;
     torso.add(collarGrp);
     extra.sjCollar = collarGrp;
     extra.sjCoatMeshes = [backCollar, collarGrp.children[1], collarGrp.children[2]];
 
-    // Billowing split trench-coat tails behind hips + violet/cyan glow trim edges (Stages 2..6)
     const coatTailsGrp = new THREE.Group();
     [-0.28, 0.28].forEach((tx, idx) => {
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.94, 0.10), mats.coatBase);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.94, 0.10), trenchBlackMat);
       tail.position.set(tx, -0.44, -0.26);
-      tail.rotation.x = 0.22;
+      tail.rotation.x = 0.20;
       tail.rotation.z = idx === 0 ? -0.06 : 0.06;
       tail.castShadow = true;
       this.addInkOutline(tail, 1.035);
       coatTailsGrp.add(tail);
       extra.sjCoatMeshes.push(tail);
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.88, 0.11), idx === 0 ? violetTrim : cyanGlow);
-      edge.position.set(tx + (idx === 0 ? 0.20 : -0.20), -0.44, -0.26);
-      edge.rotation.x = 0.22;
-      coatTailsGrp.add(edge);
     });
     [-1, 1].forEach((s) => {
-      const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.78, 0.48), mats.coatBase);
-      sideSkirt.position.set(s * 0.50, -0.36, -0.02);
-      sideSkirt.rotation.z = s * 0.12;
+      const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.88, 0.50), trenchBlackMat);
+      sideSkirt.position.set(s * 0.52, -0.42, -0.02);
+      sideSkirt.rotation.z = s * 0.16;
       this.addInkOutline(sideSkirt, 1.035);
       coatTailsGrp.add(sideSkirt);
       extra.sjCoatMeshes.push(sideSkirt);
@@ -5468,103 +6236,146 @@ class CharacterModelFactory {
     torso.add(coatTailsGrp);
     extra.sjCoatTails = coatTailsGrp;
 
-    // Shadow Monarch Stage 6 3D Armor Overlay (Pauldrons + Spiked Crown Collar + Flowing Shadow Cape!)
+    // 4. STAGES 5 (KING) & 6 (SHADOW MONARCH): 1:1 ABA 3D SCULPTED BLACK MONARCH ARMOR + UPWARD-SPIKED PAULDRONS!
     const monarchGrp = new THREE.Group();
-    const monarchDark = new THREE.MeshStandardMaterial({
-      color: 0x0d061c, emissive: 0x4c1d95, emissiveIntensity: 0.65, metalness: 0.7, roughness: 0.25
+    const monarchObsidian = new THREE.MeshStandardMaterial({
+      color: 0x090612,
+      emissive: 0x260d4d,
+      emissiveIntensity: 0.42,
+      metalness: 0.72,
+      roughness: 0.22,
+      envMapIntensity: 1.15
     });
-    const monarchTrim = new THREE.MeshBasicMaterial({ color: 0xa855f7 });
-    // High spiked Monarch mantle collar
-    for (let k = -2; k <= 2; k++) {
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.46 + (k === 0 ? 0.18 : 0), 4), monarchDark);
-      sp.position.set(k * 0.22, 1.24, -0.24);
-      sp.rotation.x = -0.35;
-      sp.rotation.z = -k * 0.18;
-      monarchGrp.add(sp);
-    }
-    // Layered obsidian-violet shoulder pauldrons
+    const monarchNeonViolet = new THREE.MeshStandardMaterial({
+      color: 0xf5d0fe,
+      emissive: 0xc084fc,
+      emissiveIntensity: 1.70,
+      roughness: 0.18,
+      metalness: 0.25
+    });
+
+    // Sculpted jagged armor neck gorget / collar plates framing chest & shoulders
+    const gorgetFront = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.14), monarchObsidian);
+    gorgetFront.position.set(0, 0.99, 0.25);
+    gorgetFront.rotation.x = -0.15;
+    monarchGrp.add(gorgetFront);
+    const gorgetTrim = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.036, 0.16), monarchNeonViolet);
+    gorgetTrim.position.set(0, 1.07, 0.25);
+    monarchGrp.add(gorgetTrim);
+
+    // Sculpted raised obsidian pectoral armor bevel plates + glowing V-seam
     [-1, 1].forEach((s) => {
-      const pTop = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.72, 5), monarchDark);
-      pTop.position.set(s * 0.78, 1.08, 0);
-      pTop.rotation.z = -s * 0.78;
-      this.addInkOutline(pTop, 1.035);
-      monarchGrp.add(pTop);
-      const pTrim = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.56), monarchTrim);
-      pTrim.position.set(s * 0.76, 0.94, 0);
-      pTrim.rotation.z = -s * 0.16;
-      monarchGrp.add(pTrim);
+      const pec = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.10), monarchObsidian);
+      pec.position.set(s * 0.27, 0.74, 0.27);
+      pec.rotation.y = s * 0.10;
+      monarchGrp.add(pec);
+      const pecTrim = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.032, 0.115), monarchNeonViolet);
+      pecTrim.position.set(s * 0.27, 0.58, 0.28);
+      pecTrim.rotation.z = -s * 0.18;
+      monarchGrp.add(pecTrim);
+      // Angular jagged back-collar shoulder fins
+      const backFin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 4), monarchObsidian);
+      backFin.position.set(s * 0.34, 1.16, -0.24);
+      backFin.rotation.x = -0.32;
+      backFin.rotation.z = -s * 0.36;
+      monarchGrp.add(backFin);
     });
-    // Wide royal flowing shadow cape
-    const cape = new THREE.Mesh(new THREE.BoxGeometry(1.38, 2.05, 0.09), monarchDark);
-    cape.position.set(0, 0.05, -0.34);
-    cape.rotation.x = 0.22;
-    this.addInkOutline(cape, 1.03);
-    monarchGrp.add(cape);
-    [-0.58, 0.58].forEach((cx) => {
-      const cTrim = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 0.11), cyanGlow);
-      cTrim.position.set(cx, 0.05, -0.34);
-      cTrim.rotation.x = 0.22;
-      monarchGrp.add(cTrim);
-    });
-    // Floating Monarch crown ring behind head
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.68, 0.04, 8, 24),
-      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.85 })
-    );
-    halo.position.set(0, 1.48, -0.32);
-    monarchGrp.add(halo);
+
+    // Sculpted angular waist armor tassets with glowing violet edges
+    const waistPlate = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.20, 0.58), monarchObsidian);
+    waistPlate.position.set(0, 0.08, 0);
+    monarchGrp.add(waistPlate);
+    const waistGlow = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.034, 0.60), monarchNeonViolet);
+    waistGlow.position.set(0, 0.16, 0);
+    monarchGrp.add(waistGlow);
+
     monarchGrp.visible = false;
     torso.add(monarchGrp);
     extra.sjMonarchArmor = monarchGrp;
 
-    // 4. Forged ABA Iconic Weapons Builder (all 6 stages!)
-    const buildIconicDagger = (variant) => {
+    // Stage 6 ONLY: Blazing White-Violet Shadow Monarch Chest Core Starburst (1:1 match to gallery screenshot!)
+    const coreGrp = new THREE.Group();
+    const coreOrb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.20, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe9d5ff, emissiveIntensity: 2.2, roughness: 0.1 })
+    );
+    coreOrb.scale.set(1.0, 1.25, 0.55);
+    coreOrb.position.set(0, 0.68, 0.31);
+    coreGrp.add(coreOrb);
+    const coreHalo = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 0.95),
+      new THREE.MeshBasicMaterial({
+        map: this.createFlameAuraTexture('rgba(255, 255, 255, 0.96)', 'rgba(192, 132, 252, 0.62)'),
+        transparent: true,
+        opacity: 0.90,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    coreHalo.position.set(0, 0.68, 0.36);
+    coreGrp.add(coreHalo);
+    coreGrp.visible = false;
+    torso.add(coreGrp);
+    extra.sjMonarchCore = coreGrp;
+
+    // 5. Forged 1:1 ABA Iconic Daggers Builder (Sleek outward reverse-grip stance — ZERO torso/chin clipping!)
+    const buildIconicDagger = (variant, sideDir = 1) => {
       const specs = {
-        iron:          { guard: 0x64748b, blade: 0xcbd5e1, emissive: 0x334155, emInt: 0.15, fuller: 0xf8fafc, len: 0.96, w: 0.11 },
-        kasaka:        { guard: 0x0ea5e9, blade: 0x38bdf8, emissive: 0x2563eb, emInt: 0.85, fuller: 0xe0f2fe, len: 1.24, w: 0.13 },
-        knight_killer: { guard: 0xeab308, blade: 0xe11d48, emissive: 0x9f1239, emInt: 0.90, fuller: 0xfda4af, len: 1.28, w: 0.13 },
-        baruka:        { guard: 0x94a3b8, blade: 0xe0f2fe, emissive: 0x38bdf8, emInt: 0.80, fuller: 0xffffff, len: 1.38, w: 0.13 },
-        demon_king:    { guard: 0x38bdf8, blade: 0x6366f1, emissive: 0x38bdf8, emInt: 1.25, fuller: 0xbae6fd, len: 1.46, w: 0.15 },
-        kamish:        { guard: 0xfef08a, blade: 0xf43f5e, emissive: 0xe11d48, emInt: 1.35, fuller: 0xffe4e6, len: 1.56, w: 0.16 }
+        iron:          { guard: 0x475569, blade: 0xcbd5e1, emissive: 0x1e293b, emInt: 0.10, fuller: 0xf8fafc, len: 0.84, w: 0.085, curved: false },
+        kasaka:        { guard: 0x7c2d12, blade: 0x93c5fd, emissive: 0x3b82f6, emInt: 0.65, fuller: 0xe0f2fe, len: 1.06, w: 0.105, curved: true },
+        knight_killer: { guard: 0x3f3f46, blade: 0xdc2626, emissive: 0x991b1b, emInt: 0.95, fuller: 0xfca5a5, len: 1.08, w: 0.110, curved: false },
+        baruka:        { guard: 0xe2e8f0, blade: 0x7dd3fc, emissive: 0x38bdf8, emInt: 1.18, fuller: 0xffffff, len: 1.18, w: 0.115, curved: true },
+        demon_king:    { guard: 0x18181b, blade: 0xb91c1c, emissive: 0xef4444, emInt: 1.22, fuller: 0xfecaca, len: 1.22, w: 0.135, curved: false },
+        kamish:        { guard: 0xf8fafc, blade: 0xe11d48, emissive: 0xf43f5e, emInt: 1.38, fuller: 0xfff1f2, len: 1.28, w: 0.125, curved: true },
+        monarch:       { guard: 0x1e0b3a, blade: 0xe9d5ff, emissive: 0xa855f7, emInt: 1.75, fuller: 0xffffff, len: 1.34, w: 0.125, curved: true }
       };
       const sp = specs[variant] || specs.iron;
       const dag = new THREE.Group();
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.38, 8), new THREE.MeshToonMaterial({ color: 0x1e293b }));
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.040, 0.34, 8), new THREE.MeshToonMaterial({ color: 0x18181b }));
       dag.add(grip);
       const guard = new THREE.Mesh(
-        new THREE.BoxGeometry(variant === 'demon_king' || variant === 'kamish' ? 0.42 : 0.32, 0.075, 0.12),
-        new THREE.MeshStandardMaterial({ color: sp.guard, metalness: 0.7, roughness: 0.22 })
+        new THREE.BoxGeometry(variant === 'demon_king' || variant === 'kamish' || variant === 'monarch' ? 0.34 : 0.26, 0.068, 0.10),
+        new THREE.MeshStandardMaterial({ color: sp.guard, metalness: 0.72, roughness: 0.22 })
       );
-      guard.position.y = 0.20;
+      guard.position.y = 0.18;
       dag.add(guard);
       const bladeMat = new THREE.MeshStandardMaterial({
         color: sp.blade,
         emissive: sp.emissive,
         emissiveIntensity: sp.emInt,
-        metalness: 0.78, roughness: 0.16
+        metalness: 0.76,
+        roughness: 0.16
       });
       const blade = new THREE.Mesh(new THREE.ConeGeometry(sp.w, sp.len, 4), bladeMat);
-      blade.scale.set(0.38, 1.0, 1.35);
-      blade.position.y = 0.20 + sp.len * 0.52;
+      blade.scale.set(0.32, 1.0, 1.25);
+      blade.position.y = 0.18 + sp.len * 0.50;
+      if (sp.curved) {
+        blade.rotation.z = -sideDir * 0.12;
+        blade.position.x = sideDir * 0.04;
+      }
       dag.add(blade);
       const fuller = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04, sp.len * 0.68, 0.06),
+        new THREE.BoxGeometry(0.034, sp.len * 0.64, 0.05),
         new THREE.MeshBasicMaterial({ color: sp.fuller })
       );
-      fuller.position.y = 0.20 + sp.len * 0.36;
+      fuller.position.y = 0.18 + sp.len * 0.34;
+      if (sp.curved) fuller.rotation.z = -sideDir * 0.10;
       dag.add(fuller);
-      dag.rotation.x = Math.PI * 0.50;
-      dag.position.set(0, -1.04, 0.24);
+      // Reverse-grip downward-forward-outward assassin stance (keeps torso, chest core & chin 100% clear!)
+      dag.rotation.set(Math.PI * 0.74, 0, sideDir * 0.34);
+      dag.position.set(sideDir * 0.12, -1.02, 0.12);
       dag.visible = false;
       return dag;
     };
 
     extra.sjLeftDaggers = {};
     extra.sjRightDaggers = {};
-    const leftVariants = ['kasaka', 'knight_killer', 'demon_king', 'kamish'];
-    const rightVariants = ['iron', 'kasaka', 'knight_killer', 'baruka', 'demon_king', 'kamish'];
+    extra.sjMonarchPauldrons = [];
+    const leftVariants = ['kasaka', 'knight_killer', 'demon_king', 'kamish', 'monarch'];
+    const rightVariants = ['iron', 'kasaka', 'knight_killer', 'baruka', 'demon_king', 'kamish', 'monarch'];
 
-    // 5. Flush R6 Arms & Legs (1:2:1 — 0.52 x 1.06 x 0.52)
+    // 6. Flush R6 Arms (1:2:1 — 0.52 x 1.06 x 0.52) + Sculpted 3D Upward-Spiked Monarch Pauldrons (Stages 5 & 6!) + Daggers
     [lArm, rArm].forEach((arm, idx) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.armMat);
       m.position.y = -0.51;
@@ -5572,15 +6383,51 @@ class CharacterModelFactory {
       this.addInkOutline(m, 1.04);
       arm.add(m);
       extra.armMeshes.push(m);
+
+      // Massive 3D Upward-Spiked Obsidian Monarch Shoulder Pauldron + Gauntlet Wing Fin (visible on Stages 5 & 6!)
+      const sideDir = idx === 0 ? -1 : 1;
+      const paulGrp = new THREE.Group();
+      const baseDome = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.44, 0.64), monarchObsidian);
+      baseDome.position.set(sideDir * 0.06, -0.02, 0);
+      baseDome.rotation.z = -sideDir * 0.14;
+      baseDome.castShadow = true;
+      paulGrp.add(baseDome);
+      const domeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.67, 0.042, 0.67), monarchNeonViolet);
+      domeGlow.position.set(sideDir * 0.06, 0.12, 0);
+      domeGlow.rotation.z = -sideDir * 0.14;
+      paulGrp.add(domeGlow);
+      // Iconic dramatic upward-curving shoulder horn spike (1:1 match to King & Shadow Monarch!)
+      const topHorn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.66, 4), monarchObsidian);
+      topHorn.position.set(sideDir * 0.34, 0.32, 0);
+      topHorn.rotation.z = -sideDir * 0.24;
+      paulGrp.add(topHorn);
+      const topHornTrim = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.58, 4), monarchNeonViolet);
+      topHornTrim.position.set(sideDir * 0.32, 0.30, 0.12);
+      topHornTrim.rotation.z = -sideDir * 0.24;
+      paulGrp.add(topHornTrim);
+      // Secondary outward jagged armor wing flare
+      const midWing = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.46, 4), monarchObsidian);
+      midWing.position.set(sideDir * 0.38, -0.10, 0);
+      midWing.rotation.z = -sideDir * 1.12;
+      paulGrp.add(midWing);
+      // Forearm gauntlet spike
+      const gauntFin = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 4), monarchObsidian);
+      gauntFin.position.set(sideDir * 0.30, -0.66, 0);
+      gauntFin.rotation.z = -sideDir * 1.25;
+      paulGrp.add(gauntFin);
+      paulGrp.visible = false;
+      arm.add(paulGrp);
+      extra.sjMonarchPauldrons.push(paulGrp);
+
       if (idx === 0) {
         leftVariants.forEach((v) => {
-          const d = buildIconicDagger(v);
+          const d = buildIconicDagger(v, sideDir);
           arm.add(d);
           extra.sjLeftDaggers[v] = d;
         });
       } else {
         rightVariants.forEach((v) => {
-          const d = buildIconicDagger(v);
+          const d = buildIconicDagger(v, sideDir);
           if (v === 'iron') d.visible = true; // E Rank starts with single iron dagger
           arm.add(d);
           extra.sjRightDaggers[v] = d;
@@ -5597,7 +6444,7 @@ class CharacterModelFactory {
       extra.legMeshes.push(m);
     });
 
-    // 6. Shadow Monarch Violet-Cyan Flame Aura Planes (active on King/Monarch, [G] Charge, Domain, or Awakened!)
+    // 7. Shadow Monarch Violet-Cyan Flame Aura Planes (active on King/Monarch, [G] Charge, Domain, or Awakened!)
     const auraGrp = new THREE.Group();
     const flameMat = new THREE.MeshBasicMaterial({
       map: this.createFlameAuraTexture('rgba(168, 85, 247, 0.90)', 'rgba(56, 189, 248, 0.44)'),
@@ -5917,7 +6764,7 @@ class CharacterModelFactory {
     visual.auraShell.material.color.set(form.auraColor || '#fde047');
     visual.auraShell.material.opacity = formIndex > 0 ? 0.34 : 0.0;
     visual.groundRing.material.color.set(form.auraColor || '#38bdf8');
-    visual.awakened = formIndex > 0;
+    visual.awakened = visual.charId === 'jinwoo' ? formIndex >= 5 : formIndex > 0;
 
     // --- GOKU HIGH-GRADE R6: BASE -> SSJ1/2 -> SSJ3 -> SSJ4 -> ULTRA INSTINCT! ---
     if (visual.charId === 'goku') {
@@ -6031,16 +6878,30 @@ class CharacterModelFactory {
       if (ex.r6TorsoMesh) ex.r6TorsoMesh.material = sjMats.torsoMats;
       ex.armMeshes.forEach((m) => { m.material = sjMats.armMat; });
       ex.legMeshes.forEach((m) => { m.material = sjMats.legMat; });
-      if (ex.sjCoatMeshes) {
-        ex.sjCoatMeshes.forEach((m) => { if (m) m.material = sjMats.coatBase; });
+      if (ex.r6HeadMesh && ex.r6HeadMesh.material) {
+        ex.r6HeadMesh.material.color.setHex(
+          formIndex === 0 ? 0xd6ad8a : (formIndex === 6 ? 0x07050c : 0xc89f79)
+        );
       }
-      if (ex.sjCollar) ex.sjCollar.visible = formIndex >= 2 && formIndex <= 5;
-      if (ex.sjCoatTails) ex.sjCoatTails.visible = formIndex >= 2;
-      if (ex.sjMonarchArmor) ex.sjMonarchArmor.visible = formIndex === 6;
+
+      // 2-Tier ABA Hair vs Stage 6 Horned Shadow Monarch Helmet
+      if (ex.sjHairERank) ex.sjHairERank.visible = formIndex <= 2;
+      if (ex.sjHairMonarch) ex.sjHairMonarch.visible = formIndex >= 3 && formIndex <= 5;
+      if (ex.sjMonarchHelmet) ex.sjMonarchHelmet.visible = formIndex === 6;
+      if (ex.sjHeadTopDome) ex.sjHeadTopDome.visible = formIndex !== 6;
+
+      // Stage 3 Ant Killer open black trenchcoat collar & coat tails ONLY
+      if (ex.sjCollar) ex.sjCollar.visible = formIndex === 3;
+      if (ex.sjCoatTails) ex.sjCoatTails.visible = formIndex === 3;
+
+      // Stages 5 (King) & 6 (Shadow Monarch): Full Black Monarch Plate Armor + Upward-Spiked Pauldrons (+ Stage 6 Chest Core!)
+      if (ex.sjMonarchArmor) ex.sjMonarchArmor.visible = formIndex >= 5;
+      if (ex.sjMonarchPauldrons) ex.sjMonarchPauldrons.forEach((p) => { p.visible = formIndex >= 5; });
+      if (ex.sjMonarchCore) ex.sjMonarchCore.visible = formIndex === 6;
 
       // Exact ABA Weapon Loadout per stage:
       // 0: R=iron | 1: R=kasaka | 2: L=kasaka, R=knight_killer | 3: L=knight_killer, R=baruka
-      // 4: Dual demon_king | 5 & 6: Dual kamish
+      // 4: Dual demon_king | 5: Dual kamish | 6: Dual monarch
       const loadout = [
         { l: null,            r: 'iron' },
         { l: null,            r: 'kasaka' },
@@ -6048,7 +6909,7 @@ class CharacterModelFactory {
         { l: 'knight_killer', r: 'baruka' },
         { l: 'demon_king',    r: 'demon_king' },
         { l: 'kamish',        r: 'kamish' },
-        { l: 'kamish',        r: 'kamish' }
+        { l: 'monarch',       r: 'monarch' }
       ][Math.max(0, Math.min(6, formIndex))];
 
       if (ex.sjLeftDaggers) {
@@ -6062,7 +6923,7 @@ class CharacterModelFactory {
         ex.astdBackAura.visible = formIndex >= 5;
         ex.astdBackAura.scale.setScalar(formIndex === 6 ? 1.24 : 1.0);
         ex.flameMat.map = formIndex === 6
-          ? this.createFlameAuraTexture('rgba(192, 132, 252, 0.96)', 'rgba(56, 189, 248, 0.56)')
+          ? this.createFlameAuraTexture('rgba(216, 180, 254, 0.96)', 'rgba(139, 92, 246, 0.56)')
           : this.createFlameAuraTexture('rgba(168, 85, 247, 0.88)', 'rgba(56, 189, 248, 0.44)');
         ex.flameMat.needsUpdate = true;
       }
@@ -6349,13 +7210,13 @@ class CharacterModelFactory {
         lLegRx = -0.04;
         rLegRx = 0.04;
       } else if (isJinWoo) {
-        // Shadow Monarch cool low-ready dual-dagger stance!
-        torsoRy = -0.12;
-        torsoRx = 0.05;
-        lArmRx = -0.28 + b * 0.04;
-        rArmRx = -0.42 - b * 0.04;
-        lArmRz = 0.22;
-        rArmRz = -0.22;
+        // Shadow Monarch cool low-ready outward dual-dagger assassin stance (arms clear of torso!)
+        torsoRy = -0.10;
+        torsoRx = 0.04;
+        lArmRx = -0.12 + b * 0.03;
+        rArmRx = -0.18 - b * 0.03;
+        lArmRz = -0.14;
+        rArmRz = 0.14;
         lLegRx = -0.08;
         rLegRx = 0.10;
       } else {
