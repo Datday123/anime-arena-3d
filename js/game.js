@@ -621,15 +621,15 @@ class AnimeArenaGame {
           coolRim.intensity = 1.35;
           warmRim.intensity = 0.72;
         } else if (charId === 'kaido') {
-          // Heroic Yonko bust framing for 1.5x Kaido (roaring face, wild hair, curved horns & feathered mantle)
+          // Heroic Yonko bust framing for real kaido_mau_*.glb (wild ribbon crown hair, curved white horns, roaring face, mustache & upper chest)
           visual.root.rotation.set(0, -0.16, 0);
-          cam.position.set(0.08, 3.38, 3.85);
-          cam.lookAt(0, 3.12, 0);
-          hemi.intensity = 0.72;
-          keyLight.intensity = 1.18;
-          coolRim.color.setHex(0x38bdf8);
-          coolRim.intensity = 1.25;
-          warmRim.intensity = 0.78;
+          cam.position.set(0.06, 3.25, 4.15);
+          cam.lookAt(0, 3.05, 0);
+          hemi.intensity = 0.74;
+          keyLight.intensity = 1.22;
+          coolRim.color.setHex(0x818cf8);
+          coolRim.intensity = 1.38;
+          warmRim.intensity = 0.85;
         } else if (charId === 'dummy') {
           visual.root.rotation.set(0, -0.18, 0);
           cam.position.set(0, 2.22, 3.05);
@@ -807,13 +807,11 @@ class AnimeArenaGame {
       );
     }
     if (charId === 'kaido') {
-      return !!(
-        ex &&
-        ex.kaidoObjRefs &&
-        ex.kaidoObjRefs.headObj &&
-        ex.kaidoObjRefs.f1Torso &&
-        ex.kaidoObjRefs.hatsHead
-      );
+      const refs = ex && ex.kaidoObjRefs;
+      if (!refs) return false;
+      const hasMau = !!(refs.mauHead && refs.mauTorso && refs.mauLArm && refs.mauRArm);
+      const hasAlias = !!(refs.headObj && refs.f1Torso && refs.hatsHead);
+      return hasMau || hasAlias;
     }
     return true;
   }
