@@ -17,7 +17,12 @@ class CharacterModelFactory {
     this.faceCache = {};
     this.jinwooMatCache = {};
     this.objPartCache = {};
+    this.glbPartCache = {};
     this.autoEmissiveCache = {};
+    this.sharpenedMonarchCache = {};
+    this.kaidoBaseTexCache = {};
+    this.kaidoHybridTexCache = {};
+    this.kaidoMuscleTexCache = {};
     this.pendingAssetPromises = [];
     this.gilFaceImages = {};
     this.gilFaceLoadPromise = null;
@@ -47,7 +52,8 @@ class CharacterModelFactory {
     if ('colorSpace' in tex && THREE.SRGBColorSpace) {
       tex.colorSpace = THREE.SRGBColorSpace;
     }
-    tex.needsUpdate = true;
+    // Only mark needsUpdate when image data is actually present (prevents Three.js r147 async TextureLoader warnings!)
+    if (tex.image) tex.needsUpdate = true;
     return tex;
   }
 
@@ -56,6 +62,637 @@ class CharacterModelFactory {
       return Promise.resolve([]);
     }
     return Promise.all(this.pendingAssetPromises.map((p) => p.catch(() => null)));
+  }
+
+  // Wait reliably for an async Three.js MTLLoader/TextureLoader texture whose .image starts undefined until PNG decode finishes!
+  waitForTextureImage(diffMap, onReady) {
+    const isImgReady = (im) => !!(
+      im && (
+        (im.naturalWidth > 0 && im.naturalHeight > 0) ||
+        (im.width > 0 && im.height > 0 && (!('complete' in im) || im.complete))
+      )
+    );
+    if (diffMap && isImgReady(diffMap.image)) {
+      onReady(diffMap.image);
+      return Promise.resolve(diffMap.image);
+    }
+    const p = new Promise((resolve) => {
+      let settled = false;
+      let attempts = 0;
+      const finish = (im) => {
+        if (settled) return;
+        settled = true;
+        if (im) onReady(im);
+        resolve(im || null);
+      };
+      const poll = () => {
+        if (settled) return;
+        const cur = diffMap && diffMap.image;
+        if (isImgReady(cur)) {
+          finish(cur);
+          return;
+        }
+        if (cur && typeof cur.addEventListener === 'function' && !cur._sjHookedLoad) {
+          cur._sjHookedLoad = true;
+          cur.addEventListener('load', () => finish(cur), { once: true });
+          cur.addEventListener('error', () => finish(null), { once: true });
+        }
+        if (++attempts >= 120) {
+          finish(null);
+          return;
+        }
+        setTimeout(poll, 35);
+      };
+      poll();
+    });
+    this.pendingAssetPromises.push(p);
+    return p;
+  }
+
+  // Reusable cached Binary GLB loader (clones scene safely per fighter instance, anisotropy = 8, castShadow = true!)
+  loadGlbPart(url, opts = {}) {
+    if (typeof THREE === 'undefined' || !THREE.GLTFLoader) {
+      return Promise.resolve(null);
+    }
+    if (!this.glbPartCache[url]) {
+      const p = new Promise((resolve) => {
+        try {
+          const loader = new THREE.GLTFLoader();
+          loader.load(
+            url,
+            (gltf) => {
+              const scene = gltf && gltf.scene ? gltf.scene : null;
+              if (scene) {
+                scene.traverse((ch) => {
+                  if (!ch.isMesh) return;
+                  ch.castShadow = true;
+                  ch.receiveShadow = true;
+                  const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+                  mats.forEach((m) => {
+                    if (!m) return;
+                    if (m.map) m.map.anisotropy = 8;
+                    if (m.emissiveMap) m.emissiveMap.anisotropy = 8;
+                    if (m.normalMap) m.normalMap.anisotropy = 8;
+                    if (opts.doubleSide !== false) m.side = THREE.DoubleSide;
+                  });
+                });
+              }
+              resolve(scene);
+            },
+            undefined,
+            (err) => {
+              console.warn(`[GLTFLoader] Failed to load ${url}:`, err);
+              resolve(null);
+            }
+          );
+        } catch (err) {
+          console.warn(`[GLTFLoader] Exception loading ${url}:`, err);
+          resolve(null);
+        }
+      });
+      this.glbPartCache[url] = p;
+      this.pendingAssetPromises.push(p);
+    }
+    return this.glbPartCache[url].then((tpl) => {
+      if (!tpl) return null;
+      const cloned = tpl.clone(true);
+      if (opts.cloneMaterials) {
+        cloned.traverse((ch) => {
+          if (!ch.isMesh || !ch.material) return;
+          ch.material = Array.isArray(ch.material)
+            ? ch.material.map((m) => (m ? m.clone() : m))
+            : ch.material.clone();
+        });
+      }
+      return cloned;
+    });
+  }
+
+  // Cached async-safe Base Yonko skin unifier (Form 0):
+  // Recolors pale yellow-peach body skin (To/LA/RA/LL/RL.obj) directly to Kaido's rich warm bronzed-tan
+  // face tone (~#b57e64, preserving muscle shading depth via luminance ratio) and gently lifts head.obj
+  // bronzed skin (+12%) so head, neck, chest, abs & right arm share ONE 100% seamless skin tone!
+  buildKaidoUnifiedBaseTexture(diffMap, isHead = false) {
+    if (!diffMap) return null;
+    const img = diffMap.image;
+    const srcKey = `${(img && (img.currentSrc || img.src)) || diffMap.uuid || 'kaido_base'}|${isHead ? 'h' : 'b'}`;
+    if (this.kaidoBaseTexCache[srcKey]) return this.kaidoBaseTexCache[srcKey];
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#b47d63';
+    ctx.fillRect(0, 0, 512, 256);
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
+    tex.anisotropy = 8;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    this.kaidoBaseTexCache[srcKey] = tex;
+
+    const processBase = (srcImg) => {
+      const iw = srcImg && (srcImg.naturalWidth || srcImg.width);
+      const ih = srcImg && (srcImg.naturalHeight || srcImg.height);
+      if (!iw || !ih) return;
+      const w = Math.min(1024, iw);
+      const h = Math.min(1024, ih);
+      c.width = w; c.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(srcImg, 0, 0, w, h);
+      try {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const clamp = (v) => (v < 0 ? 0 : (v > 255 ? 255 : v));
+
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+
+          // Protect dark ink outlines, black beard/hair/boots
+          if (r < 55 && g < 55 && b < 55) continue;
+          // Protect bright white rope/teeth/sclera & neutral greys
+          if (b >= 170 && (r - b) < 30) continue;
+          if (Math.abs(r - g) < 12 && Math.abs(g - b) < 12) continue;
+          // Protect purple waist sash
+          if (b > g + 10) continue;
+          // Protect golden irises
+          if (r > 150 && g > 130 && b < 85 && (r - g) < 42) continue;
+          // Protect vivid crimson-orange dragon tattoo & X-scar
+          if (r > 135 && g < 72) continue;
+          if (!isHead && r > 135 && (r - g) > 58 && (g / r) < 0.65) continue;
+
+          if (isHead) {
+            // Gently lift warm bronzed face pixels (+12%) so head & unified body match seamlessly!
+            if (r >= 82 && r > g + 8 && g > b + 4 && (r - b) >= 20) {
+              d[i]     = clamp(Math.round(r * 1.12));
+              d[i + 1] = clamp(Math.round(g * 1.12));
+              d[i + 2] = clamp(Math.round(b * 1.12));
+            }
+          } else {
+            // Map pale yellow-peach body skin (including shaded muscle creases) to rich bronzed tan (#b47d63)!
+            const isPeachBody = (
+              r >= 135 && g >= 95 && b >= 65 &&
+              r > g + 10 && g > b + 5 && (r - b) >= 24
+            );
+            if (!isPeachBody) continue;
+            const rawLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const lumRatio = Math.max(0.46, Math.min(1.16, rawLum / 0.785));
+            d[i]     = clamp(Math.round(178 * lumRatio));
+            d[i + 1] = clamp(Math.round(124 * lumRatio));
+            d[i + 2] = clamp(Math.round(100 * lumRatio));
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+        tex.needsUpdate = true;
+      } catch (e) {
+        // Ignore cross-origin canvas taint if any
+      }
+    };
+
+    this.waitForTextureImage(diffMap, (loadedImg) => {
+      processBase(loadedImg);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'kaido', source: 'base-unified' } }));
+      }
+    });
+    return tex;
+  }
+
+  // Cached procedural 512x512 sculpted muscle PBR texture set for Kaido (Base Bronzed Tan, Crimson-Gold Dragon Tattoo,
+  // High-Contrast Hybrid Azure Dragon Scales + paired Bump maps, and Raised Crimson X-Battle Scar!)
+  getKaidoMuscleTextures() {
+    if (this.kaidoMuscleTexCache.ready) return this.kaidoMuscleTexCache;
+
+    // 1. Base Bronzed-Tan Sculpted Muscle Diffuse + Subtle Fiber Bump
+    const makeTanMuscle = () => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 108, 18, 128, 128, 138);
+      g.addColorStop(0.0, '#cc9578');
+      g.addColorStop(0.55, '#b67f64');
+      g.addColorStop(0.84, '#925e46');
+      g.addColorStop(1.0, '#6e422f');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
+      tex.anisotropy = 8;
+      return tex;
+    };
+
+    // 2. Crimson-Maroon & Gold-Outlined Japanese Dragon-Scale Tattoo (Left Pec + Left Arm on BOTH Form 0 & Form 1!)
+    const makeTattooTextures = () => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const bc = document.createElement('canvas'); bc.width = 512; bc.height = 512;
+      const bctx = bc.getContext('2d');
+
+      ctx.fillStyle = '#3b070c';
+      ctx.fillRect(0, 0, 512, 512);
+      bctx.fillStyle = '#181818';
+      bctx.fillRect(0, 0, 512, 512);
+
+      const cols = 9, rows = 10;
+      const cw = 512 / cols, ch = 512 / rows;
+      for (let row = -1; row <= rows; row++) {
+        const xOff = (row % 2) * (cw * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const cx = col * cw + xOff;
+          const cy = row * ch;
+          const rad = cw * 0.62;
+          // Rich crimson-ruby gradient scale
+          const sg = ctx.createRadialGradient(cx, cy - rad * 0.25, rad * 0.1, cx, cy, rad);
+          sg.addColorStop(0.0, '#ef4444');
+          sg.addColorStop(0.45, '#b91c1c');
+          sg.addColorStop(0.82, '#7f1d1d');
+          sg.addColorStop(1.0, '#2a0509');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Burnished gold dragon-scale crescent rim
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad - 2, Math.PI * 0.14, Math.PI * 0.86);
+          ctx.stroke();
+
+          // Dark ink scale separation outline
+          ctx.strokeStyle = '#180306';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Bump height map
+          const bg = bctx.createRadialGradient(cx, cy - rad * 0.2, 2, cx, cy, rad);
+          bg.addColorStop(0.0, '#f0f0f0');
+          bg.addColorStop(0.72, '#9a9a9a');
+          bg.addColorStop(1.0, '#141414');
+          bctx.fillStyle = bg;
+          bctx.beginPath();
+          bctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      }
+      const map = this.setSRGB(new THREE.CanvasTexture(c));
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.anisotropy = 8;
+      const bump = new THREE.CanvasTexture(bc);
+      bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+      bump.anisotropy = 8;
+      return { map, bump };
+    };
+
+    // 3. Vivid Hybrid Azure-Blue Dragon Scales + High-Contrast Dark-Cerulean Valley Shading & Bump!
+    const makeAzureScaleTextures = () => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const bc = document.createElement('canvas'); bc.width = 512; bc.height = 512;
+      const bctx = bc.getContext('2d');
+
+      ctx.fillStyle = '#07223a';
+      ctx.fillRect(0, 0, 512, 512);
+      bctx.fillStyle = '#101010';
+      bctx.fillRect(0, 0, 512, 512);
+
+      const cols = 10, rows = 11;
+      const cw = 512 / cols, ch = 512 / rows;
+      for (let row = -1; row <= rows; row++) {
+        const xOff = (row % 2) * (cw * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const cx = col * cw + xOff;
+          const cy = row * ch;
+          const rad = cw * 0.60;
+
+          const sg = ctx.createRadialGradient(cx, cy - rad * 0.25, rad * 0.08, cx, cy, rad);
+          sg.addColorStop(0.0, '#7dd3fc');
+          sg.addColorStop(0.32, '#0ea5e9');
+          sg.addColorStop(0.74, '#0284c7');
+          sg.addColorStop(1.0, '#082f49');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dark-cerulean valley outline so every scale pops crisply!
+          ctx.strokeStyle = '#062038';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.stroke();
+
+          const bg = bctx.createRadialGradient(cx, cy - rad * 0.2, 2, cx, cy, rad);
+          bg.addColorStop(0.0, '#ffffff');
+          bg.addColorStop(0.68, '#a0a0a0');
+          bg.addColorStop(1.0, '#0c0c0c');
+          bctx.fillStyle = bg;
+          bctx.beginPath();
+          bctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      }
+      // Radial anatomical muscle-edge vignette darkening so every pec & ab block pops in 3D!
+      const vig = ctx.createRadialGradient(256, 224, 96, 256, 256, 280);
+      vig.addColorStop(0.0, 'rgba(186, 230, 253, 0.14)');
+      vig.addColorStop(0.68, 'rgba(2, 132, 199, 0.0)');
+      vig.addColorStop(1.0, 'rgba(4, 24, 46, 0.56)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, 512, 512);
+
+      const map = this.setSRGB(new THREE.CanvasTexture(c));
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.anisotropy = 8;
+      const bump = new THREE.CanvasTexture(bc);
+      bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+      bump.anisotropy = 8;
+      return { map, bump };
+    };
+
+    // 4. Crisp Raised Crimson X-Shaped Battle Scar (transparent canvas with jagged stitched scar relief!)
+    const makeScarTexture = () => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+      const drawSlash = (x0, y0, x1, y1) => {
+        // Dark-maroon outer scar shadow
+        ctx.strokeStyle = 'rgba(76, 11, 22, 0.92)';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 34;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        // Crimson scar body
+        ctx.strokeStyle = '#be123c';
+        ctx.lineWidth = 22;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        // Raised salmon-pink center ridge
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        // Cross-stitch scar marks
+        const dx = x1 - x0, dy = y1 - y0;
+        const len = Math.hypot(dx, dy);
+        const nx = -dy / len, ny = dx / len;
+        ctx.strokeStyle = 'rgba(136, 19, 55, 0.88)';
+        ctx.lineWidth = 4;
+        for (let t = 0.18; t <= 0.82; t += 0.13) {
+          const px = x0 + dx * t, py = y0 + dy * t;
+          ctx.beginPath();
+          ctx.moveTo(px - nx * 16, py - ny * 16);
+          ctx.lineTo(px + nx * 16, py + ny * 16);
+          ctx.stroke();
+        }
+      };
+      drawSlash(42, 46, 214, 210);
+      drawSlash(214, 46, 42, 210);
+      const tex = this.setSRGB(new THREE.CanvasTexture(c));
+      tex.anisotropy = 8;
+      return tex;
+    };
+
+    const tat = makeTattooTextures();
+    const az = makeAzureScaleTextures();
+    this.kaidoMuscleTexCache = {
+      ready: true,
+      tanMap: makeTanMuscle(),
+      tattooMap: tat.map,
+      tattooBump: tat.bump,
+      azureMap: az.map,
+      azureBump: az.bump,
+      scarMap: makeScarTexture()
+    };
+    return this.kaidoMuscleTexCache;
+  }
+
+  // Cached procedural One Piece Azure-Blue Dragon-Scale Hybrid recolor for Kaido1_diff.png (async-safe via waitForTextureImage!)
+  // Recolors ONLY warm peach-tan skin into vivid Azure Blue (#0ea5e9/#0284c7) + dark-cerulean diamond scales,
+  // preserving golden eyes, white teeth, purple sash, black boots, crimson chest X-scar & arm tattoo!
+  buildKaidoHybridBlueTexture(diffMap, isHead = false) {
+    if (!diffMap) return null;
+    const img = diffMap.image;
+    const srcKey = `${(img && (img.currentSrc || img.src)) || diffMap.uuid || 'kaido_hybrid'}|${isHead ? 'h' : 'b'}`;
+    if (this.kaidoHybridTexCache[srcKey]) return this.kaidoHybridTexCache[srcKey];
+
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(0, 0, 512, 256);
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
+    tex.anisotropy = 8;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    this.kaidoHybridTexCache[srcKey] = tex;
+
+    const processHybrid = (srcImg) => {
+      const iw = srcImg && (srcImg.naturalWidth || srcImg.width);
+      const ih = srcImg && (srcImg.naturalHeight || srcImg.height);
+      if (!iw || !ih) return;
+      const w = Math.min(1024, iw);
+      const h = Math.min(1024, ih);
+      c.width = w; c.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(srcImg, 0, 0, w, h);
+      try {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const clamp = (v) => (v < 0 ? 0 : (v > 255 ? 255 : v));
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+
+            // Protect dark ink outlines / black hair / beard / boots
+            if (r < 55 && g < 55 && b < 55) continue;
+            // Protect bright white teeth & sclera
+            if (b >= 170 && (r - b) < 30) continue;
+            if (Math.abs(r - g) < 12 && Math.abs(g - b) < 12) continue;
+            // Protect purple waist sash
+            if (b > g + 12) continue;
+            // Protect yellow-gold beast irises (boost to fierce gold!)
+            if (r > 150 && g > 130 && b < 85 && (r - g) < 42) {
+              d[idx] = 255; d[idx + 1] = 214; d[idx + 2] = 44;
+              continue;
+            }
+            // Protect vivid crimson/red arm tattoo & chest X-scar
+            if (r > 140 && g < 70) continue;
+            if (!isHead && r > 140 && (r - g) > 58 && (g / r) < 0.65) continue;
+
+            // Broad warm-skin classifier matching BOTH light peach body skin AND darker bronzed-tan head/cheek shadows!
+            const isWarmSkin = (
+              r >= 82 &&
+              r > g + 8 &&
+              g > b + 4 &&
+              (r - b) >= 24
+            );
+            if (!isWarmSkin) continue;
+
+            const rawLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            // Lift bronzed head skin luminance cleanly so Hybrid face matches vivid Azure body tone!
+            const lum = isHead ? Math.min(1.0, rawLum * 1.38) : rawLum;
+            const pitch = isHead ? 7 : 11;
+            const row = Math.floor(y / pitch);
+            const sx = ((x / pitch) + (row % 2) * 0.5) % 1.0;
+            const sy = (y % pitch) / pitch;
+            const scaleDist = Math.abs(sx - 0.5) * 1.18 + Math.abs(sy - 0.5) * 0.96;
+
+            let shade = 1.0;
+            if (scaleDist > 0.78) {
+              shade = isHead ? 0.78 : 0.56;
+            } else if (scaleDist < 0.28) {
+              shade = 1.12;
+            }
+
+            d[idx]     = clamp(Math.round((8   + lum * 36) * shade));
+            d[idx + 1] = clamp(Math.round((96  + lum * 110) * shade));
+            d[idx + 2] = clamp(Math.round((152 + lum * 103) * shade));
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+        tex.needsUpdate = true;
+      } catch (e) {
+        // Ignore cross-origin canvas taint if any
+      }
+    };
+
+    this.waitForTextureImage(diffMap, (loadedImg) => {
+      processHybrid(loadedImg);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'kaido', source: 'hybrid-blue' } }));
+      }
+    });
+
+    return tex;
+  }
+
+  // Build cached razor-sharp Diffuse (3x3 unsharp mask + obsidian deepen), Emissive (blazing violet-white cracks),
+  // and Luminance-Edge Bump maps from SungJinwooRole1_diff.png (handles both sync & async image decode!)
+  buildSharpenedMonarchMaps(diffMap) {
+    if (!diffMap) return null;
+    const img = diffMap.image;
+    const srcKey = (img && (img.currentSrc || img.src)) || diffMap.uuid || 'monarch_diff';
+    if (this.sharpenedMonarchCache[srcKey]) return this.sharpenedMonarchCache[srcKey];
+
+    const cDiff = document.createElement('canvas'); cDiff.width = 512; cDiff.height = 256;
+    const ctxD = cDiff.getContext('2d');
+    ctxD.fillStyle = '#05030d'; ctxD.fillRect(0, 0, 512, 256);
+
+    const cEm = document.createElement('canvas'); cEm.width = 512; cEm.height = 256;
+    const ctxE = cEm.getContext('2d');
+    ctxE.fillStyle = '#000000'; ctxE.fillRect(0, 0, 512, 256);
+
+    const cBump = document.createElement('canvas'); cBump.width = 512; cBump.height = 256;
+    const ctxB = cBump.getContext('2d');
+    ctxB.fillStyle = '#808080'; ctxB.fillRect(0, 0, 512, 256);
+
+    const mapTex = this.setSRGB(new THREE.CanvasTexture(cDiff));
+    const emTex = this.setSRGB(new THREE.CanvasTexture(cEm));
+    const bumpTex = new THREE.CanvasTexture(cBump);
+
+    [mapTex, emTex, bumpTex].forEach((t) => {
+      t.anisotropy = 8;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+    });
+
+    const bundle = { map: mapTex, emissiveMap: emTex, bumpMap: bumpTex };
+    this.sharpenedMonarchCache[srcKey] = bundle;
+
+    const processImage = (srcImg) => {
+      const iw = srcImg && (srcImg.naturalWidth || srcImg.width);
+      const ih = srcImg && (srcImg.naturalHeight || srcImg.height);
+      if (!iw || !ih) return;
+      const w = Math.min(1024, iw);
+      const h = Math.min(1024, ih);
+      cDiff.width = w; cDiff.height = h;
+      cEm.width = w; cEm.height = h;
+      cBump.width = w; cBump.height = h;
+
+      ctxD.clearRect(0, 0, w, h);
+      ctxD.drawImage(srcImg, 0, 0, w, h);
+      try {
+        const srcData = ctxD.getImageData(0, 0, w, h);
+        const s = srcData.data;
+        const outDiff = ctxD.createImageData(w, h);
+        const od = outDiff.data;
+        const outEm = ctxE.createImageData(w, h);
+        const oe = outEm.data;
+        const outBump = ctxB.createImageData(w, h);
+        const ob = outBump.data;
+
+        const clamp = (v) => (v < 0 ? 0 : (v > 255 ? 255 : v));
+        // Crisp 3x3 unsharp-mask convolution (k=0.55) + deep obsidian armor plates + blazing neon-violet lightning cracks
+        const k = 0.55;
+        for (let y = 0; y < h; y++) {
+          const yU = y > 0 ? y - 1 : 0;
+          const yD = y < h - 1 ? y + 1 : h - 1;
+          for (let x = 0; x < w; x++) {
+            const xL = x > 0 ? x - 1 : 0;
+            const xR = x < w - 1 ? x + 1 : w - 1;
+            const idx = (y * w + x) * 4;
+            const iU = (yU * w + x) * 4;
+            const iD = (yD * w + x) * 4;
+            const iL = (y * w + xL) * 4;
+            const iR = (y * w + xR) * 4;
+
+            const sr = s[idx], sg = s[idx + 1], sb = s[idx + 2];
+            const blurR = (s[iU] + s[iD] + s[iL] + s[iR]) * 0.25;
+            const blurG = (s[iU + 1] + s[iD + 1] + s[iL + 1] + s[iR + 1]) * 0.25;
+            const blurB = (s[iU + 2] + s[iD + 2] + s[iL + 2] + s[iR + 2]) * 0.25;
+
+            const r = clamp(Math.round(sr + (sr - blurR) * (k * 4)));
+            const g = clamp(Math.round(sg + (sg - blurG) * (k * 4)));
+            const b = clamp(Math.round(sb + (sb - blurB) * (k * 4)));
+
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const blurLum = 0.299 * blurR + 0.587 * blurG + 0.114 * blurB;
+            const isNeutralGray = Math.abs(r - g) < 12 && Math.abs(b - g) < 12 && r < 235;
+            const isVioletEnergy = (b > 82 && r > 54 && (b - g) > 13);
+            const isBrightCore = (!isNeutralGray && r > 170 && g > 130 && b > 182);
+
+            if (isVioletEnergy || isBrightCore) {
+              od[idx]     = clamp(Math.round(r * 1.15 + 18));
+              od[idx + 1] = clamp(Math.round(g * 0.92 + 8));
+              od[idx + 2] = clamp(Math.round(b * 1.22 + 26));
+              od[idx + 3] = 255;
+
+              const hotCore = (r > 162 && b > 192);
+              oe[idx]     = hotCore ? clamp(Math.round(r * 1.18 + 48)) : clamp(Math.round(r * 1.20 + 42));
+              oe[idx + 1] = hotCore ? clamp(Math.round(g * 1.06 + 34)) : clamp(Math.round(g * 0.68 + 8));
+              oe[idx + 2] = clamp(Math.round(b * 1.32 + 56));
+              oe[idx + 3] = 255;
+            } else {
+              // Ultra-dark obsidian armor plates (0.45x where lum < 65) for razor-sharp HD contrast!
+              const darkMix = lum < 65 ? 0.45 : 0.84;
+              od[idx]     = clamp(Math.round(r * darkMix));
+              od[idx + 1] = clamp(Math.round(g * (darkMix * 0.92)));
+              od[idx + 2] = clamp(Math.round(b * Math.min(1.0, darkMix * 1.15)));
+              od[idx + 3] = 255;
+              oe[idx] = 0; oe[idx + 1] = 0; oe[idx + 2] = 0; oe[idx + 3] = 255;
+            }
+
+            const bv = clamp(Math.round(128 + (lum - blurLum) * 2.4 + (lum > 90 ? 18 : -10)));
+            ob[idx] = bv; ob[idx + 1] = bv; ob[idx + 2] = bv; ob[idx + 3] = 255;
+          }
+        }
+        ctxD.putImageData(outDiff, 0, 0);
+        ctxE.putImageData(outEm, 0, 0);
+        ctxB.putImageData(outBump, 0, 0);
+        mapTex.needsUpdate = true;
+        emTex.needsUpdate = true;
+        bumpTex.needsUpdate = true;
+      } catch (e) {
+        // Ignore cross-origin canvas taint if any
+      }
+    };
+
+    this.waitForTextureImage(diffMap, (loadedImg) => {
+      processImage(loadedImg);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'jinwoo', source: 'sharpened-monarch' } }));
+      }
+    });
+
+    return bundle;
   }
 
   // Auto-extract cached neon-violet emissiveMap from a Roblox diffuse texture (handles both sync & async image decode!)
@@ -76,9 +713,11 @@ class CharacterModelFactory {
     this.autoEmissiveCache[cacheKey] = emTex;
 
     const renderFromImage = (srcImg) => {
-      if (!srcImg || !srcImg.naturalWidth || !srcImg.naturalHeight) return;
-      const w = Math.min(1024, srcImg.naturalWidth);
-      const h = Math.min(1024, srcImg.naturalHeight);
+      const iw = srcImg && (srcImg.naturalWidth || srcImg.width);
+      const ih = srcImg && (srcImg.naturalHeight || srcImg.height);
+      if (!iw || !ih) return;
+      const w = Math.min(1024, iw);
+      const h = Math.min(1024, ih);
       c.width = w;
       c.height = h;
       ctx.clearRect(0, 0, w, h);
@@ -121,22 +760,12 @@ class CharacterModelFactory {
       }
     };
 
-    if (img && img.complete && img.naturalWidth > 0) {
-      renderFromImage(img);
-    } else if (img && typeof img.addEventListener === 'function') {
-      const p = new Promise((resolve) => {
-        const done = () => {
-          renderFromImage(img);
-          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-            window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'jinwoo', source: mode } }));
-          }
-          resolve(emTex);
-        };
-        img.addEventListener('load', done, { once: true });
-        img.addEventListener('error', () => resolve(emTex), { once: true });
-      });
-      this.pendingAssetPromises.push(p);
-    }
+    this.waitForTextureImage(diffMap, (loadedImg) => {
+      renderFromImage(loadedImg);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'jinwoo', source: mode } }));
+      }
+    });
 
     return emTex;
   }
@@ -279,18 +908,20 @@ class CharacterModelFactory {
                 });
               }
               if (style === 'sj_monarch_body') {
-                const autoEm = this.buildAutoEmissiveTexture(diffMap, 'monarch_armor');
+                const sharp = this.buildSharpenedMonarchMaps(diffMap);
                 return new THREE.MeshPhysicalMaterial({
-                  map: diffMap,
+                  map: (sharp && sharp.map) || diffMap,
+                  bumpMap: (sharp && sharp.bumpMap) || null,
+                  bumpScale: 0.028,
                   color: 0xffffff,
                   emissive: 0xffffff,
-                  emissiveMap: autoEm || this.emptyEmissiveTex,
-                  emissiveIntensity: autoEm ? 1.45 : 0.0,
-                  metalness: 0.50,
-                  roughness: 0.32,
-                  clearcoat: 0.45,
-                  clearcoatRoughness: 0.24,
-                  envMapIntensity: 0.95,
+                  emissiveMap: (sharp && sharp.emissiveMap) || this.emptyEmissiveTex,
+                  emissiveIntensity: sharp ? 1.85 : 0.0,
+                  metalness: 0.54,
+                  roughness: 0.28,
+                  clearcoat: 0.50,
+                  clearcoatRoughness: 0.20,
+                  envMapIntensity: 1.05,
                   transparent: false,
                   alphaMap: null,
                   opacity: 1.0,
@@ -298,7 +929,9 @@ class CharacterModelFactory {
                 });
               }
               if (style === 'sj_helmet') {
+                if (diffMap) diffMap.anisotropy = 8;
                 const autoEm = this.buildAutoEmissiveTexture(diffMap, 'helmet_trim');
+                if (autoEm) autoEm.anisotropy = 8;
                 return new THREE.MeshPhysicalMaterial({
                   map: diffMap,
                   color: 0x201538,
@@ -310,6 +943,22 @@ class CharacterModelFactory {
                   clearcoat: 0.65,
                   clearcoatRoughness: 0.18,
                   envMapIntensity: 1.15,
+                  transparent: false,
+                  alphaMap: null,
+                  opacity: 1.0,
+                  side: THREE.DoubleSide
+                });
+              }
+              if (style === 'kaido_body' || style === 'kaido_head') {
+                if (diffMap) diffMap.anisotropy = 8;
+                return new THREE.MeshStandardMaterial({
+                  map: diffMap,
+                  color: 0xffffff,
+                  emissive: 0x000000,
+                  emissiveIntensity: 0,
+                  metalness: 0.04,
+                  roughness: style === 'kaido_head' ? 0.74 : 0.66,
+                  envMapIntensity: 0.36,
                   transparent: false,
                   alphaMap: null,
                   opacity: 1.0,
@@ -580,12 +1229,17 @@ class CharacterModelFactory {
     if (ex.sjAntCoat) ex.sjAntCoat.visible = isF0 && !hasF1Body;
     if (ex.sjAntCuffs) ex.sjAntCuffs.forEach((c) => { c.visible = isF0 && !hasF1Body; });
 
-    // Raised 3D Shadow Monarch Armor Details (spiked pauldrons, gauntlet fins, knee fins, chin collar, Form 2 winged core!)
+    // Shadow Monarch Armor Details (NO body spikes! Clean waist band, Form 1 chin collar, Form 1 & 2 blazing winged chest core + full-body holo aura!)
     if (ex.sjMonarchArmor) ex.sjMonarchArmor.visible = !isF0;
     if (ex.sjMonarchCollar) ex.sjMonarchCollar.visible = isF1;
-    if (ex.sjMonarchPauldrons) ex.sjMonarchPauldrons.forEach((p) => { p.visible = !isF0; });
-    if (ex.sjMonarchLegFins) ex.sjMonarchLegFins.forEach((f) => { f.visible = !isF0; });
-    if (ex.sjMonarchCore) ex.sjMonarchCore.visible = isF2;
+    if (ex.sjMonarchCore) {
+      ex.sjMonarchCore.visible = !isF0;
+      ex.sjCoreBaseScale = isF2 ? 0.98 : 0.78;
+      ex.sjMonarchCore.scale.set(ex.sjCoreBaseScale, ex.sjCoreBaseScale, 1.0);
+    }
+    if (ex.sjMonarchFullHolo) {
+      ex.sjMonarchFullHolo.forEach((h) => { h.visible = !isF0; });
+    }
 
     // 5. Real Roblox Daggers (Form 0: d2.obj on lArm, d1.obj on rArm | Form 1 & 2: blade.obj on lArm, dagger.obj on rArm)
     const hasF1Daggers = !!(refs.f1DaggerLeft && refs.f1DaggerRight);
@@ -610,6 +1264,100 @@ class CharacterModelFactory {
       Object.keys(ex.sjRightDaggers).forEach((k) => {
         ex.sjRightDaggers[k].visible = showProcDaggers && (k === loadout.r);
       });
+    }
+  }
+
+  // Synchronize Kaido's 3 Forms (0 = Base Yonko 1.5x | 1 = Hybrid Azure Beast 2.25x | 2 = Giant Azure Dragon 1.0x!)
+  syncKaidoObjVisibility(ex, formIndex = 0) {
+    if (!ex) return;
+    const fi = Math.max(0, Math.min(2, formIndex | 0));
+    const isF1 = fi === 1;
+    const isF2 = fi === 2;
+    const refs = ex.kaidoObjRefs || {};
+
+    // Form 2 (Giant Azure Dragon): hide entire humanoid rigRoot & show full_dragon_opt.glb!
+    if (ex.kaidoRigRoot) ex.kaidoRigRoot.visible = !isF2;
+    if (ex.kaidoDragonRoot) ex.kaidoDragonRoot.visible = isF2;
+
+    // Head & Hair (Form 0 & Form 1 use compact 30%-smaller head.obj + sculpted glossy ribbon crown hair!)
+    const hasHeadObj = !!refs.headObj;
+    if (refs.headObj) refs.headObj.visible = !isF2;
+    if (ex.r6HeadMesh) ex.r6HeadMesh.visible = !isF2 && !hasHeadObj;
+    if (ex.kaidoHeadTopDome) ex.kaidoHeadTopDome.visible = !isF2 && !hasHeadObj;
+    if (ex.kaidoHeadBotDome) ex.kaidoHeadBotDome.visible = !isF2 && !hasHeadObj;
+    if (ex.faceDecalMesh) ex.faceDecalMesh.visible = !isF2 && !hasHeadObj;
+    // Hide legacy tiny hair.obj once sculpted glossy ribbon-strand kaidoCrownHair is active!
+    if (refs.hairObj) refs.hairObj.visible = !isF2 && !ex.kaidoCrownHair;
+    if (ex.kaidoCrownHair) ex.kaidoCrownHair.visible = !isF2;
+
+    // Body OBJ parts vs fallback R6 boxes
+    const hasBodyObj = !!(refs.f1Torso && refs.f1RightArm && refs.f1LeftArm && refs.f1RightLeg && refs.f1LeftLeg);
+    if (refs.f1Torso) refs.f1Torso.visible = !isF2;
+    if (refs.f1RightArm) refs.f1RightArm.visible = !isF2;
+    if (refs.f1LeftArm) refs.f1LeftArm.visible = !isF2;
+    if (refs.f1RightLeg) refs.f1RightLeg.visible = !isF2;
+    if (refs.f1LeftLeg) refs.f1LeftLeg.visible = !isF2;
+
+    if (ex.r6TorsoMesh) ex.r6TorsoMesh.visible = !isF2 && !hasBodyObj;
+    if (ex.armMeshes && ex.armMeshes.length >= 2) {
+      ex.armMeshes[0].visible = !isF2 && !hasBodyObj;
+      ex.armMeshes[1].visible = !isF2 && !hasBodyObj;
+    }
+    if (ex.legMeshes && ex.legMeshes.length >= 2) {
+      ex.legMeshes[0].visible = !isF2 && !hasBodyObj;
+      ex.legMeshes[1].visible = !isF2 && !hasBodyObj;
+    }
+
+    // Sculpted 3D Raised Muscles (Pecs + Deep 6-Pack Abs + Obliques + X-Scar + Arm Deltoids/Biceps) on BOTH Form 0 & Form 1!
+    if (ex.kaidoMuscleGroups && ex.kaidoMuscleGroups.length) {
+      for (let i = 0; i < ex.kaidoMuscleGroups.length; i++) {
+        ex.kaidoMuscleGroups[i].visible = !isF2;
+      }
+    }
+    if (ex.kaidoMuscleSwaps && ex.kaidoMuscleSwaps.length) {
+      for (let i = 0; i < ex.kaidoMuscleSwaps.length; i++) {
+        const sw = ex.kaidoMuscleSwaps[i];
+        if (sw.mesh) sw.mesh.material = isF1 ? sw.hybridMat : sw.baseMat;
+      }
+    }
+    if (ex.kaidoTattooMat && ex.kaidoTattooMat.emissive) {
+      ex.kaidoTattooMat.emissive.setHex(isF1 ? 0x7f1d1d : 0x220406);
+      ex.kaidoTattooMat.emissiveIntensity = isF1 ? 0.24 : 0.08;
+    }
+
+    // Yonko Outfit GLB attachments (horns, feathered mantle/cape/rope belt, iron bracers)
+    if (refs.hatsTorso) refs.hatsTorso.visible = !isF2;
+    if (refs.hatsHead) refs.hatsHead.visible = !isF2;
+    if (refs.hatsLArm) refs.hatsLArm.visible = !isF2;
+    if (refs.hatsRArm) refs.hatsRArm.visible = !isF2;
+
+    // Swap skin materials O(1) between Unified Bronzed-Tan Base Yonko (Form 0) and Azure-Blue Dragon Scales Hybrid (Form 1)!
+    if (ex.kaidoSkinSwaps && ex.kaidoSkinSwaps.length) {
+      for (let i = 0; i < ex.kaidoSkinSwaps.length; i++) {
+        const sw = ex.kaidoSkinSwaps[i];
+        if (sw.mesh) sw.mesh.material = isF1 ? sw.hybridMat : sw.baseMat;
+      }
+    }
+    // Subtle azure-crimson Haki rim sheen on horns & hair in Form 1 Hybrid!
+    if (ex.kaidoAccentMats && ex.kaidoAccentMats.length) {
+      for (let i = 0; i < ex.kaidoAccentMats.length; i++) {
+        const m = ex.kaidoAccentMats[i];
+        if (!m || !m.emissive) continue;
+        if (isF1) {
+          m.emissive.setHex(i % 2 === 0 ? 0x1d4ed8 : 0x581c87);
+          m.emissiveIntensity = 0.22;
+        } else {
+          m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0;
+        }
+      }
+    }
+
+    // Hassaikai Kanabo Club (Form 0 & Form 1) + Form 1 Conqueror's Haki Lightning & Hybrid Beast parts (tail, spines, eyes, flame clouds!)
+    if (ex.kaidoKanabo) ex.kaidoKanabo.visible = !isF2;
+    if (ex.kaidoClubHaki) ex.kaidoClubHaki.visible = isF1;
+    if (ex.kaidoHybridParts) {
+      ex.kaidoHybridParts.forEach((p) => { p.visible = isF1; });
     }
   }
 
@@ -680,6 +1428,7 @@ class CharacterModelFactory {
       if (fi >= 1 || visual.awakened) return 'monarch';
       return 'antkiller';
     }
+    if (cid === 'kaido') return String(fi);
     if (cid === 'saber') return (fi >= 1 || visual.awakened) ? '1' : '0';
     return '0';
   }
@@ -826,6 +1575,7 @@ class CharacterModelFactory {
     if (charId === 'luffy') return this.createLuffyFaceOverlay(parseInt(formKey, 10) || 0, state);
     if (charId === 'gilgamesh') return this.createGilgameshFaceOverlay(parseInt(formKey, 10) || 0, state);
     if (charId === 'jinwoo') return this.createJinWooFaceOverlay(formKey, state);
+    if (charId === 'kaido') return this.createKaidoFaceOverlay(parseInt(formKey, 10) || 0, state);
     if (charId === 'naruto') return this.createNarutoFaceOverlay(parseInt(formKey, 10) || 0, state);
     return this.createSaberFaceOverlay(parseInt(formKey, 10) >= 1, state);
   }
@@ -2201,6 +2951,42 @@ class CharacterModelFactory {
     });
   }
 
+  // Fallback curved face overlay for Kaido until real head.obj (baked Kaido1_diff.png roaring face) loads
+  createKaidoFaceOverlay(formIndex = 0, state = 'idle') {
+    return this.createCurvedFaceOverlay((ctx, ectx) => {
+      const cx = 256;
+      const eyeDx = 128;
+      const ey = 248;
+      // Fierce furrowed black brows
+      ctx.fillStyle = '#09090d';
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 22, 230); ctx.lineTo(cx + s * 198, 184);
+        ctx.lineTo(cx + s * 204, 206); ctx.lineTo(cx + s * 28, 248);
+        ctx.closePath(); ctx.fill();
+      });
+      // Golden Yonko eyes
+      [-1, 1].forEach((s) => {
+        const ex = cx + s * eyeDx;
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.ellipse(ex, ey, 50, 18, -s * 0.12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(ex, ey, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090d';
+        ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.fill();
+        ectx.fillStyle = '#f59e0b';
+        ectx.beginPath(); ectx.arc(ex, ey, 16, 0, Math.PI * 2); ectx.fill();
+      });
+      // Gritted roaring teeth + black mustache/goatee
+      this.drawAttackMouth(ctx, cx, 368, 72, 34, true);
+      ctx.fillStyle = '#09090d';
+      ctx.beginPath();
+      ctx.moveTo(cx - 120, 444); ctx.quadraticCurveTo(cx, 412, cx + 120, 444);
+      ctx.lineTo(cx + 88, 496); ctx.lineTo(cx - 88, 496); ctx.closePath(); ctx.fill();
+      return formIndex >= 1 ? 1.15 : 0.45;
+    });
+  }
+
   // --- 5. NARUTO 512x512 TRANSPARENT 4-EXPRESSION FACE OVERLAY (Base / Sage / 4-Tail / 8-Tail / KCM2) ---
   createNarutoFaceOverlay(formIndex = 0, state = 'idle') {
     return this.createCurvedFaceOverlay((ctx, ectx) => {
@@ -2860,7 +3646,7 @@ class CharacterModelFactory {
 
   // Create complete fighter visual scaled accurately to 3.15 units tall
   createFighterVisual(charId, autoLoadOnline = true, onModelStatus = null) {
-    const cfg = window.AnimeArena.CHARACTERS[charId] || window.AnimeArena.CHARACTERS.goku;
+    const cfg = window.AnimeArena.CHARACTERS[charId] || window.AnimeArena.CHARACTERS.jinwoo;
     const root = new THREE.Group();
     const rigRoot = new THREE.Group();
     // Sleek anime fighter proportion (~2.55 units tall, matching normalized online GLBs!)
@@ -2940,6 +3726,8 @@ class CharacterModelFactory {
       this.dressGilgameshR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     } else if (charId === 'jinwoo') {
       this.dressJinWooR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
+    } else if (charId === 'kaido') {
+      this.dressKaidoR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra, root, rigRoot);
     } else if (charId === 'naruto') {
       this.dressNarutoR6(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
     } else {
@@ -2954,6 +3742,7 @@ class CharacterModelFactory {
     contactShadow.rotation.x = -Math.PI / 2;
     contactShadow.position.y = 0.04;
     root.add(contactShadow);
+    extra.contactShadow = contactShadow;
 
     // Subtle team/character ground ring
     const groundRing = new THREE.Mesh(
@@ -3046,6 +3835,9 @@ class CharacterModelFactory {
     } else if (charId === 'jinwoo') {
       if (!this.sjFaceImagesReady) this.liveJinWooVisuals.add(visual);
       this.loadJinWooFaceImages();
+    } else if (charId === 'kaido') {
+      // Kaido Form 0 Base Yonko starts at +50% scale (1.5x) with feet flush at y = 0!
+      root.scale.setScalar(1.5);
     }
 
     return visual;
@@ -6807,6 +7599,84 @@ class CharacterModelFactory {
     });
   }
 
+  // Seamless vertical-tileable 512x512 Fresnel-edge holographic white-violet aura texture:
+  // Keeps interior ~65% near-transparent (100% razor armor visibility!) while concentrating luminous rim glow & holo wisps at outer edges!
+  createMonarchHoloEnergyTexture() {
+    if (this._monarchHoloTex) return this._monarchHoloTex;
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+
+    // 1. Blazing white-violet Fresnel-like outer border shimmer; interior 65% stays crystal-clear (~0.02-0.05 alpha)!
+    const edgeG = ctx.createLinearGradient(0, 0, 512, 0);
+    edgeG.addColorStop(0.00, 'rgba(255, 255, 255, 0.92)');
+    edgeG.addColorStop(0.05, 'rgba(216, 180, 254, 0.78)');
+    edgeG.addColorStop(0.13, 'rgba(139, 92, 246, 0.28)');
+    edgeG.addColorStop(0.20, 'rgba(124, 58, 237, 0.04)');
+    edgeG.addColorStop(0.50, 'rgba(124, 58, 237, 0.01)');
+    edgeG.addColorStop(0.80, 'rgba(124, 58, 237, 0.04)');
+    edgeG.addColorStop(0.87, 'rgba(139, 92, 246, 0.28)');
+    edgeG.addColorStop(0.95, 'rgba(216, 180, 254, 0.78)');
+    edgeG.addColorStop(1.00, 'rgba(255, 255, 255, 0.92)');
+    ctx.fillStyle = edgeG;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // 2. Delicate rising translucent holographic flame wisps strictly hugging the left & right rims (periodic in Y!)
+    const rimStreams = [
+      { bx: 24,  amp: 12, freq: 2, phase: 0.0, w: 6.5, col: '#c084fc', core: '#ffffff' },
+      { bx: 56,  amp: 14, freq: 3, phase: 1.7, w: 3.5, col: '#a855f7', core: '#e9d5ff' },
+      { bx: 456, amp: 14, freq: 3, phase: 3.4, w: 3.5, col: '#a855f7', core: '#e9d5ff' },
+      { bx: 488, amp: 12, freq: 2, phase: 5.1, w: 6.5, col: '#c084fc', core: '#ffffff' }
+    ];
+    const strokeRim = (st, col, lw, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let y = 0; y <= 512; y += 8) {
+        const ang = (y / 512) * Math.PI * 2 * st.freq + st.phase;
+        const x = st.bx + Math.sin(ang) * st.amp + Math.cos(ang * 2) * (st.amp * 0.25);
+        if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+    rimStreams.forEach((st) => {
+      strokeRim(st, st.col, st.w * 2.2, 0.34);
+      strokeRim(st, st.col, st.w, 0.62);
+      strokeRim(st, st.core, Math.max(1.8, st.w * 0.36), 0.90);
+    });
+
+    // 3. Tiny crisp floating white-violet holographic diamond motes & hairline sparkles across the interior (zero clutter!)
+    for (let i = 0; i < 22; i++) {
+      const mx = ((i * 197 + 43) % 440) + 36;
+      const my = ((i * 131 + 29) % 464) + 24;
+      const r = 3.5 + (i % 3) * 2.2;
+      const mg = ctx.createRadialGradient(mx, my, 0.5, mx, my, r * 2.6);
+      mg.addColorStop(0.0, 'rgba(255, 255, 255, 0.85)');
+      mg.addColorStop(0.45, 'rgba(192, 132, 252, 0.32)');
+      mg.addColorStop(1.0, 'rgba(139, 92, 246, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(mx, my, r * 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath();
+      ctx.moveTo(mx, my - r); ctx.lineTo(mx + r * 0.65, my);
+      ctx.lineTo(mx, my + r); ctx.lineTo(mx - r * 0.65, my);
+      ctx.closePath(); ctx.fill();
+    }
+
+    const tex = this.setSRGB(new THREE.CanvasTexture(c));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    this._monarchHoloTex = tex;
+    return tex;
+  }
+
   createMonarchWingCoreTexture() {
     if (this._monarchWingCoreTex) return this._monarchWingCoreTex;
     const c = document.createElement('canvas');
@@ -7658,12 +8528,15 @@ class CharacterModelFactory {
       return finGrp;
     };
 
-    // Angular obsidian waist tassets (no shoulder/back-collar fins so shoulders stay sleek!)
-    const waistPlate = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.18, 0.58), monarchObsidian);
-    waistPlate.position.set(0, 0.08, 0);
+    // Angular obsidian waist tassets (sleek low-profile purple energy seam — no harsh white bar!)
+    const waistPlate = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 0.54), monarchObsidian);
+    waistPlate.position.set(0, 0.07, 0);
     monarchGrp.add(waistPlate);
-    const waistGlow = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.032, 0.60), monarchNeonViolet);
-    waistGlow.position.set(0, 0.155, 0);
+    const waistGlow = new THREE.Mesh(
+      new THREE.BoxGeometry(1.075, 0.018, 0.555),
+      new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 1.25, roughness: 0.2, metalness: 0.2 })
+    );
+    waistGlow.position.set(0, 0.135, 0);
     monarchGrp.add(waistGlow);
 
     monarchGrp.visible = false;
@@ -7877,8 +8750,56 @@ class CharacterModelFactory {
     extra.sjAntCuffs = [];
     extra.sjMonarchPauldrons = [];
     extra.sjMonarchLegFins = [];
+    extra.sjMonarchFullHolo = [];
+    extra.sjHoloMats = [];
 
-    // 7. Flush R6 Arms (1:2:1 â€” 0.52 x 1.06 x 0.52) + Form 0 Rolled Sleeve Cuffs + Form 1/2 Spiked Pauldrons & Gauntlet Fins + Daggers
+    // Full-Body Holographic Violet-White Energy Aura Builder (shared on BOTH Form 1 & Form 2!)
+    const holoTex = this.createMonarchHoloEnergyTexture();
+    const makeHoloShellMat = (opacity = 0.42) => {
+      const m = new THREE.MeshBasicMaterial({
+        map: holoTex,
+        color: 0xd8b4fe,
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        toneMapped: false
+      });
+      extra.sjHoloMats.push(m);
+      return m;
+    };
+    const makeHoloFlareMat = (opacity = 0.56) => {
+      const m = new THREE.MeshBasicMaterial({
+        map: this.createMonarchWingCoreTexture(),
+        color: 0xe9d5ff,
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      });
+      extra.sjHoloMats.push(m);
+      return m;
+    };
+
+    // Tight torso holographic energy shell (+0.024 over 1.04x1.06x0.52 -> ZERO boxy overhang!) + back-chest holo flare
+    const torsoHolo = new THREE.Mesh(new THREE.BoxGeometry(1.07, 1.08, 0.56), makeHoloShellMat(0.32));
+    torsoHolo.position.y = 0.53;
+    torsoHolo.renderOrder = 3;
+    torsoHolo.visible = false;
+    torso.add(torsoHolo);
+    extra.sjMonarchFullHolo.push(torsoHolo);
+
+    const backHoloFlare = new THREE.Mesh(new THREE.PlaneGeometry(1.10, 0.94), makeHoloFlareMat(0.36));
+    backHoloFlare.position.set(0, 0.62, -0.30);
+    backHoloFlare.renderOrder = 4;
+    backHoloFlare.visible = false;
+    torso.add(backHoloFlare);
+    extra.sjMonarchFullHolo.push(backHoloFlare);
+
+    // 7. Flush R6 Arms (1:2:1 - 0.52 x 1.06 x 0.52) + Form 0 Rolled Sleeve Cuffs + Form 1/2 Sleek Holo Sheath (ZERO body spikes!) + Daggers
     [lArm, rArm].forEach((arm, idx) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.armMat);
       m.position.y = -0.51;
@@ -7900,18 +8821,22 @@ class CharacterModelFactory {
       arm.add(cuffGrp);
       extra.sjAntCuffs.push(cuffGrp);
 
-      // Forms 1 & 2: 3 Stepped Jagged 3D Obsidian Gauntlet Wing-Fins w/ Neon-Violet Rims along outer arm (NO shoulder pauldrons!)
+      // Forms 1 & 2: Tight holographic energy shell (+0.024 over 0.52x1.06x0.52 arm -> ZERO boxy overhang, ZERO spikes!)
       const sideDir = idx === 0 ? -1 : 1;
-      const paulGrp = new THREE.Group();
+      const armHolo = new THREE.Mesh(new THREE.BoxGeometry(0.555, 1.08, 0.555), makeHoloShellMat(0.32));
+      armHolo.position.y = -0.51;
+      armHolo.renderOrder = 3;
+      armHolo.visible = false;
+      arm.add(armHolo);
+      extra.sjMonarchFullHolo.push(armHolo);
 
-      // Seated snugly into outer edge of Rightarm.obj / Leftarm.obj (half-width 0.26 -> zero floating gap!)
-      addGlowingArmorFin(paulGrp, sideDir * 0.32, -0.32, 0.0, 0.125, 0.38, 0, 0, -sideDir * 0.96, sideDir);
-      addGlowingArmorFin(paulGrp, sideDir * 0.31, -0.58, 0.0, 0.115, 0.34, 0, 0, -sideDir * 1.14, sideDir);
-      addGlowingArmorFin(paulGrp, sideDir * 0.30, -0.84, 0.0, 0.100, 0.30, 0, 0, -sideDir * 1.32, sideDir);
-
-      paulGrp.visible = false;
-      arm.add(paulGrp);
-      extra.sjMonarchPauldrons.push(paulGrp);
+      const armFlare = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.68), makeHoloFlareMat(0.32));
+      armFlare.position.set(sideDir * 0.285, -0.56, 0.02);
+      armFlare.rotation.y = sideDir * 0.45;
+      armFlare.renderOrder = 4;
+      armFlare.visible = false;
+      arm.add(armFlare);
+      extra.sjMonarchFullHolo.push(armFlare);
 
       // Mount Form 0 / 1 / 2 Daggers cleanly!
       const variants = idx === 0 ? ['baruka', 'kamish', 'monarch'] : ['knight_killer', 'kamish', 'monarch'];
@@ -7925,7 +8850,7 @@ class CharacterModelFactory {
       });
     });
 
-    // 8. Flush R6 Legs (1:2:1 â€” 0.52 x 1.06 x 0.52) + Forms 1 & 2 Flared Jagged Obsidian Knee & Boot Wing-Fins!
+    // 8. Flush R6 Legs (1:2:1 - 0.52 x 1.06 x 0.52) + Forms 1 & 2 Sleek Holo Sheath (ZERO leg spikes!)
     [lLeg, rLeg].forEach((leg, idx) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), mats.legMat);
       m.position.y = -0.53;
@@ -7935,12 +8860,20 @@ class CharacterModelFactory {
       extra.legMeshes.push(m);
 
       const sideDir = idx === 0 ? -1 : 1;
-      const legFinGrp = new THREE.Group();
-      addGlowingArmorFin(legFinGrp, sideDir * 0.31, -0.44, 0.02, 0.125, 0.36, 0, 0, -sideDir * 0.95, sideDir);
-      addGlowingArmorFin(legFinGrp, sideDir * 0.28, -0.84, 0.02, 0.095, 0.26, 0, 0, -sideDir * 1.18, sideDir);
-      legFinGrp.visible = false;
-      leg.add(legFinGrp);
-      extra.sjMonarchLegFins.push(legFinGrp);
+      const legHolo = new THREE.Mesh(new THREE.BoxGeometry(0.555, 1.08, 0.555), makeHoloShellMat(0.32));
+      legHolo.position.y = -0.53;
+      legHolo.renderOrder = 3;
+      legHolo.visible = false;
+      leg.add(legHolo);
+      extra.sjMonarchFullHolo.push(legHolo);
+
+      const calfFlare = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.64), makeHoloFlareMat(0.30));
+      calfFlare.position.set(sideDir * 0.285, -0.60, 0.02);
+      calfFlare.rotation.y = sideDir * 0.45;
+      calfFlare.renderOrder = 4;
+      calfFlare.visible = false;
+      leg.add(calfFlare);
+      extra.sjMonarchFullHolo.push(calfFlare);
     });
 
     // 9. Shadow Monarch Violet Flame Aura Planes (active on Form 1/2, [G] Charge, Domain, or Awakened!)
@@ -8211,6 +9144,830 @@ class CharacterModelFactory {
       }
     });
     this.pendingAssetPromises.push(sjLoadPromise);
+  }
+
+  // =========================================================================
+  // 5B. KAIDO — KING OF THE BEASTS (3 FORMS: Base Yonko 1.5x -> Hybrid Azure Beast 2.25x -> Giant Azure Dragon!)
+  // =========================================================================
+  dressKaidoR6(torso, head, lArm, rArm, lLeg, rLeg, extra, root, rigRoot) {
+    extra.kaidoObjRefs = {};
+    extra.kaidoFormIndex = 0;
+    extra.kaidoRigRoot = rigRoot;
+    extra.kaidoSkinSwaps = [];
+    extra.kaidoMuscleGroups = [];
+    extra.kaidoMuscleSwaps = [];
+    extra.kaidoAccentMats = [];
+    extra.kaidoHybridParts = [];
+    extra.kaidoDragonGlowMats = [];
+    extra.kaidoDragonClouds = [];
+    extra.kaidoDragonUniforms = {
+      uDragonWave: { value: 0.0 },
+      uDragonAmp: { value: 0.95 }
+    };
+
+    const fallbackSkin = new THREE.MeshStandardMaterial({ color: 0xb47d63, roughness: 0.64, metalness: 0.04, envMapIntensity: 0.35 });
+    const fallbackBlack = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.78, metalness: 0.05 });
+    const fallbackPurple = new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.72, metalness: 0.06 });
+
+    // 1. Instant R6 Fallback Head/Torso/Limbs (auto-hidden cleanly once real Roblox OBJ parts finish loading!)
+    const headParts = this.buildR6Head(head, fallbackSkin, fallbackBlack, extra);
+    extra.kaidoHeadTopDome = headParts.topDome;
+    extra.kaidoHeadBotDome = headParts.botDome;
+
+    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.06, 0.52), fallbackSkin);
+    torsoMesh.position.y = 0.53;
+    torsoMesh.castShadow = true;
+    torso.add(torsoMesh);
+    extra.r6TorsoMesh = torsoMesh;
+
+    [lArm, rArm].forEach((arm) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), fallbackSkin);
+      m.position.y = -0.51;
+      m.castShadow = true;
+      arm.add(m);
+      extra.armMeshes.push(m);
+    });
+    [lLeg, rLeg].forEach((leg) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.06, 0.52), fallbackPurple);
+      m.position.y = -0.53;
+      m.castShadow = true;
+      leg.add(m);
+      extra.legMeshes.push(m);
+    });
+
+    // 2. SCULPTED 3D SPIKED IRON KANABO — HASSAIKAI (~2.25u long, 20 iron studs, purple grip, gold pommel, mounted in rArm!)
+    const kanaboGrp = new THREE.Group();
+    const gunmetalMat = new THREE.MeshStandardMaterial({
+      color: 0x1d212e,
+      metalness: 0.80,
+      roughness: 0.28,
+      envMapIntensity: 1.05
+    });
+    const studSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x7c879c,
+      metalness: 0.86,
+      roughness: 0.22,
+      envMapIntensity: 1.15
+    });
+    const gripPurpleMat = new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.72, metalness: 0.08 });
+    const pommelGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.20 });
+
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.58, 10), gripPurpleMat);
+    grip.position.y = 0.04;
+    const pommelRing = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.019, 8, 14), pommelGoldMat);
+    pommelRing.position.y = -0.28;
+    const collarGold = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.064, 0.085, 10), pommelGoldMat);
+    collarGold.position.y = 0.34;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.066, 1.64, 12), gunmetalMat);
+    shaft.position.y = 1.19;
+    shaft.castShadow = true;
+    const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.138, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), gunmetalMat);
+    tipCap.scale.set(1.0, 0.82, 1.0);
+    tipCap.position.y = 2.00;
+    kanaboGrp.add(grip, pommelRing, collarGold, shaft, tipCap);
+
+    // 20 Forged Conical Iron Studs (5 rings x 4 studs alternating 45 degrees!)
+    for (let r = 0; r < 5; r++) {
+      const sy = 0.62 + r * 0.30;
+      const frac = (sy - 0.37) / 1.64;
+      const radAtY = 0.066 + (0.138 - 0.066) * frac;
+      const angOff = (r % 2) * (Math.PI * 0.25);
+      for (let k = 0; k < 4; k++) {
+        const a = angOff + (k * Math.PI) / 2;
+        const stud = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.105, 6), studSteelMat);
+        stud.position.set(Math.cos(a) * (radAtY + 0.032), sy, Math.sin(a) * (radAtY + 0.032));
+        stud.rotation.z = -Math.cos(a) * (Math.PI * 0.5);
+        stud.rotation.x = Math.sin(a) * (Math.PI * 0.5);
+        kanaboGrp.add(stud);
+      }
+    }
+
+    // Form 1 ONLY: Crackling Black-Crimson Conqueror's Haki Lightning Aura around Hassaikai!
+    const clubHakiGrp = new THREE.Group();
+    const hakiCrimsonMat = new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false });
+    const hakiBlackMat = new THREE.MeshBasicMaterial({ color: 0x09050c });
+    for (let li = 0; li < 4; li++) {
+      const ang0 = (li / 4) * Math.PI * 2;
+      const lPts = [];
+      for (let s = 0; s <= 7; s++) {
+        const t = s / 7;
+        const a = ang0 + t * Math.PI * 1.85;
+        const rr = 0.17 + t * 0.08 + ((s % 2 === 0) ? 0.04 : -0.025);
+        lPts.push(new THREE.Vector3(Math.cos(a) * rr, 0.52 + t * 1.54, Math.sin(a) * rr));
+      }
+      const lCrv = new THREE.CatmullRomCurve3(lPts);
+      clubHakiGrp.add(new THREE.Mesh(new THREE.TubeGeometry(lCrv, 14, 0.020, 5, false), li % 2 === 0 ? hakiCrimsonMat : hakiBlackMat));
+    }
+    const hakiSheath = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.13, 1.68, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        map: this.createFlameAuraTexture('rgba(239, 68, 68, 0.85)', 'rgba(127, 29, 29, 0.45)'),
+        transparent: true,
+        opacity: 0.58,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false
+      })
+    );
+    hakiSheath.position.y = 1.22;
+    clubHakiGrp.add(hakiSheath);
+    clubHakiGrp.visible = false;
+    kanaboGrp.add(clubHakiGrp);
+    extra.kaidoClubHaki = clubHakiGrp;
+
+    // Mounted on non-tattooed RIGHT arm (lArm, viewer's LEFT -X), angled cleanly outward-forward-downward (ZERO overlap with P2!)
+    kanaboGrp.position.set(-0.14, -1.04, 0.14);
+    kanaboGrp.rotation.set(Math.PI * 0.66, 0.0, 0.28);
+    lArm.add(kanaboGrp);
+    extra.kaidoKanabo = kanaboGrp;
+
+    // 3. FORM 1 HYBRID BEAST FEATURES (Azure Dragon Tail, Dorsal Ridge Spines, Golden Beast Eye Flares & Homuragumo Flame Clouds!)
+    const azureScaleMat = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      emissive: 0x0369a1,
+      emissiveIntensity: 0.20,
+      metalness: 0.24,
+      roughness: 0.36,
+      envMapIntensity: 0.72
+    });
+    const dragonBellyMat = new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
+      roughness: 0.62,
+      metalness: 0.06
+    });
+    const dorsalNavyMat = new THREE.MeshStandardMaterial({
+      color: 0x0c2340,
+      emissive: 0x1e3a8a,
+      emissiveIntensity: 0.25,
+      metalness: 0.38,
+      roughness: 0.32
+    });
+    const flameCloudMat = new THREE.MeshStandardMaterial({
+      color: 0xfb923c,
+      emissive: 0xf97316,
+      emissiveIntensity: 1.35,
+      roughness: 0.45,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.88
+    });
+
+    // A. Articulated Curved Azure Dragon Tail attached cleanly to torso rear (z = -0.30, y = 0.16)
+    const tailGrp = new THREE.Group();
+    tailGrp.position.set(0, 0.16, -0.28);
+    const tailPts = [
+      new THREE.Vector3(0.00,  0.00,  0.00),
+      new THREE.Vector3(0.05, -0.14, -0.42),
+      new THREE.Vector3(0.16, -0.18, -0.88),
+      new THREE.Vector3(0.24, -0.02, -1.32),
+      new THREE.Vector3(0.14,  0.24, -1.66),
+      new THREE.Vector3(0.02,  0.44, -1.94)
+    ];
+    const tailCrv = new THREE.CatmullRomCurve3(tailPts);
+    const tailGeo = new THREE.TubeGeometry(tailCrv, 20, 0.165, 10, false);
+    const tPos = tailGeo.attributes.position;
+    const tUv = tailGeo.attributes.uv;
+    for (let i = 0; i < tPos.count; i++) {
+      const t = Math.max(0, Math.min(1, tUv.getX(i)));
+      const prof = Math.pow(Math.max(0.16, 1 - t * 0.82), 0.72);
+      const cp = tailCrv.getPoint(t);
+      tPos.setXYZ(i, cp.x + (tPos.getX(i) - cp.x) * prof, cp.y + (tPos.getY(i) - cp.y) * prof, cp.z + (tPos.getZ(i) - cp.z) * prof);
+    }
+    tailGeo.computeVertexNormals();
+    const tailMesh = new THREE.Mesh(tailGeo, azureScaleMat);
+    tailMesh.castShadow = true;
+    tailGrp.add(tailMesh);
+
+    // Pale-gold belly rib rings + dark-navy dorsal fin spikes along the dragon tail
+    for (let si = 1; si <= 6; si++) {
+      const t = si / 7;
+      const pt = tailCrv.getPoint(t);
+      const scaleF = 1.0 - t * 0.55;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.058 * scaleF, 0.22 * scaleF, 4), dorsalNavyMat);
+      spike.position.set(pt.x, pt.y + 0.14 * scaleF, pt.z);
+      spike.rotation.x = -0.35;
+      tailGrp.add(spike);
+      const bellyPlate = new THREE.Mesh(new THREE.SphereGeometry(0.115 * scaleF, 8, 6), dragonBellyMat);
+      bellyPlate.scale.set(0.95, 0.45, 1.15);
+      bellyPlate.position.set(pt.x, pt.y - 0.08 * scaleF, pt.z);
+      tailGrp.add(bellyPlate);
+    }
+    // Shaggy jet-black dragon tail tip tuft!
+    const tipPt = tailCrv.getPoint(1.0);
+    for (let ti = 0; ti < 5; ti++) {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.34, 5), fallbackBlack);
+      const a = (ti / 5) * Math.PI * 2;
+      tuft.position.set(tipPt.x + Math.cos(a) * 0.04, tipPt.y + 0.08 + Math.sin(a) * 0.04, tipPt.z - 0.10);
+      tuft.rotation.set(-0.95 + Math.sin(a) * 0.25, 0, Math.cos(a) * 0.32);
+      tailGrp.add(tuft);
+    }
+    tailGrp.visible = false;
+    torso.add(tailGrp);
+    extra.kaidoTailGroup = tailGrp;
+    extra.kaidoHybridParts.push(tailGrp);
+
+    // B. Azure-Cyan Dorsal Ridge Spines down Hybrid upper back
+    const dorsalGrp = new THREE.Group();
+    for (let di = 0; di < 5; di++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28 - di * 0.025, 4), dorsalNavyMat);
+      sp.scale.set(0.55, 1.0, 1.1);
+      sp.position.set(0, 0.94 - di * 0.15, -0.30);
+      sp.rotation.x = -Math.PI * 0.36;
+      dorsalGrp.add(sp);
+    }
+    dorsalGrp.visible = false;
+    torso.add(dorsalGrp);
+    extra.kaidoHybridParts.push(dorsalGrp);
+
+    // C. Glowing Golden Beast Eye Flares right on compact 30%-smaller head.obj's eyes in Hybrid Form!
+    const eyeFlareGrp = new THREE.Group();
+    const eyeFlareMat = new THREE.MeshBasicMaterial({
+      map: this.createFlameAuraTexture('rgba(254, 240, 138, 0.96)', 'rgba(245, 158, 11, 0.65)'),
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    [-1, 1].forEach((s) => {
+      const ef = new THREE.Mesh(new THREE.PlaneGeometry(0.145, 0.080), eyeFlareMat);
+      ef.position.set(s * 0.082, 0.282, 0.278);
+      ef.rotation.y = s * 0.18;
+      ef.renderOrder = 5;
+      eyeFlareGrp.add(ef);
+    });
+    eyeFlareGrp.visible = false;
+    head.add(eyeFlareGrp);
+    extra.kaidoHybridParts.push(eyeFlareGrp);
+
+    // 3B. WILD GLOSSY JET-BLACK RIBBON-STRAND CROWN HAIR (34 Sculpted Curved Flat Ribbon Locks on Top, Sides Past Horns & Back Cascade!)
+    const crownHairGrp = new THREE.Group();
+    const crownHairMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0e1017,
+      roughness: 0.25,
+      metalness: 0.20,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: 0.95,
+      side: THREE.DoubleSide
+    });
+
+    // Shallow glossy jet-black scalp cap strictly ABOVE Kaido's eyebrows (never covers forehead/eyes!)
+    const scalpDome = new THREE.Mesh(new THREE.SphereGeometry(0.245, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.44), crownHairMat);
+    scalpDome.scale.set(1.02, 0.55, 1.04);
+    scalpDome.position.set(0, 0.43, -0.03);
+    scalpDome.castShadow = true;
+    crownHairGrp.add(scalpDome);
+
+    // Helper: sweeps a crisp curved tapered flat ribbon BufferGeometry (width w0->0, thickness th) along a CatmullRomCurve3!
+    const buildHairRibbonGeo = (ctrlPts, baseWidth = 0.11, thickness = 0.024, segs = 9) => {
+      const curve = new THREE.CatmullRomCurve3(ctrlPts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+      const positions = [];
+      const indices = [];
+      const refUp = new THREE.Vector3(0, 1, 0);
+      const altUp = new THREE.Vector3(0, 0, 1);
+
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const pt = curve.getPoint(t);
+        const tan = curve.getTangent(t).normalize();
+        const up = Math.abs(tan.dot(refUp)) > 0.92 ? altUp : refUp;
+        const side = new THREE.Vector3().crossVectors(tan, up).normalize();
+        const norm = new THREE.Vector3().crossVectors(side, tan).normalize();
+
+        // Slight bulge near root then sleek dramatic anime point at tip!
+        const wFactor = Math.sin(Math.min(1, t * 0.94 + 0.06) * Math.PI * 0.5) * Math.pow(1 - t, 0.62) + (1 - t) * 0.28;
+        const hw = Math.max(0.004, baseWidth * 0.5 * wFactor);
+        const ht = Math.max(0.002, thickness * 0.5 * (1 - t * 0.88));
+
+        // 4-point diamond/flat-ribbon cross-section (Left edge, Top ridge, Right edge, Bottom ridge)
+        const pL = pt.clone().addScaledVector(side, -hw);
+        const pT = pt.clone().addScaledVector(norm, ht);
+        const pR = pt.clone().addScaledVector(side, hw);
+        const pB = pt.clone().addScaledVector(norm, -ht);
+        positions.push(pL.x, pL.y, pL.z, pT.x, pT.y, pT.z, pR.x, pR.y, pR.z, pB.x, pB.y, pB.z);
+
+        if (i < segs) {
+          const base = i * 4;
+          const next = (i + 1) * 4;
+          for (let k = 0; k < 4; k++) {
+            const k2 = (k + 1) % 4;
+            indices.push(base + k, next + k, next + k2);
+            indices.push(base + k, next + k2, base + k2);
+          }
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const addHairRibbon = (pts, width = 0.21, thick = 0.034) => {
+      const m = new THREE.Mesh(buildHairRibbonGeo(pts, width * 1.8, thick, 9), crownHairMat);
+      m.castShadow = true;
+      crownHairGrp.add(m);
+    };
+
+    // Layer 1: Crown Top Wild Tufts (10 bold wide ribbons bursting upward & outward cleanly above his forehead/horns!)
+    const crownTufts = [
+      [[0.00, 0.48, 0.08], [0.02, 0.68, 0.12], [-0.04, 0.82, 0.04], [-0.08, 0.88, -0.08]],
+      [[-0.08, 0.48, 0.06], [-0.18, 0.68, 0.10], [-0.32, 0.82, 0.02], [-0.46, 0.84, -0.10]],
+      [[0.08, 0.48, 0.06], [0.18, 0.68, 0.10], [0.32, 0.82, 0.02], [0.46, 0.84, -0.10]],
+      [[-0.14, 0.47, 0.00], [-0.30, 0.70, 0.00], [-0.50, 0.84, -0.10], [-0.66, 0.86, -0.24]],
+      [[0.14, 0.47, 0.00], [0.30, 0.70, 0.00], [0.50, 0.84, -0.10], [0.66, 0.86, -0.24]],
+      [[0.00, 0.50, -0.04], [0.04, 0.74, -0.10], [-0.02, 0.90, -0.24], [-0.06, 0.92, -0.40]],
+      [[-0.12, 0.50, -0.08], [-0.26, 0.74, -0.18], [-0.40, 0.86, -0.34], [-0.50, 0.80, -0.52]],
+      [[0.12, 0.50, -0.08], [0.26, 0.74, -0.18], [0.40, 0.86, -0.34], [0.50, 0.80, -0.52]],
+      [[-0.06, 0.49, 0.10], [-0.18, 0.62, 0.14], [-0.32, 0.68, 0.08], [-0.46, 0.64, -0.02]],
+      [[0.06, 0.49, 0.10], [0.18, 0.62, 0.14], [0.32, 0.68, 0.08], [0.46, 0.64, -0.02]]
+    ];
+    crownTufts.forEach((pts, idx) => addHairRibbon(pts, idx < 6 ? 0.122 : 0.108, 0.034));
+
+    // Layer 2: Wide Lateral Lion-Mane Fan (12 lush ribbons, 6 left + 6 right, sweeping dramatically sideways past his horns!)
+    [-1, 1].forEach((s) => {
+      const sideSpecs = [
+        [[s * 0.18, 0.46, 0.02], [s * 0.48, 0.64, 0.00], [s * 0.82, 0.70, -0.10], [s * 1.14, 0.62, -0.24]],
+        [[s * 0.20, 0.44, -0.04], [s * 0.54, 0.54, -0.08], [s * 0.90, 0.54, -0.18], [s * 1.20, 0.40, -0.32]],
+        [[s * 0.21, 0.40, -0.08], [s * 0.52, 0.42, -0.14], [s * 0.86, 0.34, -0.24], [s * 1.14, 0.16, -0.36]],
+        [[s * 0.19, 0.36, -0.12], [s * 0.46, 0.30, -0.20], [s * 0.76, 0.16, -0.30], [s * 0.98, -0.06, -0.40]],
+        [[s * 0.16, 0.48, -0.08], [s * 0.46, 0.70, -0.16], [s * 0.76, 0.80, -0.28], [s * 1.04, 0.76, -0.42]],
+        [[s * 0.18, 0.32, -0.14], [s * 0.44, 0.20, -0.24], [s * 0.68, -0.02, -0.34], [s * 0.86, -0.26, -0.44]]
+      ];
+      sideSpecs.forEach((pts, idx) => addHairRibbon(pts, 0.130 - idx * 0.005, 0.034));
+    });
+
+    // Layer 3: Heavy Flowing Back Mane Cascade (12 lush long glossy ribbons cascading thickly down behind head & shoulders!)
+    for (let bi = 0; bi < 12; bi++) {
+      const frac = (bi / 11) * 2 - 1; // -1 .. +1
+      const arch = Math.cos(frac * Math.PI * 0.42);
+      const wave = (bi % 2 === 0 ? 1 : -1) * 0.06;
+      const pts = [
+        [frac * 0.22, 0.46 + arch * 0.08, -0.10 - arch * 0.04],
+        [frac * 0.42, 0.44 + arch * 0.14, -0.34 - arch * 0.08],
+        [frac * 0.62 + wave, 0.12 + arch * 0.08, -0.58 - arch * 0.14],
+        [frac * 0.76 - wave, -0.38 - (1 - arch) * 0.12, -0.78 - arch * 0.14]
+      ];
+      addHairRibbon(pts, 0.136, 0.034);
+    }
+    head.add(crownHairGrp);
+    extra.kaidoCrownHair = crownHairGrp;
+
+    // 3C. SCULPTED RAISED 3D MUSCLES (BULGING PECS + DEEP 6-PACK ABS + OBLIQUES + X-SCAR + ARM DELTOIDS/BICEPS)
+    // Shared cleanly across BOTH Form 0 (Bronzed Tan) AND Form 1 (Vivid Azure-Blue Dragon Scales) with O(1) swap!
+    const mTex = this.getKaidoMuscleTextures();
+    const baseMuscleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: mTex.tanMap,
+      roughness: 0.48,
+      metalness: 0.04,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.52,
+      envMapIntensity: 0.48
+    });
+    const hybridMuscleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: mTex.azureMap,
+      bumpMap: mTex.azureBump,
+      bumpScale: 0.032,
+      emissive: 0x0369a1,
+      emissiveIntensity: 0.16,
+      roughness: 0.34,
+      metalness: 0.22,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.26,
+      envMapIntensity: 0.85
+    });
+    const tattooMuscleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: mTex.tattooMap,
+      bumpMap: mTex.tattooBump,
+      bumpScale: 0.026,
+      emissive: 0x220406,
+      emissiveIntensity: 0.08,
+      roughness: 0.36,
+      metalness: 0.24,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 0.85
+    });
+    extra.kaidoTattooMat = tattooMuscleMat;
+
+    const baseValleyMat = new THREE.MeshStandardMaterial({ color: 0x623927, roughness: 0.72, metalness: 0.04 });
+    const hybridValleyMat = new THREE.MeshStandardMaterial({ color: 0x06233b, roughness: 0.58, metalness: 0.12 });
+
+    // Sculpted cushion-slab geometry (rounded anatomical muscle contours instead of plain spheres!)
+    const buildSculptedSlabGeo = (wSeg = 18, hSeg = 14, power = 0.74) => {
+      const geo = new THREE.SphereGeometry(1, wSeg, hSeg);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const sx = Math.sign(x) * Math.pow(Math.abs(x), power);
+        const sy = Math.sign(y) * Math.pow(Math.abs(y), power);
+        const sz = z >= 0 ? Math.pow(z, 0.84) : z * 0.45;
+        pos.setXYZ(i, sx, sy, sz);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const pecGeo = buildSculptedSlabGeo(20, 16, 0.72);
+    const abGeo = buildSculptedSlabGeo(16, 12, 0.68);
+    const armBulkGeo = buildSculptedSlabGeo(16, 12, 0.82);
+
+    const torsoMuscles = new THREE.Group();
+    const addTorsoMuscle = (geo, pos, scale, rot, isTattoo = false, isValley = false) => {
+      const mat = isTattoo ? tattooMuscleMat : (isValley ? baseValleyMat : baseMuscleMat);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(pos[0], pos[1], pos[2]);
+      m.scale.set(scale[0], scale[1], scale[2]);
+      if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      torsoMuscles.add(m);
+      if (!isTattoo) {
+        extra.kaidoMuscleSwaps.push({
+          mesh: m,
+          baseMat: isValley ? baseValleyMat : baseMuscleMat,
+          hybridMat: isValley ? hybridValleyMat : hybridMuscleMat
+        });
+      }
+      return m;
+    };
+
+    // Subtle dark anatomical crease backing right behind the pec/6-pack valleys so every block pops sharply!
+    addTorsoMuscle(new THREE.BoxGeometry(0.62, 0.54, 0.025), [0, 0.56, 0.262], [1, 1, 1], null, false, true);
+
+    // Massive Bulging 3D Pectorals (Viewer's Left -X = bare skin / Azure scales; Viewer's Right +X = crimson-gold dragon tattoo, cleanly tucked!)
+    addTorsoMuscle(pecGeo, [-0.258, 0.845, 0.222], [0.298, 0.188, 0.148], [0.05, -0.08, 0.04], false);
+    addTorsoMuscle(pecGeo, [ 0.252, 0.845, 0.208], [0.292, 0.186, 0.138], [0.05,  0.08, -0.04], true);
+
+    // Muscular Trapezius / Collarbone shoulders bridging neck to deltoids
+    addTorsoMuscle(armBulkGeo, [-0.33, 0.99, 0.05], [0.21, 0.108, 0.18], [0, 0,  0.24], false);
+    addTorsoMuscle(armBulkGeo, [ 0.32, 0.99, 0.05], [0.20, 0.105, 0.17], [0, 0, -0.24], true);
+
+    // Deep Sculpted 3D 6-Pack Abs (ALL 3 rows seated cleanly ABOVE hats_torso.glb Shimenawa rope belt y=0.31!)
+    const abRows = [
+      { y: 0.618, x: 0.132, z: 0.258, sx: 0.130, sy: 0.064, sz: 0.095 },
+      { y: 0.490, x: 0.130, z: 0.262, sx: 0.128, sy: 0.064, sz: 0.096 },
+      { y: 0.366, x: 0.122, z: 0.256, sx: 0.120, sy: 0.062, sz: 0.090 }
+    ];
+    abRows.forEach((ar) => {
+      [-1, 1].forEach((s) => {
+        addTorsoMuscle(abGeo, [s * ar.x, ar.y, ar.z], [ar.sx, ar.sy, ar.sz], [0.03, s * 0.09, -s * 0.04], false);
+      });
+    });
+
+    // Sculpted Lateral Obliques / Serratus Rib Ridges flanking the 6-pack abs!
+    [-1, 1].forEach((s) => {
+      addTorsoMuscle(abGeo, [s * 0.355, 0.575, 0.228], [0.125, 0.068, 0.092], [0, s * 0.38, s * 0.20], false);
+      addTorsoMuscle(abGeo, [s * 0.345, 0.442, 0.224], [0.120, 0.068, 0.088], [0, s * 0.38, s * 0.18], false);
+    });
+
+    // Crisp Raised Crimson X-Shaped Battle Scar right beneath Kaido's right pec (-X, visible on BOTH Form 0 & Form 1!)
+    const scarMat = new THREE.MeshStandardMaterial({
+      map: mTex.scarMap,
+      transparent: true,
+      alphaTest: 0.08,
+      roughness: 0.42,
+      metalness: 0.04,
+      emissive: 0x4c0519,
+      emissiveIntensity: 0.22,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2
+    });
+    const scarGeo = new THREE.PlaneGeometry(0.32, 0.28, 6, 4);
+    const sPos = scarGeo.attributes.position;
+    for (let i = 0; i < sPos.count; i++) {
+      const sx = sPos.getX(i), sy = sPos.getY(i);
+      // Slight convex wrap so X-scar hugs the lower right pec & upper ab contour cleanly!
+      sPos.setZ(i, -(sx * sx * 0.65 + sy * sy * 0.35));
+    }
+    scarGeo.computeVertexNormals();
+    const scarMesh = new THREE.Mesh(scarGeo, scarMat);
+    scarMesh.position.set(-0.248, 0.642, 0.352);
+    scarMesh.rotation.set(0.08, -0.22, -0.06);
+    scarMesh.renderOrder = 3;
+    torsoMuscles.add(scarMesh);
+
+    torso.add(torsoMuscles);
+    extra.kaidoMuscleGroups.push(torsoMuscles);
+
+    // Sculpted 3D Arm Deltoids, Biceps, Triceps & Forearms (lArm -X = skin/Azure scales; rArm +X = crimson-gold dragon tattoo, cleanly tucked!)
+    const buildArmMuscles = (arm, sideSign, isTattoo) => {
+      const ag = new THREE.Group();
+      const tuck = isTattoo ? 0.03 : 0.01;
+      const addPart = (pos, scale, rot) => {
+        const m = new THREE.Mesh(armBulkGeo, isTattoo ? tattooMuscleMat : baseMuscleMat);
+        m.position.set(pos[0], pos[1], pos[2]);
+        m.scale.set(scale[0], scale[1], scale[2]);
+        if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        ag.add(m);
+        if (!isTattoo) {
+          extra.kaidoMuscleSwaps.push({ mesh: m, baseMat: baseMuscleMat, hybridMat: hybridMuscleMat });
+        }
+      };
+      // Sculpted deltoid cap blended smoothly into shoulder
+      addPart([sideSign * (0.12 - tuck), -0.17, 0.03], [0.22, 0.225, 0.25], [0, 0, -sideSign * 0.12]);
+      // Bulging upper-arm bicep (front-outer)
+      addPart([sideSign * (0.085 - tuck), -0.47, 0.14 - tuck * 0.5], [0.185, 0.21, 0.17], [0.08, sideSign * 0.18, 0]);
+      // Thick tricep rear curve
+      addPart([sideSign * (0.10 - tuck), -0.46, -0.125 + tuck * 0.5], [0.175, 0.21, 0.155], [-0.08, -sideSign * 0.16, 0]);
+      // Sculpted forearm muscle feeding cleanly into iron bracer
+      addPart([sideSign * (0.065 - tuck), -0.73, 0.085], [0.165, 0.17, 0.165], [0.06, sideSign * 0.14, 0]);
+      arm.add(ag);
+      extra.kaidoMuscleGroups.push(ag);
+    };
+    buildArmMuscles(lArm, -1, false);
+    buildArmMuscles(rArm,  1, true);
+
+    // D. Swirling Orange-Gold Homuragumo Flame Cloud Wisps floating around Hybrid shoulders!
+    const shoulderClouds = new THREE.Group();
+    const buildFlameCloudCluster = (scale = 1.0) => {
+      const cg = new THREE.Group();
+      const puffs = [
+        [0.0, 0.0, 0.0, 0.18],
+        [0.14, 0.05, 0.04, 0.14],
+        [-0.14, -0.02, -0.03, 0.13],
+        [0.06, 0.11, -0.05, 0.11]
+      ];
+      puffs.forEach(([px, py, pz, pr]) => {
+        const pf = new THREE.Mesh(new THREE.SphereGeometry(pr * scale, 10, 8), flameCloudMat);
+        pf.scale.set(1.25, 0.78, 0.95);
+        pf.position.set(px * scale, py * scale, pz * scale);
+        cg.add(pf);
+      });
+      return cg;
+    };
+    [-1, 1].forEach((s) => {
+      const cl = buildFlameCloudCluster(0.85);
+      cl.position.set(s * 0.78, 1.12, -0.06);
+      shoulderClouds.add(cl);
+    });
+    shoulderClouds.visible = false;
+    torso.add(shoulderClouds);
+    extra.kaidoShoulderClouds = shoulderClouds;
+    extra.kaidoHybridParts.push(shoulderClouds);
+
+    // 4. FORM 2 GIANT AZURE DRAGON ROOT (attached directly to visual.root at 0,0,0 -> scale 1.0 in Form 2!)
+    const dragonRoot = new THREE.Group();
+    dragonRoot.visible = false;
+    // 4 Glowing Orange-Gold Homuragumo Flame Cloud Rings wrapping the Giant Dragon's coils!
+    const dragonCloudSpecs = [
+      { pos: [0, 2.8, 3.6],   rad: 2.8, tube: 0.24, tiltX: 0.35, tiltZ: 0.18 },
+      { pos: [1.6, 5.2, 0.4], rad: 3.4, tube: 0.28, tiltX: -0.25, tiltZ: -0.22 },
+      { pos: [-1.8, 4.4, -3.2], rad: 3.1, tube: 0.26, tiltX: 0.42, tiltZ: 0.15 },
+      { pos: [0.6, 6.8, -5.8], rad: 2.5, tube: 0.22, tiltX: -0.32, tiltZ: 0.26 }
+    ];
+    dragonCloudSpecs.forEach((cs) => {
+      const ringGrp = new THREE.Group();
+      ringGrp.position.set(cs.pos[0], cs.pos[1], cs.pos[2]);
+      ringGrp.rotation.set(cs.tiltX, 0, cs.tiltZ);
+      const torus = new THREE.Mesh(new THREE.TorusGeometry(cs.rad, cs.tube, 8, 22), flameCloudMat);
+      torus.rotation.x = Math.PI * 0.5;
+      ringGrp.add(torus);
+      for (let pi = 0; pi < 5; pi++) {
+        const a = (pi / 5) * Math.PI * 2;
+        const puff = buildFlameCloudCluster(2.2);
+        puff.position.set(Math.cos(a) * cs.rad, 0, Math.sin(a) * cs.rad);
+        ringGrp.add(puff);
+      }
+      dragonRoot.add(ringGrp);
+      extra.kaidoDragonClouds.push(ringGrp);
+    });
+    if (root) root.add(dragonRoot);
+    extra.kaidoDragonRoot = dragonRoot;
+
+    // 5. Back Conqueror's Flame Aura Planes (Form 1 Hybrid & [G] Charge!)
+    const auraGrp = new THREE.Group();
+    const flameMat = new THREE.MeshBasicMaterial({
+      map: this.createFlameAuraTexture('rgba(56, 189, 248, 0.90)', 'rgba(124, 58, 237, 0.52)'),
+      transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.9), flameMat);
+    p1.position.y = 0.74;
+    const p2 = p1.clone(); p2.rotation.y = Math.PI / 2;
+    auraGrp.add(p1, p2);
+    auraGrp.visible = false;
+    torso.add(auraGrp);
+    extra.astdBackAura = auraGrp;
+    extra.flameMat = flameMat;
+
+    // Helper: register every mesh in an OBJ body/head part for O(1) Form 0 (Unified Bronzed Tan) <-> Form 1 (Azure Dragon Scales) swap!
+    const registerKaidoSkinPart = (obj, isHead = false) => {
+      if (!obj) return;
+      obj.traverse((ch) => {
+        if (!ch.isMesh || !ch.material) return;
+        const origMat = ch.material;
+        if (Array.isArray(origMat)) {
+          const baseMats = origMat.map((m) => {
+            if (!m || !m.map) return m;
+            const bm = m.clone();
+            bm.map = this.buildKaidoUnifiedBaseTexture(m.map, isHead);
+            bm.roughness = 0.56;
+            bm.metalness = 0.04;
+            return bm;
+          });
+          const hybMats = origMat.map((m) => {
+            if (!m || !m.map) return m;
+            const hm = m.clone();
+            hm.map = this.buildKaidoHybridBlueTexture(m.map, isHead);
+            hm.metalness = 0.18;
+            hm.roughness = 0.40;
+            return hm;
+          });
+          ch.material = baseMats;
+          extra.kaidoSkinSwaps.push({ mesh: ch, baseMat: baseMats, hybridMat: hybMats });
+        } else if (origMat.map) {
+          const bm = origMat.clone();
+          bm.map = this.buildKaidoUnifiedBaseTexture(origMat.map, isHead);
+          bm.roughness = 0.56;
+          bm.metalness = 0.04;
+          const hm = origMat.clone();
+          hm.map = this.buildKaidoHybridBlueTexture(origMat.map, isHead);
+          hm.metalness = 0.18;
+          hm.roughness = 0.40;
+          ch.material = bm;
+          extra.kaidoSkinSwaps.push({ mesh: ch, baseMat: bm, hybridMat: hm });
+        }
+      });
+    };
+
+    const registerAccentPart = (obj) => {
+      if (!obj) return;
+      obj.traverse((ch) => {
+        if (!ch.isMesh || !ch.material) return;
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach((m) => { if (m && m.emissive) extra.kaidoAccentMats.push(m); });
+      });
+    };
+
+    // 6. ASYNC REAL ROBLOX STUDIO .OBJ/.MTL + PRE-BUILT BINARY .GLB ASSETS FOR KAIDO (All 3 Forms!)
+    const kaidoLoadPromise = Promise.all([
+      this.loadRobloxObjPart('assets/models/kaido/form1/torso/', 'To.obj', 'To.mtl', { style: 'kaido_body' }),
+      this.loadRobloxObjPart('assets/models/kaido/form1/right_arm/', 'RA.obj', 'RA.mtl', { style: 'kaido_body' }),
+      this.loadRobloxObjPart('assets/models/kaido/form1/left_arm/', 'LA.obj', 'LA.mtl', { style: 'kaido_body' }),
+      this.loadRobloxObjPart('assets/models/kaido/form1/right_leg/', 'RL.obj', 'RL.mtl', { style: 'kaido_body' }),
+      this.loadRobloxObjPart('assets/models/kaido/form1/left_leg/', 'LL.obj', 'LL.mtl', { style: 'kaido_body' }),
+      this.loadRobloxObjPart('assets/models/kaido/form1/head/', 'head.obj', 'head.mtl', { style: 'kaido_head' }),
+      this.loadRobloxObjPart('assets/models/kaido/form1/hair/', 'hair.obj', 'hair.mtl', { style: 'sj_hair' }),
+      this.loadGlbPart('assets/models/kaido/form1/accessories/hats_torso.glb'),
+      this.loadGlbPart('assets/models/kaido/form1/accessories/hats_head.glb', { cloneMaterials: true }),
+      this.loadGlbPart('assets/models/kaido/form1/accessories/hats_larm.glb'),
+      this.loadGlbPart('assets/models/kaido/form1/accessories/hats_rarm.glb'),
+      this.loadGlbPart('assets/models/kaido/form3/accessories/full_dragon_opt.glb', { cloneMaterials: true })
+    ]).then(([
+      f1Torso, f1RightArm, f1LeftArm, f1RightLeg, f1LeftLeg, headObj, hairObj,
+      hatsTorso, hatsHead, hatsLArm, hatsRArm, fullDragon
+    ]) => {
+      // Form 0 & Form 1 Real Roblox Body Parts (Roblox -X -> rArm +X, Roblox +X -> lArm -X via rotY = PI!)
+      if (f1Torso) {
+        f1Torso.scale.set(0.52, 0.53, 0.52);
+        f1Torso.rotation.y = Math.PI;
+        f1Torso.position.set(0, 0.53, 0);
+        registerKaidoSkinPart(f1Torso);
+        torso.add(f1Torso);
+        extra.kaidoObjRefs.f1Torso = f1Torso;
+      }
+      if (f1RightArm) {
+        f1RightArm.scale.set(0.52, 0.53, 0.52);
+        f1RightArm.rotation.y = Math.PI;
+        f1RightArm.position.set(0, -0.51, 0);
+        registerKaidoSkinPart(f1RightArm);
+        lArm.add(f1RightArm);
+        extra.kaidoObjRefs.f1RightArm = f1RightArm;
+      }
+      if (f1LeftArm) {
+        f1LeftArm.scale.set(0.52, 0.53, 0.52);
+        f1LeftArm.rotation.y = Math.PI;
+        f1LeftArm.position.set(0, -0.51, 0);
+        registerKaidoSkinPart(f1LeftArm);
+        rArm.add(f1LeftArm);
+        extra.kaidoObjRefs.f1LeftArm = f1LeftArm;
+      }
+      if (f1RightLeg) {
+        f1RightLeg.scale.set(0.52, 0.53, 0.52);
+        f1RightLeg.rotation.y = Math.PI;
+        f1RightLeg.position.set(0, -0.53, 0);
+        registerKaidoSkinPart(f1RightLeg);
+        lLeg.add(f1RightLeg);
+        extra.kaidoObjRefs.f1RightLeg = f1RightLeg;
+      }
+      if (f1LeftLeg) {
+        f1LeftLeg.scale.set(0.52, 0.53, 0.52);
+        f1LeftLeg.rotation.y = Math.PI;
+        f1LeftLeg.position.set(0, -0.53, 0);
+        registerKaidoSkinPart(f1LeftLeg);
+        rLeg.add(f1LeftLeg);
+        extra.kaidoObjRefs.f1LeftLeg = f1LeftLeg;
+      }
+      if (headObj) {
+        // Exact 30% smaller compact head (0.222 * 0.70 = 0.156) seated snugly above sculpted pecs, facing dead-center +Z (rotY = 2.358)!
+        headObj.scale.setScalar(0.156);
+        headObj.rotation.y = 2.358;
+        headObj.position.set(0, 0.24, 0.02);
+        registerKaidoSkinPart(headObj, true);
+        head.add(headObj);
+        extra.kaidoObjRefs.headObj = headObj;
+      }
+      if (hairObj) {
+        // Hidden cleanly in syncKaidoObjVisibility in favor of sculpted glossy ribbon-strand kaidoCrownHair!
+        hairObj.scale.setScalar(0.20);
+        hairObj.rotation.y = 2.358;
+        hairObj.position.set(0, 0.36, -0.02);
+        hairObj.visible = false;
+        head.add(hairObj);
+        extra.kaidoObjRefs.hairObj = hairObj;
+      }
+
+      // Pre-split Yonko Outfit GLBs (already centered & rotated +Z!)
+      if (hatsTorso) {
+        hatsTorso.position.set(0, 0, 0);
+        torso.add(hatsTorso);
+        extra.kaidoObjRefs.hatsTorso = hatsTorso;
+      }
+      if (hatsHead) {
+        // Bold sweeping bone-ivory horns framing the compact 30%-smaller head right above his temples!
+        hatsHead.scale.setScalar(0.96);
+        hatsHead.position.set(0, -0.06, 0.04);
+        registerAccentPart(hatsHead);
+        head.add(hatsHead);
+        extra.kaidoObjRefs.hatsHead = hatsHead;
+      }
+      if (hatsLArm) {
+        hatsLArm.position.set(0, 0, 0);
+        lArm.add(hatsLArm);
+        extra.kaidoObjRefs.hatsLArm = hatsLArm;
+      }
+      if (hatsRArm) {
+        hatsRArm.position.set(0, 0, 0);
+        rArm.add(hatsRArm);
+        extra.kaidoObjRefs.hatsRArm = hatsRArm;
+      }
+
+      // Form 2 Giant Azure Dragon GLB (~23u x 10.5u x 9.5u, snout facing +Z!) with Living GPU Serpentine Wave Shader!
+      if (fullDragon) {
+        fullDragon.position.set(0, 0, 0);
+        const drUniforms = extra.kaidoDragonUniforms;
+        fullDragon.traverse((ch) => {
+          if (!ch.isMesh || !ch.material) return;
+          ch.frustumCulled = false;
+          const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+          mats.forEach((m) => {
+            if (!m) return;
+            const nm = (m.name || ch.name || '').toLowerCase();
+            if (nm.includes('fire') || nm.includes('flame')) {
+              m.emissive = new THREE.Color(0xf97316);
+              m.emissiveIntensity = 1.25;
+              extra.kaidoDragonGlowMats.push({ mat: m, base: 1.25, amp: 0.35 });
+            } else if (nm.includes('eye')) {
+              m.emissive = new THREE.Color(0xfacc15);
+              m.emissiveIntensity = 1.45;
+              extra.kaidoDragonGlowMats.push({ mat: m, base: 1.45, amp: 0.40 });
+            }
+            // Inject continuous GPU serpentine undulation shader (snout z ~ 9.2 steady -> body/tail waves smoothly!)
+            m.customProgramCacheKey = () => 'kaido_dragon_wave_v1';
+            m.onBeforeCompile = (shader) => {
+              shader.uniforms.uDragonWave = drUniforms.uDragonWave;
+              shader.uniforms.uDragonAmp = drUniforms.uDragonAmp;
+              if (shader.vertexShader.includes('#include <common>')) {
+                shader.vertexShader = shader.vertexShader.replace(
+                  '#include <common>',
+                  '#include <common>\nuniform float uDragonWave;\nuniform float uDragonAmp;'
+                );
+              }
+              if (shader.vertexShader.includes('#include <begin_vertex>')) {
+                shader.vertexShader = shader.vertexShader.replace(
+                  '#include <begin_vertex>',
+                  [
+                    '#include <begin_vertex>',
+                    'float drDist = max(0.0, 9.2 - transformed.z);',
+                    'float drEnv = smoothstep(0.0, 3.8, drDist);',
+                    'transformed.x += sin(drDist * 0.45 - uDragonWave) * 1.55 * drEnv * uDragonAmp;',
+                    'transformed.y += cos(drDist * 0.38 - uDragonWave * 0.90) * 0.95 * drEnv * uDragonAmp;',
+                    'transformed.x += sin(uDragonWave * 0.55) * 0.22 * (1.0 - drEnv) * uDragonAmp;'
+                  ].join('\n')
+                );
+              }
+            };
+            m.needsUpdate = true;
+          });
+        });
+        dragonRoot.add(fullDragon);
+        extra.kaidoObjRefs.fullDragon = fullDragon;
+      }
+
+      this.syncKaidoObjVisibility(extra, extra.kaidoFormIndex || 0);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'kaido' } }));
+      }
+    });
+    this.pendingAssetPromises.push(kaidoLoadPromise);
   }
 
   // ---- LEGACY JIN-WOO FALLBACK (redirected to R6) ----
@@ -8633,8 +10390,12 @@ class CharacterModelFactory {
         ex.r6HeadMesh.material.color.setHex(fi === 2 ? 0x05040a : 0xf0c097);
       }
 
-      // Sync ALL 17 real Roblox OBJ/MTL meshes, raised 3D Monarch armor & procedural fallbacks cleanly!
+      // Sync ALL 17 real Roblox OBJ/MTL meshes, full-body holo aura, winged chest core & procedural fallbacks cleanly!
       this.syncJinWooObjVisibility(ex, fi);
+
+      // Form 3 (formIndex === 2, Shadow Monarch Đội Mũ) scales up by +50% (1.5x vs 1.0x) with feet planted at y = 0!
+      const formScale = fi === 2 ? 1.5 : 1.0;
+      if (visual.root) visual.root.scale.setScalar(formScale);
 
       if (ex.astdBackAura && ex.flameMat) {
         ex.astdBackAura.visible = fi >= 1;
@@ -8642,6 +10403,26 @@ class CharacterModelFactory {
         ex.flameMat.map = fi === 2
           ? this.createFlameAuraTexture('rgba(233, 213, 255, 0.96)', 'rgba(139, 92, 246, 0.58)')
           : this.createFlameAuraTexture('rgba(168, 85, 247, 0.88)', 'rgba(88, 28, 135, 0.48)');
+        ex.flameMat.needsUpdate = true;
+      }
+      visual.auraShell.material.opacity = 0;
+    }
+
+    // --- KAIDO — KING OF THE BEASTS (0 = Base Yonko 1.5x | 1 = Hybrid Azure 2.25x | 2 = Giant Azure Dragon 1.0x!) ---
+    if (visual.charId === 'kaido') {
+      const fi = Math.max(0, Math.min(2, formIndex | 0));
+      ex.kaidoFormIndex = fi;
+      this.syncKaidoObjVisibility(ex, fi);
+
+      const formScale = fi === 2 ? 1.0 : (fi === 1 ? 2.25 : 1.5);
+      if (visual.root) visual.root.scale.setScalar(formScale);
+      if (visual.groundRing) visual.groundRing.scale.setScalar(fi === 2 ? 4.4 : 1.0);
+      if (ex.contactShadow) ex.contactShadow.scale.setScalar(fi === 2 ? 4.4 : 1.0);
+
+      if (ex.astdBackAura && ex.flameMat) {
+        ex.astdBackAura.visible = fi === 1;
+        ex.astdBackAura.scale.setScalar(1.15);
+        ex.flameMat.map = this.createFlameAuraTexture('rgba(56, 189, 248, 0.92)', 'rgba(220, 38, 38, 0.54)');
         ex.flameMat.needsUpdate = true;
       }
       visual.auraShell.material.opacity = 0;
@@ -8729,8 +10510,8 @@ class CharacterModelFactory {
       return;
     }
 
-    // Aura & Form Extras Animation (Goku, Luffy, Gilgamesh, Jin-Woo & Naruto use soft flame aura planes!)
-    const usesFlamePlanes = visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh' || visual.charId === 'jinwoo' || visual.charId === 'naruto';
+    // Aura & Form Extras Animation (Goku, Luffy, Gilgamesh, Jin-Woo, Kaido & Naruto use soft flame aura planes!)
+    const usesFlamePlanes = visual.charId === 'goku' || visual.charId === 'luffy' || visual.charId === 'gilgamesh' || visual.charId === 'jinwoo' || visual.charId === 'kaido' || visual.charId === 'naruto';
     if (!usesFlamePlanes && (visual.awakened || visual.formIndex > 0 || state.charging || state.anim === 'cast_beam' || state.anim === 'ultimate')) {
       visual.auraShell.material.opacity = state.charging ? 0.42 : (0.24 + Math.sin(elapsed * 14) * 0.1);
       visual.auraShell.rotation.y += dt * (state.charging ? 8.5 : 4.0);
@@ -8747,9 +10528,11 @@ class CharacterModelFactory {
     if (visual.extra.astdBackAura) {
       const showFlame = visual.charId === 'jinwoo'
         ? (visual.formIndex >= 1 || state.charging || (state.awakenedTimer || 0) > 0 || (state.buffTimer || 0) > 0)
-        : (visual.charId === 'naruto'
-          ? (visual.formIndex >= 2 || state.charging)
-          : (visual.formIndex >= 1 || state.charging));
+        : (visual.charId === 'kaido'
+          ? (visual.formIndex === 1 || (visual.formIndex === 0 && state.charging))
+          : (visual.charId === 'naruto'
+            ? (visual.formIndex >= 2 || state.charging)
+            : (visual.formIndex >= 1 || state.charging)));
       visual.extra.astdBackAura.visible = showFlame;
       if (showFlame) {
         visual.extra.astdBackAura.rotation.y += dt * (state.charging ? 5.5 : 2.2);
@@ -8760,8 +10543,73 @@ class CharacterModelFactory {
       }
     }
     if (visual.extra.sjMonarchCore && visual.extra.sjMonarchCore.visible) {
-      const cp = 1.0 + Math.sin(elapsed * 7.5) * 0.055;
+      const baseSc = visual.extra.sjCoreBaseScale || 1.0;
+      const cp = baseSc * (1.0 + Math.sin(elapsed * 7.5) * 0.055);
       visual.extra.sjMonarchCore.scale.set(cp, cp, 1.0);
+    }
+    if (visual.charId === 'jinwoo' && visual.extra.sjHoloMats && visual.extra.sjHoloMats.length && visual.formIndex >= 1) {
+      if (this._monarchHoloTex) {
+        this._monarchHoloTex.offset.y = (this._monarchHoloTex.offset.y - dt * 1.15) % 1;
+      }
+      const baseOp = visual.formIndex >= 2 ? 0.38 : 0.30;
+      const holoOp = baseOp + Math.sin(elapsed * 5.2) * 0.08;
+      for (let hi = 0; hi < visual.extra.sjHoloMats.length; hi++) {
+        visual.extra.sjHoloMats[hi].opacity = holoOp;
+      }
+    }
+
+    // Kaido Hybrid Beast & Giant Azure Dragon dynamic animations!
+    if (visual.charId === 'kaido') {
+      if (visual.extra.kaidoTailGroup && visual.extra.kaidoTailGroup.visible) {
+        visual.extra.kaidoTailGroup.rotation.y = Math.sin(elapsed * 4.6) * 0.34;
+        visual.extra.kaidoTailGroup.rotation.x = Math.sin(elapsed * 2.8) * 0.08;
+      }
+      if (visual.extra.kaidoClubHaki && visual.extra.kaidoClubHaki.visible) {
+        visual.extra.kaidoClubHaki.rotation.y += dt * 7.5;
+      }
+      if (visual.extra.kaidoShoulderClouds && visual.extra.kaidoShoulderClouds.visible) {
+        visual.extra.kaidoShoulderClouds.position.y = Math.sin(elapsed * 3.6) * 0.06;
+      }
+      if ((visual.formIndex === 2 || state.formIndex === 2) && visual.extra.kaidoDragonRoot && visual.extra.kaidoDragonRoot.visible) {
+        const dr = visual.extra.kaidoDragonRoot;
+        const isAtk = state.anim === 'attack' || state.anim === 'skill' || state.anim === 'cast_beam' || state.anim === 'ultimate';
+        const isHit = state.anim === 'hit';
+        const isKO = state.anim === 'ko';
+        const speedXZ = state.vel ? Math.hypot(state.vel.x || 0, state.vel.z || 0) : 0;
+        const isFlying = state.anim === 'run' || state.anim === 'dash' || speedXZ > 1.2 || isAtk;
+
+        // Advance GPU serpentine wave CONTINUOUSLY in BOTH idle (3.6 rad/s, amp 0.95) AND flying (7.2 rad/s, amp 1.45)!
+        if (visual.extra.kaidoDragonUniforms) {
+          const du = visual.extra.kaidoDragonUniforms;
+          const waveSpeed = isKO ? 0.8 : (isFlying ? 7.2 : 3.6);
+          const targetAmp = isKO ? 0.25 : (isFlying ? 1.45 : 0.95);
+          du.uDragonWave.value += dt * waveSpeed;
+          du.uDragonAmp.value += (targetAmp - du.uDragonAmp.value) * Math.min(1, dt * 6);
+        }
+
+        const tgtY = isKO ? -1.8 : (Math.sin(elapsed * (isFlying ? 3.8 : 2.3)) * (isFlying ? 0.62 : 0.44) + (isAtk ? 0.38 : 0));
+        const tgtZ = isAtk ? 1.85 : (isHit ? -1.1 : 0);
+        const tgtRx = isKO ? 0.35 : (isAtk ? 0.14 : (isHit ? -0.16 : Math.sin(elapsed * (isFlying ? 2.8 : 1.6)) * (isFlying ? 0.08 : 0.045)));
+        const tgtRy = Math.sin(elapsed * (isFlying ? 2.4 : 1.3)) * (isFlying ? 0.15 : 0.06);
+        const tgtRz = Math.sin(elapsed * (isFlying ? 3.2 : 1.8)) * (isFlying ? 0.11 : 0.05);
+        dr.position.y += (tgtY - dr.position.y) * Math.min(1, dt * 8);
+        dr.position.z += (tgtZ - dr.position.z) * Math.min(1, dt * 10);
+        dr.rotation.x += (tgtRx - dr.rotation.x) * Math.min(1, dt * 8);
+        dr.rotation.y += (tgtRy - dr.rotation.y) * Math.min(1, dt * 8);
+        dr.rotation.z += (tgtRz - dr.rotation.z) * Math.min(1, dt * 8);
+
+        if (visual.extra.kaidoDragonClouds && visual.extra.kaidoDragonClouds.length) {
+          visual.extra.kaidoDragonClouds.forEach((cl, ci) => {
+            cl.rotation.y += dt * (isFlying ? 2.1 : 1.2) * (ci % 2 === 0 ? 1 : -1);
+          });
+        }
+        if (visual.extra.kaidoDragonGlowMats && visual.extra.kaidoDragonGlowMats.length) {
+          visual.extra.kaidoDragonGlowMats.forEach((gm) => {
+            gm.mat.emissiveIntensity = gm.base + Math.sin(elapsed * 6.0) * gm.amp;
+          });
+        }
+        return;
+      }
     }
 
     if (visual.extra.kuramaTails.length && visual.formIndex > 0) {
@@ -8896,6 +10744,14 @@ class CharacterModelFactory {
         rArmRx = -1.55 - swing * 0.95;
         lArmRz = 0.36; rArmRz = -0.36;
         lLegRx = -0.30; rLegRx = 0.30;
+      } else if (visual.charId === 'kaido') {
+        // Brutal Yonko Hassaikai Kanabo heavy smash with lArm (non-tattooed right arm)!
+        torsoRy = odd ? -0.58 : 0.68;
+        torsoRx = 0.24;
+        lArmRx = -1.85 + swing * 1.15;
+        lArmRz = odd ? -0.28 : 0.42;
+        rArmRx = -0.45; rArmRz = 0.32;
+        lLegRx = -0.26; rLegRx = 0.26;
       } else {
         torsoRy = odd ? -0.55 : 0.55;
         torsoRx = 0.2;
@@ -8927,6 +10783,7 @@ class CharacterModelFactory {
       const isBoundman = visual.charId === 'luffy' && visual.formIndex === 2;
       const isGilgamesh = visual.charId === 'gilgamesh';
       const isJinWoo = visual.charId === 'jinwoo';
+      const isKaido = visual.charId === 'kaido';
       const b = Math.sin(elapsed * (isBoundman ? 8.5 : 3.4));
       hipY = baseHipY - 0.02 + (isBoundman ? Math.abs(b) * 0.24 : b * 0.035);
       if (isGilgamesh) {
@@ -8949,6 +10806,16 @@ class CharacterModelFactory {
         rArmRz = 0.14;
         lLegRx = -0.08;
         rLegRx = 0.10;
+      } else if (isKaido) {
+        // Imposing Yonko stance holding Hassaikai Kanabo cleanly outward-left in lArm (ZERO overlap with P2!)
+        torsoRy = 0.10;
+        torsoRx = 0.03;
+        lArmRx = -0.18 - b * 0.04;
+        rArmRx = 0.08 + b * 0.03;
+        lArmRz = -0.20;
+        rArmRz = 0.14;
+        lLegRx = -0.06;
+        rLegRx = 0.06;
       } else {
         torsoRy = 0.16;
         lArmRx = -0.52 + b * 0.05;

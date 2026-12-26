@@ -778,7 +778,8 @@ html, body {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 16px;
   overflow-x: auto;
   padding: 4px 8px 4px 6px;
   scrollbar-width: thin;
@@ -789,7 +790,7 @@ html, body {
   position: relative;
   flex: 1 1 112px;
   min-width: 104px;
-  max-width: 148px;
+  max-width: 190px;
   height: 84px;
   border-radius: 8px;
   border: 2px solid rgba(148, 163, 184, 0.35);

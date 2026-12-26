@@ -1,0 +1,14 @@
+newmtl Kaido1Mtl
+Material Color
+Ka 1 0.612066 0.325037
+Kd 1 0.612066 0.325037
+Ks 0.0627451 0.0384041 0.0203945 
+
+d 1
+
+Ns 0
+
+map_Ka Kaido1_diff.png
+map_Kd Kaido1_diff.png
+map_d Kaido1_diff.png
+

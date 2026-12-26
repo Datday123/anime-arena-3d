@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ANIME MULTIVERSE CLASH 3D — Đối Kháng Đa Vũ Trụ</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=40" />
   <!-- Three.js r147 (UMD + GLTFLoader + MTLLoader/OBJLoader + Post-Processing Bloom) & PeerJS (WebRTC Online Rooms) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -39,7 +39,7 @@
       <header class="title-brand">
         <h1 class="title-logo">ANIME MULTIVERSE</h1>
         <div class="title-sub">CLASH 3D — THE NEW CHAPTER BEGINS</div>
-        <div class="title-series-line">DRAGON BALL &bull; ONE PIECE &bull; FATE &bull; NARUTO &bull; SOLO LEVELING</div>
+        <div class="title-series-line">SOLO LEVELING &bull; FATE/GRAND ORDER &bull; ONE PIECE</div>
       </header>
 
       <nav class="title-nav-list" aria-label="Menu Chính">
@@ -66,7 +66,7 @@
       </nav>
 
       <div class="title-footer-hint">
-        <span>ANIME ARENA ENGINE v37</span>
+        <span>ANIME ARENA ENGINE v40</span>
         <span class="hint-dot">&bull;</span>
         <span>CHỌN CHẾ ĐỘ BÊN TRÁI ĐỂ BẮT ĐẦU</span>
       </div>
@@ -122,7 +122,7 @@
           </select>
         </div>
         <div class="code-input-row sz-online-code-row">
-          <input id="room-code-input" type="text" placeholder="VD: GOKU99..." maxlength="14" value="ANIME99" />
+          <input id="room-code-input" type="text" placeholder="VD: ARISE99..." maxlength="14" value="ARISE99" />
           <button id="btn-gen-code" class="btn-secondary sz-compact-btn" type="button" title="Tạo mã ngẫu nhiên">Random</button>
         </div>
         <div class="room-btn-row sz-online-btns">
@@ -153,8 +153,8 @@
               <span id="preview-p1-base-tag" class="sz-base-tag">DẠNG BASE</span>
             </div>
             <div class="sz-preview-ident">
-              <div id="preview-p1-series" class="sz-preview-series">DRAGON BALL</div>
-              <div id="preview-p1-name" class="sz-preview-name">Son Goku</div>
+              <div id="preview-p1-series" class="sz-preview-series">SOLO LEVELING</div>
+              <div id="preview-p1-name" class="sz-preview-name">Sung Jin-Woo</div>
             </div>
           </div>
           <div class="sz-stat-bars">
@@ -184,8 +184,8 @@
               <span id="preview-p2-base-tag" class="sz-base-tag">DẠNG BASE</span>
             </div>
             <div class="sz-preview-ident right">
-              <div id="preview-p2-series" class="sz-preview-series">NARUTO</div>
-              <div id="preview-p2-name" class="sz-preview-name">Naruto Uzumaki</div>
+              <div id="preview-p2-series" class="sz-preview-series">FATE / ABA</div>
+              <div id="preview-p2-name" class="sz-preview-name">Gilgamesh</div>
             </div>
           </div>
           <div class="sz-stat-bars">
@@ -307,8 +307,8 @@
       <div class="load-vs-grid">
         <div class="load-fighter load-p1">
           <div class="load-side-badge">PLAYER 1</div>
-          <div id="load-p1-series" class="load-series-tag">DRAGON BALL</div>
-          <div id="load-p1-name" class="load-fighter-name">Son Goku</div>
+          <div id="load-p1-series" class="load-series-tag">SOLO LEVELING</div>
+          <div id="load-p1-name" class="load-fighter-name">Sung Jin-Woo</div>
         </div>
 
         <div class="load-vs-crest" aria-hidden="true">
@@ -318,8 +318,8 @@
 
         <div class="load-fighter load-p2">
           <div class="load-side-badge">OPPONENT</div>
-          <div id="load-p2-series" class="load-series-tag">NARUTO</div>
-          <div id="load-p2-name" class="load-fighter-name">Naruto Uzumaki</div>
+          <div id="load-p2-series" class="load-series-tag">FATE / ABA</div>
+          <div id="load-p2-name" class="load-fighter-name">Gilgamesh</div>
         </div>
       </div>
 
@@ -363,7 +363,7 @@
               <div id="p1-hp-trail" class="hp-trail p1-trail"></div>
               <div id="p1-hp-bar" class="hp-fill p1-fill"></div>
               <div class="hp-ticks" aria-hidden="true"></div>
-              <span id="p1-hp-text" class="bar-val">1200 / 1200</span>
+              <span id="p1-hp-text" class="bar-val">1150 / 1150</span>
             </div>
           </div>
 
@@ -375,8 +375,8 @@
               <span class="sz-hp-stock lit"></span>
             </div>
             <div class="bar-meta sz-bar-meta">
-              <span id="p1-name" class="fighter-name">Son Goku</span>
-              <span id="p1-series" class="series-pill">DRAGON BALL</span>
+              <span id="p1-name" class="fighter-name">Sung Jin-Woo</span>
+              <span id="p1-series" class="series-pill">SOLO LEVELING</span>
             </div>
           </div>
 
@@ -403,14 +403,14 @@
               <div id="p2-hp-trail" class="hp-trail p2-trail"></div>
               <div id="p2-hp-bar" class="hp-fill p2-fill"></div>
               <div class="hp-ticks" aria-hidden="true"></div>
-              <span id="p2-hp-text" class="bar-val">1180 / 1180</span>
+              <span id="p2-hp-text" class="bar-val">1200 / 1200</span>
             </div>
           </div>
 
           <div class="sz-hp-subrow right">
             <div class="bar-meta sz-bar-meta right">
-              <span id="p2-series" class="series-pill">NARUTO</span>
-              <span id="p2-name" class="fighter-name">Naruto Uzumaki</span>
+              <span id="p2-series" class="series-pill">FATE / ABA</span>
+              <span id="p2-name" class="fighter-name">Gilgamesh</span>
             </div>
             <div id="p2-hp-stocks" class="sz-hp-stocks" aria-label="HP Stocks">
               <span class="sz-hp-stock lit"></span>
@@ -496,7 +496,7 @@
   <div id="ko-overlay" class="hidden">
     <div class="ko-card acrylic-panel">
       <div id="ko-title" class="ko-title">CHIẾN THẮNG!</div>
-      <div id="ko-sub" class="ko-sub">Son Goku đã hạ gục đối thủ!</div>
+      <div id="ko-sub" class="ko-sub">Sung Jin-Woo đã hạ gục đối thủ!</div>
       <div class="ko-btns">
         <button id="btn-rematch" class="btn-primary" type="button">Tái Đấu Ngay</button>
         <button id="btn-ko-menu" class="btn-secondary" type="button">Về Màn Hình Chính</button>
@@ -506,13 +506,13 @@
 
   <!-- Game Modules (Classic script load order works on BOTH http:// and double-click file://!) -->
   <script>if (window.THREE && THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
-  <script src="js/characters.js?v=37"></script>
-  <script src="js/audio.js?v=37"></script>
-  <script src="js/arenas.js?v=37"></script>
-  <script src="js/models.js?v=37"></script>
-  <script src="js/combat.js?v=37"></script>
-  <script src="js/ai.js?v=37"></script>
-  <script src="js/network.js?v=37"></script>
-  <script src="js/game.js?v=37"></script>
+  <script src="js/characters.js?v=40"></script>
+  <script src="js/audio.js?v=40"></script>
+  <script src="js/arenas.js?v=40"></script>
+  <script src="js/models.js?v=40"></script>
+  <script src="js/combat.js?v=40"></script>
+  <script src="js/ai.js?v=40"></script>
+  <script src="js/network.js?v=40"></script>
+  <script src="js/game.js?v=40"></script>
 </body>
 </html>

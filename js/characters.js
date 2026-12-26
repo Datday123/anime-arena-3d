@@ -1,445 +1,12 @@
 // ============================================================
-// ANIME MULTIVERSE CLASH 3D — Canon Character Forms & Iconic 4-Skill Sets
-// Goku (SSJ1-4) • Luffy (Gear 3/Boundman/Snakeman/Gear 5)
-// Naruto (Sage/4-Tails/8-Tails/Kurama KCM2) • Gilgamesh • Sung Jin-Woo • Saber
+// ANIME MULTIVERSE CLASH 3D — Canon Character Forms & Iconic Skill Sets
+// 3-Hero Roster: Sung Jin-Woo (Solo Leveling) • Gilgamesh (Fate / ABA) • Kaido (One Piece / ABA)
 // ============================================================
 window.AnimeArena = window.AnimeArena || {};
 
 window.AnimeArena.CHARACTERS = {
   // ==========================================================
-  // 1. SON GOKU — DRAGON BALL (Base -> SSJ1 -> SSJ2 -> SSJ3 -> SSJ4)
-  // ==========================================================
-  goku: {
-    id: 'goku',
-    name: 'Son Goku',
-    title: 'Chiến Binh Saiyan (SSJ1 → SSJ4 → ULTRA)',
-    series: 'Dragon Ball',
-    seriesTag: 'DRAGON BALL',
-    themeColor: '#ff7b00',
-    accentColor: '#00d4ff',
-    glowColor: '#ffd700',
-    stats: {
-      maxHp: 1200,
-      maxEnergy: 100,
-      speed: 13.6,
-      jumpForce: 15.6,
-      baseDamage: 38,
-      defense: 0.12
-    },
-    description: 'Nhấn [F] khi đủ 50 năng lượng để lên cấp: SSJ1 → SSJ2 → SSJ3 → SSJ4 (+10% sức mạnh & 4 chiêu biểu tượng riêng cho mỗi hình thái).',
-    onlineModelHints: {
-      githubRepo: 'fchapoulliep/dragondex3d',
-      keywords: ['goku', 'son_goku', 'songoku'],
-      sketchfabSearch: 'https://sketchfab.com/search?q=goku+glb&type=models&features=downloadable'
-    },
-    forms: [
-      {
-        level: 0,
-        id: 'base',
-        name: 'Goku Dạng Thường',
-        badge: 'BASE',
-        powerMult: 1.0,
-        speedMult: 1.0,
-        auraColor: '#38bdf8',
-        skills: [
-          { slot: 1, key: '1', id: 'kamehameha', name: 'Kamehameha (Tụ Khí)', shortName: 'Kamehameha', desc: 'Tụ cầu khí bên hông rồi bắn chùm Kamehameha cày khói mặt đất.', cooldown: 5.5, energyCost: 18, damage: 135, range: 44, type: 'kame_charged', color: '#00e5ff', icon: 'beam' },
-          { slot: 2, key: '2', id: 'instant_transmission', name: 'Dịch Chuyển Tàn Ảnh', shortName: 'Dịch Chuyển', desc: 'Để lại tàn ảnh, biến ra sau lưng tung cước hất văng kèm khói bụi.', cooldown: 4.8, energyCost: 14, damage: 90, range: 38, type: 'teleport_strike', color: '#38bdf8', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'ki_palm_wave', name: 'Khí Công Chấn Động', shortName: 'Chấn Khí', desc: 'Đẩy sóng áp suất vô hình nổ tung đất đá & khói bụi trước mặt.', cooldown: 4.5, energyCost: 14, damage: 110, range: 22, type: 'angry_cone', color: '#7dd3fc', icon: 'wind' },
-          { slot: 4, key: '4', id: 'kaioken_slam', name: 'Kaioken x4 Đập Đất', shortName: 'Kaioken x4', desc: 'Bộc khí đỏ lướt qua để lại 3 tàn ảnh rồi đập địch tạo hố nứt & đá văng!', cooldown: 7.0, energyCost: 22, damage: 150, range: 26, type: 'kaioken_slam', color: '#ef4444', icon: 'dragon' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Quy Phái Liên Quyền', shortName: 'Đánh (M1)', desc: 'Combo 4 đòn võ thuật (phím 5 / M1).', cooldown: 0.30, energyCost: 0, damage: 38, range: 4.8, type: 'melee', color: '#ff9500', icon: 'fist' },
-          { slot: 6, key: '6', id: 'spirit_bomb_base', name: 'Spirit Bomb (Hút Khí Trời)', shortName: 'Genki Dama', desc: 'Giơ 2 tay hút ánh sáng từ khắp bầu trời thành Quả Cầu Genki nổ hố sâu!', cooldown: 14, energyCost: 40, damage: 245, range: 50, type: 'spirit_bomb_charge', color: '#38bdf8', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 1,
-        id: 'ssj1',
-        name: 'Super Saiyan 1 (SSJ1)',
-        badge: 'SSJ 1 (+10%)',
-        powerMult: 1.10,
-        speedMult: 1.08,
-        auraColor: '#fde047',
-        skills: [
-          { slot: 1, key: '1', id: 'super_kame_1', name: 'Super Kamehameha (Cháy Đất)', shortName: 'Super Kame', desc: 'Kamehameha cường hóa quét rực lửa, khói và mảnh đá bay dọc mặt đất!', cooldown: 5.5, energyCost: 20, damage: 158, range: 48, type: 'kame_charged', color: '#38bdf8', icon: 'beam' },
-          { slot: 2, key: '2', id: 'instant_kame', name: 'Instant Kamehameha', shortName: 'D.Chuyển Kame', desc: 'Tụ khí rồi tốc biến ngay sát mặt địch bắn nổ khói mù không kịp trở tay!', cooldown: 6.2, energyCost: 22, damage: 170, range: 44, type: 'instant_kamehameha', color: '#00e5ff', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'angry_kame', name: 'Angry Kamehameha (Một Tay)', shortName: 'Angry Kame', desc: 'Đòn 1 tay kinh điển trên hành tinh Namek — quét sóng nón vàng khổng lồ!', cooldown: 5.8, energyCost: 20, damage: 165, range: 36, type: 'angry_cone', color: '#fde047', icon: 'wind' },
-          { slot: 4, key: '4', id: 'ssj1_nova', name: 'Phẫn Nộ Bộc Khí (Golden Nova)', shortName: 'Bộc Khí Vàng', desc: 'Gồng bùng trụ lửa vàng hất tung đá tảng & sóng khói đẩy bay đối thủ!', cooldown: 7.2, energyCost: 24, damage: 175, range: 24, type: 'golden_nova', color: '#facc15', icon: 'domain' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Siêu Saiyan Liên Quyền', shortName: 'Đánh (M1)', desc: 'Combo võ thuật SSJ1 tốc độ cao.', cooldown: 0.28, energyCost: 0, damage: 38, range: 4.9, type: 'melee', color: '#fde047', icon: 'fist' },
-          { slot: 6, key: '6', id: 'ssj1_spirit_bomb', name: 'Super Spirit Bomb (Siêu Genki)', shortName: 'Siêu Genki', desc: 'Hút năng lượng trời đất rồi đẩy Quả Cầu Genki vàng xanh nổ chấn động!', cooldown: 14, energyCost: 42, damage: 270, range: 52, type: 'spirit_bomb_charge', color: '#fde047', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 2,
-        id: 'ssj2',
-        name: 'Super Saiyan 2 (SSJ2)',
-        badge: 'SSJ 2 (+21%)',
-        powerMult: 1.21,
-        speedMult: 1.16,
-        auraColor: '#60a5fa',
-        skills: [
-          { slot: 1, key: '1', id: 'ssj2_sky_thunder', name: 'Lôi Phạt Thiên Giáng', shortName: 'Thiên Lôi', desc: 'Gọi 3 cột sét khổng lồ từ bầu trời giáng xuống vị trí địch nổ khói & hố cháy!', cooldown: 5.2, energyCost: 20, damage: 175, range: 48, type: 'sky_lightning_strike', color: '#60a5fa', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'meteor_combo', name: 'Meteor Combination (Tàn Ảnh 5 Hướng)', shortName: 'Meteor Combo', desc: 'Tốc biến đánh vòng quanh địch từ 4 hướng để lại tàn ảnh rồi chưởng đập đất!', cooldown: 5.8, energyCost: 20, damage: 185, range: 34, type: 'vanish_blitz', color: '#fde047', icon: 'fist' },
-          { slot: 3, key: '3', id: 'spiral_energy_wave', name: 'Energy Wave (Sóng Khí Xoắn Kép)', shortName: 'Sóng Xoắn', desc: 'Bắn 2 dải năng lượng vàng xanh xoắn ốc quấn vào nhau phát nổ sấm sét!', cooldown: 4.6, energyCost: 16, damage: 155, range: 46, type: 'helix_waves', color: '#38bdf8', icon: 'wind' },
-          { slot: 4, key: '4', id: 'double_sunday', name: 'Double Sunday (Gọng Kìm Sét)', shortName: 'Gọng Kìm Sét', desc: 'Phóng 2 chùm cầu sét uốn vòng từ hai cánh kẹp chặt khóa góc né đối thủ!', cooldown: 4.8, energyCost: 18, damage: 30, count: 8, range: 46, type: 'flank_barrage', color: '#60a5fa', icon: 'barrage' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Lôi Điện Liên Kích', shortName: 'Đánh (M1)', desc: 'Combo đòn kèm tia sét sinh học SSJ2.', cooldown: 0.26, energyCost: 0, damage: 38, range: 5.0, type: 'melee', color: '#60a5fa', icon: 'fist' },
-          { slot: 6, key: '6', id: 'ssj2_kame_thunder', name: 'Super Kamehameha Lôi Bạo', shortName: 'Lôi Kame', desc: 'Kamehameha nạp siêu tốc bọc bão sét & rung chấn mặt đất dữ dội!', cooldown: 14, energyCost: 42, damage: 295, range: 56, type: 'kame_charged', color: '#60a5fa', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 3,
-        id: 'ssj3',
-        name: 'Super Saiyan 3 (SSJ3)',
-        badge: 'SSJ 3 (+33%)',
-        powerMult: 1.33,
-        speedMult: 1.22,
-        auraColor: '#fbbf24',
-        skills: [
-          { slot: 1, key: '1', id: 'dragon_fist_3', name: 'Dragon Fist — Rồng Thần 3D!', shortName: 'Long Quyền', desc: 'Triệu hồi Rồng Thần Shenron 3D vàng uốn lượn lao xuyên & cuộn nổ mục tiêu!', cooldown: 6.5, energyCost: 24, damage: 215, range: 42, type: 'shenron_dragon_3d', color: '#facc15', icon: 'dragon' },
-          { slot: 2, key: '2', id: 'true_kame', name: 'True Kamehameha (Địa Chấn)', shortName: 'True Kame', desc: 'Chùm sáng vàng trắng siêu đại kèm đất rung, đá văng & bão sét!', cooldown: 6.2, energyCost: 24, damage: 210, range: 58, type: 'kame_charged', color: '#fbbf24', icon: 'beam' },
-          { slot: 3, key: '3', id: 'twin_dragon', name: 'Super Dragon Twin Fists (Song Long)', shortName: 'Song Long', desc: 'Phóng 2 con rồng vàng xoắn từ hai cánh kẹp cắn vào đối thủ phát nổ!', cooldown: 5.8, energyCost: 22, damage: 195, range: 46, type: 'twin_dragons', color: '#f59e0b', icon: 'dragon' },
-          { slot: 4, key: '4', id: 'rapid_assault', name: 'Rapid Movement Assault (5 Tàn Ảnh)', shortName: 'Siêu Tàn Ảnh', desc: 'Tốc độ cực đại đánh áp đảo từ 5 góc kèm sóng nổ âm thanh & khói bụi!', cooldown: 5.2, energyCost: 18, damage: 190, range: 38, type: 'vanish_blitz', color: '#fbbf24', icon: 'teleport' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Thần Quyền SSJ3', shortName: 'Đánh (M1)', desc: 'Combo đấm đá uy lực làm rung chuyển mặt đất.', cooldown: 0.25, energyCost: 0, damage: 38, range: 5.1, type: 'melee', color: '#fbbf24', icon: 'fist' },
-          { slot: 6, key: '6', id: 'ssj3_scream', name: 'Tiếng Hét Xé Không Gian (SSJ3)', shortName: 'Xé Không Gian', desc: 'Gầm rung chuyển địa cầu, gọi sét trời + 3 vòng sóng chấn động & đá bay khắp sàn!', cooldown: 14, energyCost: 44, damage: 315, range: 40, type: 'dimension_scream', color: '#fbbf24', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 4,
-        id: 'ssj4',
-        name: 'Super Saiyan 4 (SSJ4)',
-        badge: 'SSJ 4 (+46%)',
-        powerMult: 1.46,
-        speedMult: 1.28,
-        auraColor: '#ef4444',
-        skills: [
-          { slot: 1, key: '1', id: 'kame_10x', name: '10x Kamehameha (Thập Bội Đỏ)', shortName: '10x Kame', desc: 'Hợp 2 cầu khí đỏ rồi bắn Thập Bội Kamehameha kèm sét đen đỏ & đất cháy!', cooldown: 5.8, energyCost: 22, damage: 225, range: 60, type: 'kame_charged', color: '#ef4444', icon: 'beam' },
-          { slot: 2, key: '2', id: 'dragon_fist_4', name: 'Xích Long Quyền (SSJ4 Shenron 3D!)', shortName: 'Xích Long', desc: 'Rồng Thần Đỏ Vàng 3D khổng lồ xuyên thủng mục tiêu nổ cột lửa ngút trời!', cooldown: 6.5, energyCost: 24, damage: 235, range: 46, type: 'shenron_dragon_3d', color: '#dc2626', icon: 'dragon' },
-          { slot: 3, key: '3', id: 'it_10x_kame', name: 'Instant Transmission 10x Kamehameha', shortName: 'D.Chuyển 10x', desc: 'Chớp đỏ biến ngay sát mặt địch nổ Thập Bội Kamehameha tạo hố sụt & đá văng!', cooldown: 7.0, energyCost: 26, damage: 240, range: 50, type: 'instant_kamehameha', color: '#ef4444', icon: 'teleport' },
-          { slot: 4, key: '4', id: 'wild_punch', name: 'Blinding Wolf Fang (Dã Thú Liên Kích)', shortName: 'Wild Rampage', desc: 'Lao vào tung 5 đòn cào đấm đỏ rực tàn ảnh rồi đập vỡ mặt đất!', cooldown: 5.0, energyCost: 18, damage: 205, range: 32, type: 'vanish_blitz', color: '#f97316', icon: 'fist' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Bản Năng SSJ4', shortName: 'Đánh (M1)', desc: 'Combo dã thú SSJ4 cực nhanh và nặng.', cooldown: 0.24, energyCost: 0, damage: 38, range: 5.2, type: 'melee', color: '#ef4444', icon: 'fist' },
-          { slot: 6, key: '6', id: 'kame_100x', name: 'CHUNG CỰC 100x BIG BANG KAMEHAMEHA!', shortName: '100x Big Bang', desc: 'Tối thượng huyết quang + bão sét trời + nổ địa chấn càn quét cả đấu trường!', cooldown: 14, energyCost: 44, damage: 350, range: 64, type: 'dimension_scream', color: '#ef4444', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 5,
-        id: 'ultra',
-        name: 'Ultra Goku (Bản Năng Vô Cực)',
-        badge: 'ULTRA (+30% | NÉ 50%)',
-        powerMult: 1.90,
-        speedMult: 1.42,
-        dodgeChance: 0.50,
-        hpDrainPercent: 0.02,
-        auraColor: '#e0f2fe',
-        skills: [
-          { slot: 1, key: '1', id: 'ui_unseen_strikes', name: 'Thần Kích Vô Thanh', shortName: 'Vô Thanh Kích', desc: 'Đấm vào hư không tạo 8 luồng sóng khí bạc vô hình chém liên hoàn từ xa!', cooldown: 4.0, energyCost: 16, damage: 28, count: 8, range: 48, type: 'ui_unseen_strikes', color: '#e0f2fe', icon: 'slash' },
-          { slot: 2, key: '2', id: 'ui_instinct_blitz', name: 'Tự Chủ Phản Kích (6 Tàn Ảnh Bạc)', shortName: 'Vô Cực Tàn Ảnh', desc: 'Lướt 6 tàn ảnh ánh bạc siêu thanh đánh tứ phía rồi tung cú đấm bùng nổ!', cooldown: 5.0, energyCost: 20, damage: 215, range: 42, type: 'vanish_blitz', color: '#bae6fd', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'ui_surfing_kame', name: 'Lướt Sóng Kamehameha', shortName: 'Lướt Kame', desc: 'Tích cầu khí bạc xanh lướt sát mặt địch bắn nổ Kamehameha Bản Năng Vô Cực!', cooldown: 6.0, energyCost: 24, damage: 240, range: 52, type: 'instant_kamehameha', color: '#38bdf8', icon: 'beam' },
-          { slot: 4, key: '4', id: 'ui_galaxy_impact', name: 'Áp Lực Hư Không (Galaxy Impact)', shortName: 'Hư Không', desc: 'Giải phóng vòng xoáy ngân hà bạc-xanh kéo đá bay, giáng sét bạc & thổi bay địch!', cooldown: 7.2, energyCost: 26, damage: 230, range: 36, type: 'ui_galaxy_impact', color: '#7dd3fc', icon: 'gravity' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Bản Năng Liên Hoàn', shortName: 'Đánh (M1)', desc: 'Chuỗi đòn Thần Tốc độ cao nhất game (0.2s).', cooldown: 0.20, energyCost: 0, damage: 42, range: 5.4, type: 'melee', color: '#e0f2fe', icon: 'fist' },
-          { slot: 6, key: '6', id: 'ui_supreme_kame', name: 'SUPREME KAMEHAMEHA — BẢN NĂNG VÔ CỰC!', shortName: 'Supreme Kame', desc: 'Chùm tia ánh bạc-xanh vũ trụ hủy diệt kèm sét bạc & địa chấn cực đại!', cooldown: 13.5, energyCost: 44, damage: 345, range: 66, type: 'ui_supreme_kame', color: '#e0f2fe', icon: 'ultimate' }
-        ]
-      }
-    ]
-  },
-
-  // ==========================================================
-  // 2. MONKEY D. LUFFY — ONE PIECE (Base -> Gear 3 -> Boundman -> Snakeman -> Gear 5)
-  // ==========================================================
-  luffy: {
-    id: 'luffy',
-    name: 'Monkey D. Luffy',
-    title: 'Mũ Rơm (Gear 3 → Boundman → Snakeman → Gear 5)',
-    series: 'One Piece',
-    seriesTag: 'ONE PIECE',
-    themeColor: '#ef4444',
-    accentColor: '#facc15',
-    glowColor: '#f8fafc',
-    stats: {
-      maxHp: 1220,
-      maxEnergy: 100,
-      speed: 14.0,
-      jumpForce: 16.0,
-      baseDamage: 38,
-      defense: 0.13
-    },
-    description: 'Nhấn [F] khi đủ 50 năng lượng để tiến hóa: Gear 3 → Gear 4 Boundman → Gear 4 Snakeman → Gear 5 Nika (+10% sức mạnh & 4 chiêu chuẩn nguyên tác mỗi Gear!).',
-    onlineModelHints: {
-      githubRepo: null,
-      keywords: ['luffy', 'monkey_d_luffy'],
-      sketchfabSearch: 'https://sketchfab.com/search?q=luffy+one+piece+glb&type=models&features=downloadable'
-    },
-    forms: [
-      {
-        level: 0,
-        id: 'base',
-        name: 'Luffy Mũ Rơm',
-        badge: 'BASE',
-        powerMult: 1.0,
-        speedMult: 1.0,
-        auraColor: '#ef4444',
-        skills: [
-          { slot: 1, key: '1', id: 'gomu_pistol', name: 'Gomu Gomu no Pistol', shortName: 'Pistol', desc: 'Duỗi dài cánh tay cao su 3D đấm văng đối thủ kèm khói bụi!', cooldown: 4.0, energyCost: 14, damage: 120, range: 32, type: 'luffy_stretch_fist', color: '#ef4444', icon: 'fist' },
-          { slot: 2, key: '2', id: 'soru', name: 'Gear 2: Soru', shortName: 'Soru', desc: 'Bốc hơi nước đỏ tốc biến sau lưng tung cước cao su.', cooldown: 4.5, energyCost: 14, damage: 95, range: 36, type: 'teleport_strike', color: '#f97316', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'gomu_gatling', name: 'Gomu Gomu no Jet Gatling', shortName: 'Jet Gatling', desc: 'Duỗi hàng chục cánh tay cao su 3D đấm liên hoàn như súng máy!', cooldown: 4.6, energyCost: 16, damage: 22, count: 12, range: 32, type: 'luffy_gatling_arms', color: '#fb923c', icon: 'fist' },
-          { slot: 4, key: '4', id: 'gomu_bazooka', name: 'Gomu Gomu no Bazooka', shortName: 'Bazooka', desc: 'Duỗi cả hai tay song chưởng đẩy văng đối thủ cực xa!', cooldown: 6.0, energyCost: 20, damage: 145, range: 30, type: 'luffy_twin_palms', color: '#ef4444', icon: 'fist' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Cao Su Liên Quyền', shortName: 'Đánh (M1)', desc: 'Combo 4 đòn cao su linh hoạt.', cooldown: 0.29, energyCost: 0, damage: 38, range: 4.9, type: 'melee', color: '#ef4444', icon: 'fist' },
-          { slot: 6, key: '6', id: 'red_hawk', name: 'Gomu Gomu no Red Hawk', shortName: 'Red Hawk', desc: 'Duỗi tay bọc Haki bốc lửa đấm xuyên đối thủ phát nổ rực trời!', cooldown: 13, energyCost: 38, damage: 235, range: 38, type: 'luffy_red_hawk', color: '#f97316', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 1,
-        id: 'gear3',
-        name: 'Gear 3 (Bone Balloon)',
-        badge: 'GEAR 3 (+10%)',
-        powerMult: 1.10,
-        speedMult: 0.98,
-        auraColor: '#475569',
-        skills: [
-          { slot: 1, key: '1', id: 'gigant_pistol', name: 'Gomu Gomu no Gigant Pistol', shortName: 'Gigant Pistol', desc: 'Thổi phồng & duỗi cánh tay khổng lồ 3D đấm nát chiến hạm!', cooldown: 4.8, energyCost: 18, damage: 165, range: 36, type: 'luffy_stretch_fist', color: '#f97316', icon: 'fist' },
-          { slot: 2, key: '2', id: 'elephant_gun', name: 'Gomu Gomu no Elephant Gun', shortName: 'Elephant Gun', desc: 'Nắm đấm khổng lồ bọc Haki đen bóng từ trời giáng xuống nổ hố sâu!', cooldown: 5.6, energyCost: 20, damage: 185, range: 34, type: 'luffy_giant_slam', color: '#334155', icon: 'fist' },
-          { slot: 3, key: '3', id: 'elephant_gatling', name: 'Gomu Gomu no Elephant Gatling', shortName: 'E. Gatling', desc: 'Duỗi 10 cánh tay khổng lồ bọc Haki đấm liên hoàn như bão táp!', cooldown: 5.2, energyCost: 18, damage: 28, count: 10, range: 36, type: 'luffy_gatling_arms', color: '#64748b', icon: 'fist' },
-          { slot: 4, key: '4', id: 'grizzly_magnum', name: 'Gomu Gomu no Grizzly Magnum', shortName: 'Grizzly Magnum', desc: 'Duỗi đồng thời hai cánh tay khổng lồ bọc Haki đánh bay địch!', cooldown: 6.4, energyCost: 22, damage: 190, range: 36, type: 'luffy_twin_palms', color: '#475569', icon: 'fist' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Khổng Lồ Thiết Quyền', shortName: 'Đánh (M1)', desc: 'Đòn đánh nặng Haki tầm xa hơn.', cooldown: 0.33, energyCost: 0, damage: 42, range: 5.5, type: 'melee', color: '#64748b', icon: 'fist' },
-          { slot: 6, key: '6', id: 'red_roc', name: 'Gomu Gomu no Red Roc', shortName: 'Red Roc', desc: 'Cú đấm khổng lồ bốc lửa Haki duỗi dài đập nổ cả đấu trường!', cooldown: 14, energyCost: 40, damage: 270, range: 44, type: 'luffy_red_hawk', color: '#f97316', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 2,
-        id: 'gear4',
-        name: 'Gear 4 — Boundman',
-        badge: 'BOUNDMAN (+21%)',
-        powerMult: 1.21,
-        speedMult: 1.16,
-        auraColor: '#dc2626',
-        skills: [
-          { slot: 1, key: '1', id: 'kong_gun', name: 'Gomu Gomu no Kong Gun', shortName: 'Kong Gun', desc: 'Thu tay nén lò xo Haki rồi bắn nắm đấm đại bác thổi bay địch!', cooldown: 4.6, energyCost: 18, damage: 185, range: 36, type: 'luffy_stretch_fist', color: '#dc2626', icon: 'fist' },
-          { slot: 2, key: '2', id: 'rhino_schneider', name: 'Gomu Gomu no Rhino Schneider', shortName: 'Rhino Kick', desc: 'Nén hai chân cao su quét cú song phi cực mạnh vào đối thủ!', cooldown: 5.0, energyCost: 18, damage: 175, range: 34, type: 'luffy_leg_whip', color: '#ef4444', icon: 'slash' },
-          { slot: 3, key: '3', id: 'culverin', name: 'Gomu Gomu no Culverin', shortName: 'Culverin', desc: 'Duỗi tay bẻ góc 90° giữa không trung đuổi đánh mục tiêu!', cooldown: 4.5, energyCost: 16, damage: 165, count: 2, range: 46, type: 'luffy_bending_culverin', color: '#dc2626', icon: 'slash' },
-          { slot: 4, key: '4', id: 'king_kong_gun', name: 'Gomu Gomu no King Kong Gun', shortName: 'King Kong Gun', desc: 'Thổi phồng nắm đấm siêu khổng lồ Gear 4 giáng từ trời đập nát mặt đất!', cooldown: 8.2, energyCost: 28, damage: 250, range: 46, type: 'luffy_giant_slam', color: '#b91c1c', icon: 'ultimate' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Boundman Đàn Hồi', shortName: 'Đánh (M1)', desc: 'Combo đàn hồi Haki đỏ đen uy lực lớn.', cooldown: 0.28, energyCost: 0, damage: 40, range: 5.4, type: 'melee', color: '#dc2626', icon: 'fist' },
-          { slot: 6, key: '6', id: 'leo_bazooka_ult', name: 'Gomu Gomu no Kong Organ!', shortName: 'Kong Organ', desc: 'Duỗi bão 12 cánh tay Haki khổng lồ liên hoàn nghiền nát mục tiêu!', cooldown: 13.5, energyCost: 42, damage: 34, count: 12, range: 40, type: 'luffy_gatling_arms', color: '#dc2626', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 3,
-        id: 'snakeman',
-        name: 'Gear 4 — Snakeman',
-        badge: 'SNAKEMAN (+33%)',
-        powerMult: 1.33,
-        speedMult: 1.34,
-        auraColor: '#a855f7',
-        skills: [
-          { slot: 1, key: '1', id: 'jet_culverin', name: 'Gomu Gomu no Jet Culverin', shortName: 'Jet Culverin', desc: 'Cánh tay Haki duỗi siêu tốc bẻ góc 90° lao thẳng vào địch!', cooldown: 3.8, energyCost: 16, damage: 165, count: 1, range: 48, type: 'luffy_bending_culverin', color: '#e11d48', icon: 'slash' },
-          { slot: 2, key: '2', id: 'black_mamba', name: 'Gomu Gomu no Black Mamba', shortName: 'Black Mamba', desc: '6 cánh tay Haki bẻ góc liên hoàn từ mọi phía khóa đường né!', cooldown: 4.8, energyCost: 18, damage: 42, count: 6, range: 48, type: 'luffy_bending_culverin', color: '#e11d48', icon: 'slash' },
-          { slot: 3, key: '3', id: 'king_cobra', name: 'Gomu Gomu no King Cobra', shortName: 'King Cobra', desc: 'Kéo dài uốn lượn cánh tay nhiều vòng tích tốc độ tung đấm chí mạng!', cooldown: 6.2, energyCost: 22, damage: 225, count: 1, range: 52, type: 'luffy_bending_culverin', color: '#e11d48', icon: 'dragon' },
-          { slot: 4, key: '4', id: 'hydra', name: 'Gomu Gomu no Hydra', shortName: 'Hydra', desc: 'Haki Bá Vương rẽ nhánh 8 cánh tay uốn lượn như rắn nhiều đầu!', cooldown: 6.0, energyCost: 24, damage: 36, count: 8, range: 48, type: 'luffy_bending_culverin', color: '#a855f7', icon: 'slash' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Xà Vương Liên Đả', shortName: 'Đánh (M1)', desc: 'Chuỗi đòn siêu tốc của Snakeman.', cooldown: 0.22, energyCost: 0, damage: 38, range: 5.3, type: 'melee', color: '#c084fc', icon: 'fist' },
-          { slot: 6, key: '6', id: 'cobra_overdrive', name: 'SIÊU KING COBRA BÁ VƯƠNG!', shortName: 'Cobra Cực Đại', desc: 'Cánh tay Hổ Mang Chúa cuộn xoắn tốc độ tối đa đập vỡ mặt đất!', cooldown: 13.5, energyCost: 42, damage: 315, count: 1, range: 56, type: 'luffy_bending_culverin', color: '#e11d48', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 4,
-        id: 'gear5',
-        name: 'Gear 5 — Thần Mặt Trời Nika',
-        badge: 'GEAR 5 (+46%)',
-        powerMult: 1.46,
-        speedMult: 1.36,
-        auraColor: '#ffffff',
-        skills: [
-          { slot: 1, key: '1', id: 'bajrang_gun', name: 'Gomu Gomu no Bajrang Gun', shortName: 'Bajrang Gun', desc: 'Nắm đấm cỡ hòn đảo bọc Haki Bá Vương sét đỏ giáng từ bầu trời!', cooldown: 8.5, energyCost: 28, damage: 270, range: 54, type: 'luffy_bajrang_gun', color: '#fef08a', icon: 'ultimate' },
-          { slot: 2, key: '2', id: 'dawn_rocket', name: 'Gomu Gomu no Dawn Rocket', shortName: 'Dawn Rocket', desc: 'Kéo giãn cơ thể như dây ná bắn bản thân xuyên qua đối thủ tốc độ ánh sáng!', cooldown: 4.8, energyCost: 18, damage: 205, range: 38, type: 'vanish_blitz', color: '#ffffff', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'dawn_whip', name: 'Gomu Gomu no Dawn Whip', shortName: 'Dawn Whip', desc: 'Kéo dài chân trắng khổng lồ quất ngang quét bay đối thủ!', cooldown: 4.5, energyCost: 16, damage: 195, range: 38, type: 'luffy_leg_whip', color: '#f8fafc', icon: 'slash' },
-          { slot: 4, key: '4', id: 'kaminari', name: 'Gomu Gomu no Kaminari (Bắt Sét)', shortName: 'Bắt Sét', desc: 'Tay không tóm tia sét trên bầu trời ném thẳng vào kẻ thù!', cooldown: 5.5, energyCost: 22, damage: 225, range: 58, type: 'luffy_kaminari', color: '#fde047', icon: 'beam' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Nika Hoạt Hình Liên Đả', shortName: 'Đánh (M1)', desc: 'Combo Thần Mặt Trời tự do uy lực cực đại.', cooldown: 0.24, energyCost: 0, damage: 40, range: 5.4, type: 'melee', color: '#ffffff', icon: 'fist' },
-          { slot: 6, key: '6', id: 'nika_finale', name: 'Gomu Gomu no Dawn Gatling Khổng Lồ!', shortName: 'Dawn Gatling', desc: 'Bão 14 cánh tay trắng Thần Mặt Trời duỗi dài oanh tạc toàn sân!', cooldown: 13.5, energyCost: 44, damage: 34, count: 14, range: 44, type: 'luffy_gatling_arms', color: '#ffffff', icon: 'ultimate' }
-        ]
-      }
-    ]
-  },
-
-  // ==========================================================
-  // 3. UZUMAKI NARUTO — (Base -> Tiên Nhân -> 4 Đuôi -> 8 Đuôi -> Cửu Vĩ KCM2)
-  // ==========================================================
-  naruto: {
-    id: 'naruto',
-    name: 'Uzumaki Naruto',
-    title: 'Tiên Nhân → 4 Đuôi → 8 Đuôi → Cửu Vĩ KCM2',
-    series: 'Naruto Shippuden',
-    seriesTag: 'NARUTO',
-    themeColor: '#f97316',
-    accentColor: '#38bdf8',
-    glowColor: '#fb923c',
-    stats: {
-      maxHp: 1180,
-      maxEnergy: 100,
-      speed: 14.2,
-      jumpForce: 16.0,
-      baseDamage: 37,
-      defense: 0.11
-    },
-    description: 'Nhấn [F] khi đủ 50 năng lượng để tiến hóa: Tiên Nhân Thuật → Vĩ Thú 4 Đuôi → Vĩ Thú 8 Đuôi → Cửu Vĩ Hoàn Chỉnh KCM2 (+10% sức mạnh & 4 chiêu chuẩn nguyên tác mỗi cấp!).',
-    onlineModelHints: {
-      githubRepo: 'fchapoulliep/narutodex3d',
-      keywords: ['naruto', 'uzumaki'],
-      sketchfabSearch: 'https://sketchfab.com/search?q=naruto+uzumaki+glb&type=models&features=downloadable'
-    },
-    forms: [
-      {
-        level: 0,
-        id: 'base',
-        name: 'Naruto Shippuden',
-        badge: 'BASE',
-        powerMult: 1.0,
-        speedMult: 1.0,
-        auraColor: '#38bdf8',
-        skills: [
-          { slot: 1, key: '1', id: 'rasengan', name: 'Rasengan', shortName: 'Rasengan', desc: 'Cầu Chakra xoáy lao thẳng hất văng đối thủ.', cooldown: 5.0, energyCost: 18, damage: 130, range: 22, type: 'rasengan_dash', color: '#38bdf8', icon: 'orb' },
-          { slot: 2, key: '2', id: 'shadow_clones', name: 'Ảnh Phân Thân Chi Thuật', shortName: 'Phân Thân', desc: 'Gọi 2 Ảnh Phân Thân tấn công gọng kìm.', cooldown: 6.2, energyCost: 20, damage: 120, range: 34, type: 'summon_clones', color: '#fb923c', icon: 'clones' },
-          { slot: 3, key: '3', id: 'kunai_barrage', name: 'Kunai Bùa Nổ', shortName: 'Kunai Nổ', desc: 'Phóng 5 thanh Kunai bùa nổ hình quạt.', cooldown: 4.4, energyCost: 14, damage: 28, count: 5, range: 36, type: 'kunai_fan', color: '#ef4444', icon: 'barrage' },
-          { slot: 4, key: '4', id: 'wind_rasen', name: 'Phong Độn: Rasengan', shortName: 'Phong Cầu', desc: 'Sóng gió Chakra cắt xé phía trước.', cooldown: 6.5, energyCost: 20, damage: 145, range: 34, type: 'wind_wave', color: '#67e8f9', icon: 'wind' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Thể Thuật Konoha', shortName: 'Đánh (M1)', desc: 'Combo 4 đòn Thể Thuật + Kunai.', cooldown: 0.30, energyCost: 0, damage: 37, range: 4.8, type: 'melee', color: '#fb923c', icon: 'fist' },
-          { slot: 6, key: '6', id: 'odama_base', name: 'Đại Ngọc Rasengan', shortName: 'Đại Rasengan', desc: 'Quả cầu Rasengan khổng lồ nổ tung diện rộng.', cooldown: 13.5, energyCost: 40, damage: 225, range: 42, type: 'ultimate_spirit_bomb', color: '#38bdf8', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 1,
-        id: 'sage',
-        name: 'Tiên Nhân Thuật (Sage Mode)',
-        badge: 'TIÊN NHÂN (+10%)',
-        powerMult: 1.10,
-        speedMult: 1.12,
-        auraColor: '#fb923c',
-        skills: [
-          { slot: 1, key: '1', id: 'sage_rasenshuriken', name: 'Fūton: Rasenshuriken (Ném được)', shortName: 'Rasenshuriken', desc: 'Ném phi tiêu gió bay xa nổ thành cơn lốc châm kim cắt đứt Chakra!', cooldown: 6.5, energyCost: 22, damage: 175, range: 48, type: 'rasenshuriken', color: '#67e8f9', icon: 'wind' },
-          { slot: 2, key: '2', id: 'odama_rasengan', name: 'Senpō: Ōdama Rasengan', shortName: 'Đại Ngọc Cầu', desc: 'Đại Ngọc Loát Toàn Hoàn cường hóa bằng năng lượng tự nhiên!', cooldown: 5.2, energyCost: 18, damage: 160, range: 26, type: 'rasengan_dash', color: '#38bdf8', icon: 'orb' },
-          { slot: 3, key: '3', id: 'kawazu_kumite', name: 'Kawazu Kumite (Ếch Quyền)', shortName: 'Ếch Quyền', desc: 'Luồng khí tự nhiên vô hình đánh trúng và hất văng đối thủ dù ở tầm trung!', cooldown: 4.5, energyCost: 15, damage: 145, range: 26, type: 'wind_wave', color: '#fb923c', icon: 'fist' },
-          { slot: 4, key: '4', id: 'cho_odama_tarengan', name: 'Chō Ōdama Rasengan Tarengan', shortName: 'Loạt Đại Cầu', desc: 'Phân thân cầm Đại Ngọc Rasengan ồ ạt đánh xuống cùng lúc!', cooldown: 7.5, energyCost: 24, damage: 210, range: 40, type: 'summon_clones', color: '#38bdf8', icon: 'clones' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Tiên Nhân Thể Thuật', shortName: 'Đánh (M1)', desc: 'Thể thuật Tiên Nhân tốc độ và tầm đánh mở rộng.', cooldown: 0.28, energyCost: 0, damage: 39, range: 5.3, type: 'melee', color: '#fb923c', icon: 'fist' },
-          { slot: 6, key: '6', id: 'sage_mega_shuriken', name: 'Tiên Pháp: Siêu Rasenshuriken', shortName: 'Siêu Shuriken', desc: 'Phi tiêu gió Tiên Nhân khổng lồ càn quét toàn bộ chiến trường.', cooldown: 14, energyCost: 40, damage: 260, range: 52, type: 'rasenshuriken', color: '#67e8f9', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 2,
-        id: 'tails4',
-        name: 'Vĩ Thú 4 Đuôi (Version 2)',
-        badge: '4 ĐUÔI (+21%)',
-        powerMult: 1.21,
-        speedMult: 1.18,
-        auraColor: '#b91c1c',
-        skills: [
-          { slot: 1, key: '1', id: 'mini_bijuudama_beam', name: 'Bijūdama (Bom Vĩ Thú thu nhỏ)', shortName: 'Bom Vĩ Thú', desc: 'Nuốt cầu Chakra đen đặc rồi bắn chùm tia hủy diệt đỏ đen!', cooldown: 6.0, energyCost: 22, damage: 185, range: 52, type: 'beam', color: '#991b1b', icon: 'beam' },
-          { slot: 2, key: '2', id: 'chakra_shockwave', name: 'Chakra Shockwave (Tiếng Gầm)', shortName: 'Tiếng Gầm', desc: 'Gầm lớn phát sóng xung kích xé toạc mặt đất và hất văng mọi thứ!', cooldown: 5.2, energyCost: 18, damage: 160, range: 28, type: 'domain_aoe', color: '#dc2626', icon: 'wind' },
-          { slot: 3, key: '3', id: 'chakra_arms', name: 'Elongated Chakra Arms', shortName: 'Tay Chakra', desc: 'Kéo giãn cánh tay Chakra xuyên đất đá vồ lấy và quật mạnh đối thủ!', cooldown: 5.8, energyCost: 20, damage: 165, range: 34, type: 'gravity_pull', color: '#b91c1c', icon: 'gravity' },
-          { slot: 4, key: '4', id: 'ground_split', name: 'Ground Split / Swipe', shortName: 'Xé Mặt Đất', desc: 'Vỗ móng vuốt tạo vết nứt và sóng năng lượng đỏ đen càn quét!', cooldown: 5.5, energyCost: 18, damage: 170, range: 36, type: 'wind_wave', color: '#dc2626', icon: 'slash' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Vuốt Huyết Tứ Vĩ', shortName: 'Đánh (M1)', desc: 'Combo vuốt Chakra đỏ sẫm cuồng bạo.', cooldown: 0.27, energyCost: 0, damage: 40, range: 5.3, type: 'melee', color: '#dc2626', icon: 'slash' },
-          { slot: 6, key: '6', id: 't4_eruption', name: 'Bộc Phát Huyết Khí Tứ Vĩ', shortName: 'Huyết Bộc', desc: 'Bắn quả cầu Bom Vĩ Thú đỏ đen nổ tung mặt đất!', cooldown: 14, energyCost: 42, damage: 280, range: 50, type: 'ultimate_bijuudama', color: '#991b1b', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 3,
-        id: 'tails8',
-        name: 'Vĩ Thú 8 Đuôi (Hóa Cáo Xương)',
-        badge: '8 ĐUÔI (+33%)',
-        powerMult: 1.33,
-        speedMult: 1.22,
-        auraColor: '#ea580c',
-        skills: [
-          { slot: 1, key: '1', id: 'full_bijuudama', name: 'Full Bijūdama (Bom Vĩ Thú cực đại)', shortName: 'Full Bijūdama', desc: 'Bom Vĩ Thú khổng lồ sức công phá gấp nhiều lần dạng 4 đuôi!', cooldown: 7.5, energyCost: 26, damage: 230, range: 54, type: 'ultimate_bijuudama', color: '#dc2626', icon: 'orb' },
-          { slot: 2, key: '2', id: 'tail_whip_8', name: 'Tailed Beast Tail Whip', shortName: 'Quật 8 Đuôi', desc: 'Quật 8 chiếc đuôi khổng lồ tạo động đất và sóng ép diện rộng!', cooldown: 5.8, energyCost: 20, damage: 190, range: 26, type: 'domain_aoe', color: '#ea580c', icon: 'domain' },
-          { slot: 3, key: '3', id: 'brute_force_8', name: 'Physical Brute Force (Phá Phong Ấn)', shortName: 'Phá Phong Ấn', desc: 'Sức mạnh thuần túy xé nát cả Chibaku Tensei lao xuyên đối thủ!', cooldown: 5.5, energyCost: 20, damage: 195, range: 30, type: 'dash_dragon', color: '#ef4444', icon: 'dragon' },
-          { slot: 4, key: '4', id: 'sonic_roar_8', name: 'Sonic Roar (Tiếng Gầm Siêu Thanh)', shortName: 'Gầm Siêu Thanh', desc: 'Luồng âm thanh và Chakra cực đại thổi bay mọi nhẫn thuật!', cooldown: 5.2, energyCost: 18, damage: 185, range: 48, type: 'beam', color: '#f97316', icon: 'wind' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Bát Vĩ Cuồng Trảo', shortName: 'Đánh (M1)', desc: 'Combo móng vuốt và đuôi khổng lồ cực nặng.', cooldown: 0.27, energyCost: 0, damage: 42, range: 5.6, type: 'melee', color: '#ea580c', icon: 'slash' },
-          { slot: 6, key: '6', id: 't8_cataclysm', name: 'Đại Chấn Động Bát Vĩ', shortName: 'Đại Chấn Động', desc: 'Hủy diệt toàn bộ mặt đất bằng luồng Vĩ Thú Pháo cực đại!', cooldown: 14, energyCost: 44, damage: 310, range: 58, type: 'ultimate_excalibur', color: '#ea580c', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 4,
-        id: 'kurama_mode',
-        name: 'Cửu Vĩ Hoàn Chỉnh (Kurama Mode / KCM2)',
-        badge: 'CỬU VĨ KCM2 (+46%)',
-        powerMult: 1.46,
-        speedMult: 1.32,
-        auraColor: '#facc15',
-        skills: [
-          { slot: 1, key: '1', id: 'kurama_avatar', name: 'Kurama Avatar (Hóa Thân Cửu Vĩ)', shortName: 'Kurama Avatar', desc: 'Triệu hồi Hóa Thân Cửu Vĩ bằng Chakra vàng khổng lồ lao tới càn quét!', cooldown: 7.0, energyCost: 24, damage: 225, range: 44, type: 'kurama_avatar', color: '#facc15', icon: 'dragon' },
-          { slot: 2, key: '2', id: 'cho_bijuu_shuriken', name: 'Chō Bijū Rasenshuriken', shortName: 'Chō Shuriken', desc: 'Kết hợp Chakra Cửu Vĩ vào Rasenshuriken tạo vụ nổ cực đại!', cooldown: 6.8, energyCost: 24, damage: 220, range: 52, type: 'rasenshuriken', color: '#fb923c', icon: 'wind' },
-          { slot: 3, key: '3', id: 'bijuu_rasengan', name: 'Bijū Rasengan', shortName: 'Bijū Rasengan', desc: 'Rasengan nén theo nguyên lý Bom Vĩ Thú tốc độ thi triển siêu nhanh!', cooldown: 4.5, energyCost: 18, damage: 195, range: 30, type: 'rasengan_dash', color: '#a855f7', icon: 'orb' },
-          { slot: 4, key: '4', id: 'rapid_bijuudama', name: 'Rapid Bijūdama Barrage', shortName: 'Loạt Bom V.Thú', desc: 'Bắn liên tiếp 7 quả Bom Vĩ Thú vàng tím truy đuổi cực nhanh!', cooldown: 5.5, energyCost: 22, damage: 34, count: 7, range: 50, type: 'barrage', color: '#facc15', icon: 'barrage' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Quang Tốc Kurama', shortName: 'Đánh (M1)', desc: 'Thể thuật tia chớp vàng KCM2 siêu tốc.', cooldown: 0.24, energyCost: 0, damage: 40, range: 5.4, type: 'melee', color: '#facc15', icon: 'fist' },
-          { slot: 6, key: '6', id: 'kurama_super_beam', name: 'Cửu Vĩ Hoàn Chỉnh — Siêu Vĩ Thú Pháo', shortName: 'Siêu Vĩ Thú', desc: 'Cột sáng vàng cam từ Hóa Thân Cửu Vĩ thiêu rụi cả đấu trường!', cooldown: 14, energyCost: 44, damage: 340, range: 62, type: 'ultimate_excalibur', color: '#facc15', icon: 'ultimate' }
-        ]
-      }
-    ]
-  },
-
-  // ==========================================================
-  // 4. GILGAMESH — FATE / ANIME BATTLE ARENA (ABA)
-  //    Base (Pinpoint Shot, Exterminate, Rapid Fire, ZASSHU Counter)
-  //    -> [F] Awakening: "Pathetic Mongrels..." (37 Gates, Enuma Elish, Heaven's Throne, Enkidu)
-  //    + Passive: HP <= 30% -> Bất Tử 10s & Tất Sát (-9999)!
-  // ==========================================================
-  gilgamesh: {
-    id: 'gilgamesh',
-    name: 'Gilgamesh',
-    title: 'Vua Anh Hùng (ABA Awakening + HP≤30% Bất Tử 10s!)',
-    series: 'Fate/Grand Order',
-    seriesTag: 'FATE / ABA',
-    themeColor: '#eab308',
-    accentColor: '#ef4444',
-    glowColor: '#fde047',
-    passive: 'gilgamesh_immortal_oneshot',
-    stats: {
-      maxHp: 1200,
-      maxEnergy: 100,
-      speed: 13.5,
-      jumpForce: 15.0,
-      baseDamage: 42,
-      defense: 0.14
-    },
-    description: 'Giáp vàng Babylon chuẩn ABA. Base: Pinpoint Shot, Exterminate, Rapid Fire, ZASSHU! Nhấn [F] (50 EN) thức tỉnh "Pathetic Mongrels..." (37 Gates, Enuma Elish bay trời, Heaven\'s Throne Vimana, Enkidu). HP ≤ 30%: BẤT TỬ 10s & TẤT SÁT!',
-    onlineModelHints: {
-      githubRepo: null,
-      keywords: ['gilgamesh', 'fate'],
-      sketchfabSearch: 'https://sketchfab.com/search?q=gilgamesh+fate+glb&type=models&features=downloadable'
-    },
-    forms: [
-      {
-        level: 0,
-        id: 'base',
-        name: 'Gilgamesh (Vua Anh Hùng)',
-        badge: 'KING OF HEROES',
-        powerMult: 1.0,
-        speedMult: 1.0,
-        auraColor: '#facc15',
-        skills: [
-          { slot: 1, key: '1', id: 'pinpoint_shot', name: 'Pinpoint Shot (16 Cổng Babylon)', shortName: 'Pinpoint 16', desc: 'Mở 16 Cổng Gate of Babylon sau lưng bắn mưa kiếm vàng chuẩn xác!', cooldown: 5.2, energyCost: 18, damage: 16, count: 16, range: 48, type: 'aba_gates_barrage', color: '#facc15', icon: 'barrage' },
-          { slot: 2, key: '2', id: 'exterminate', name: 'Exterminate (Vòm Pháo Nổ)', shortName: 'Exterminate', desc: 'Mở vòng vòm cổng Babylon phía trước oanh tạc hàng loạt vụ nổ phá giáp!', cooldown: 6.5, energyCost: 22, damage: 155, range: 30, type: 'aba_exterminate', color: '#f97316', icon: 'domain' },
-          { slot: 3, key: '3', id: 'rapid_fire', name: 'Rapid Fire (6 Cổng Xoay)', shortName: 'Rapid Fire', desc: 'Triệu hồi 6 cổng Babylon xoay liên tục quanh người xả kiếm không ngừng!', cooldown: 6.0, energyCost: 20, damage: 15, count: 12, range: 44, type: 'aba_rapid_fire', color: '#fde047', icon: 'slash' },
-          { slot: 4, key: '4', id: 'zasshu', name: 'ZASSHU! (Phản Đòn Enkidu)', shortName: 'ZASSHU!', desc: 'Gọi địch là "Tạp Chủng!" — Phản đòn 2.5s: kẻ nào đánh trúng lập tức bị xích Enkidu trói & đâm xuyên!', cooldown: 7.5, energyCost: 18, damage: 165, range: 42, type: 'aba_zasshu_counter', color: '#fde047', icon: 'shield' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Xiềng Xích Babylon (M1)', shortName: 'Xích (M1)', desc: 'Mở cổng không gian bắn xích vàng đâm xuyên liên hoàn 4 đòn (tầm trung).', cooldown: 0.30, energyCost: 0, damage: 42, range: 12.5, type: 'aba_chain_m1', color: '#facc15', icon: 'sword' },
-          { slot: 6, key: '6', id: 'royal_volley', name: 'Vương Khố Khai Mở', shortName: 'Vương Khố', desc: 'Giải phóng 20 Bảo Khí đồng loạt cùng sóng chấn động hoàng kim.', cooldown: 12.5, energyCost: 38, damage: 18, count: 20, range: 50, type: 'aba_gates_barrage', color: '#facc15', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 1,
-        id: 'kings_throne',
-        name: 'Pathetic Mongrels... (King\'s Throne)',
-        badge: 'KING\'S THRONE (+25%)',
-        powerMult: 1.25,
-        speedMult: 1.15,
-        auraColor: '#ef4444',
-        skills: [
-          { slot: 1, key: '1', id: 'gates_37', name: 'Gates of Babylon (37 Cổng!)', shortName: '37 Gates!', desc: 'Mở đồng loạt 37 Cổng Babylon rợp trời xả bão Bảo Khí đa dạng truy đuổi!', cooldown: 5.8, energyCost: 22, damage: 13, count: 37, range: 54, type: 'aba_gates_barrage', color: '#fde047', icon: 'barrage' },
-          { slot: 2, key: '2', id: 'enuma_elish_aba', name: 'ENUMA ELISH! (Khai Thiên Lập Địa)', shortName: 'Enuma Elish', desc: 'Bay lên trời xoay 3 tầng kiếm Ea tụ cầu đỏ rồi bắn tia xé rách không gian!', cooldown: 9.5, energyCost: 34, damage: 320, range: 64, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'beam' },
-          { slot: 3, key: '3', id: 'heavens_throne', name: 'Heaven\'s Throne (Vimana Oanh Tạc)', shortName: 'Vimana Bay', desc: 'Cưỡi ngai vàng Vimana bay lướt trên không thả mưa kiếm Babylon xuống mặt đất!', cooldown: 7.5, energyCost: 24, damage: 210, range: 56, type: 'aba_heavens_throne', color: '#facc15', icon: 'teleport' },
-          { slot: 4, key: '4', id: 'enkidu_aba', name: 'Enkidu: Chains of Heaven', shortName: 'Xiềng Enkidu', desc: 'Trói chặt mục tiêu bất chấp đỡ đòn bằng xích thần vàng và đâm xuyên 8 ngọn giáo!', cooldown: 6.8, energyCost: 20, damage: 175, range: 44, type: 'aba_enkidu_pierce', color: '#fde047', icon: 'gravity' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Thiên Xích Enkidu (M1)', shortName: 'Xích (M1)', desc: 'Mở cổng không gian phóng xích Enkidu vàng-đỏ siêu tốc liên hoàn 4 đòn!', cooldown: 0.27, energyCost: 0, damage: 46, range: 14.0, type: 'aba_chain_m1', color: '#ef4444', icon: 'sword' },
-          { slot: 6, key: '6', id: 'enuma_full_aba', name: 'CHUNG CỰC ENUMA ELISH — CHỐNG THẾ GIỚI!', shortName: 'Ea Tối Thượng', desc: 'Toàn lực Anti-World Enuma Elish thiêu rụi toàn bộ đấu trường!', cooldown: 14.5, energyCost: 44, damage: 380, range: 68, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'ultimate' }
-        ]
-      }
-    ]
-  },
-
-  // ==========================================================
-  // 5. SUNG JIN-WOO — 3 FORMS (Arc Kiến → Shadow Monarch → Shadow Monarch Mũ Giáp!)
+  // 1. SUNG JIN-WOO — 3 FORMS (Arc Kiến → Shadow Monarch → Shadow Monarch Mũ Giáp!)
   // ==========================================================
   jinwoo: {
     id: 'jinwoo',
@@ -522,44 +89,162 @@ window.AnimeArena.CHARACTERS = {
   },
 
   // ==========================================================
-  // 6. SABER — ARTORIA PENDRAGON (FATE/GRAND ORDER)
+  // 2. GILGAMESH — FATE / ANIME BATTLE ARENA (ABA)
+  //    Base (Pinpoint Shot, Exterminate, Rapid Fire, ZASSHU Counter)
+  //    -> [F] Awakening: "Pathetic Mongrels..." (37 Gates, Enuma Elish, Heaven's Throne, Enkidu)
+  //    + Passive: HP <= 30% -> Bất Tử 10s & Tất Sát (-9999)!
   // ==========================================================
-  saber: {
-    id: 'saber',
-    name: 'Saber (Artoria)',
-    title: 'Vua Hiệp Sĩ Anh Quốc',
+  gilgamesh: {
+    id: 'gilgamesh',
+    name: 'Gilgamesh',
+    title: 'Vua Anh Hùng (ABA Awakening + HP≤30% Bất Tử 10s!)',
     series: 'Fate/Grand Order',
-    seriesTag: 'FATE/GRAND ORDER',
-    themeColor: '#2563eb',
-    accentColor: '#facc15',
+    seriesTag: 'FATE / ABA',
+    themeColor: '#eab308',
+    accentColor: '#ef4444',
     glowColor: '#fde047',
+    passive: 'gilgamesh_immortal_oneshot',
     stats: {
-      maxHp: 1240,
+      maxHp: 1200,
       maxEnergy: 100,
-      speed: 13.0,
-      jumpForce: 14.8,
+      speed: 13.5,
+      jumpForce: 15.0,
       baseDamage: 42,
-      defense: 0.16
+      defense: 0.14
     },
-    description: 'Anh Linh Saber sở hữu Thánh Kiếm Excalibur bất diệt, kết giới Avalon và Bảo Khí quang trụ hủy thiên diệt địa.',
+    description: 'Giáp vàng Babylon chuẩn ABA. Base: Pinpoint Shot, Exterminate, Rapid Fire, ZASSHU! Nhấn [F] (50 EN) thức tỉnh "Pathetic Mongrels..." (37 Gates, Enuma Elish bay trời, Heaven\'s Throne Vimana, Enkidu). HP ≤ 30%: BẤT TỬ 10s & TẤT SÁT!',
     onlineModelHints: {
       githubRepo: null,
-      keywords: ['saber', 'artoria', 'fate'],
-      sketchfabSearch: 'https://sketchfab.com/search?q=artoria+pendragon+saber&type=models&features=downloadable'
+      keywords: ['gilgamesh', 'fate'],
+      sketchfabSearch: 'https://sketchfab.com/search?q=gilgamesh+fate+glb&type=models&features=downloadable'
     },
-    skills: [
-      { slot: 1, key: '1', id: 'strike_air', name: 'Phong Vương Kết Giới', shortName: 'Phong Vương', desc: 'Giải phóng cơn lốc gió nén từ Invisible Air hất tung kẻ thù.', cooldown: 5.4, energyCost: 18, damage: 125, range: 32, type: 'wind_wave', color: '#7dd3fc', icon: 'wind' },
-      { slot: 2, key: '2', id: 'mana_burst', name: 'Ma Lực Bộc Phát', shortName: 'Ma Lực Xung', desc: 'Bùng nổ ma lực lao tới chém ngang phá giáp kèm vụ nổ hoàng kim.', cooldown: 5.8, energyCost: 20, damage: 145, range: 22, type: 'dash_cleave', color: '#3b82f6', icon: 'slash' },
-      { slot: 3, key: '3', id: 'golden_crescent', name: 'Kiếm Khí Hoàng Kim', shortName: 'Kiếm Khí', desc: 'Phóng ra 3 vầng kiếm khí thánh quang hình trăng khuyết sắc bén.', cooldown: 4.8, energyCost: 16, damage: 50, count: 3, range: 38, type: 'sword_waves', color: '#facc15', icon: 'barrage' },
-      { slot: 4, key: '4', id: 'avalon', name: 'Avalon — Thánh Địa', shortName: 'Avalon', desc: 'Dựng kết giới thánh quang hồi 150 HP, miễn nhiễm 2.6s và đẩy lùi kẻ địch.', cooldown: 11.0, energyCost: 25, damage: 75, range: 13, type: 'heal_barrier', color: '#fde047', icon: 'shield' },
-      { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Thánh Kiếm Liên Trảm', shortName: 'Đánh (M1)', desc: 'Chuỗi 4 đường kiếm Excalibur uy lực (phím 5 hoặc Chuột Trái).', cooldown: 0.34, energyCost: 0, damage: 42, range: 5.4, type: 'melee', color: '#fbbf24', icon: 'sword' },
-      { slot: 6, key: '6', id: 'excalibur_np', name: 'EXCALIBUR! — Bảo Khí Tối Thượng', shortName: 'EXCALIBUR', desc: 'Vung Thánh Kiếm giải phóng cột ánh sáng vàng khổng lồ thiêu rụi chiến trường.', cooldown: 15, energyCost: 44, damage: 290, range: 56, type: 'ultimate_excalibur', color: '#fef08a', icon: 'ultimate' }
+    forms: [
+      {
+        level: 0,
+        id: 'base',
+        name: 'Gilgamesh (Vua Anh Hùng)',
+        badge: 'KING OF HEROES',
+        powerMult: 1.0,
+        speedMult: 1.0,
+        auraColor: '#facc15',
+        skills: [
+          { slot: 1, key: '1', id: 'pinpoint_shot', name: 'Pinpoint Shot (16 Cổng Babylon)', shortName: 'Pinpoint 16', desc: 'Mở 16 Cổng Gate of Babylon sau lưng bắn mưa kiếm vàng chuẩn xác!', cooldown: 5.2, energyCost: 18, damage: 16, count: 16, range: 48, type: 'aba_gates_barrage', color: '#facc15', icon: 'barrage' },
+          { slot: 2, key: '2', id: 'exterminate', name: 'Exterminate (Vòm Pháo Nổ)', shortName: 'Exterminate', desc: 'Mở vòng vòm cổng Babylon phía trước oanh tạc hàng loạt vụ nổ phá giáp!', cooldown: 6.5, energyCost: 22, damage: 155, range: 30, type: 'aba_exterminate', color: '#f97316', icon: 'domain' },
+          { slot: 3, key: '3', id: 'rapid_fire', name: 'Rapid Fire (6 Cổng Xoay)', shortName: 'Rapid Fire', desc: 'Triệu hồi 6 cổng Babylon xoay liên tục quanh người xả kiếm không ngừng!', cooldown: 6.0, energyCost: 20, damage: 15, count: 12, range: 44, type: 'aba_rapid_fire', color: '#fde047', icon: 'slash' },
+          { slot: 4, key: '4', id: 'zasshu', name: 'ZASSHU! (Phản Đòn Enkidu)', shortName: 'ZASSHU!', desc: 'Gọi địch là "Tạp Chủng!" — Phản đòn 2.5s: kẻ nào đánh trúng lập tức bị xích Enkidu trói & đâm xuyên!', cooldown: 7.5, energyCost: 18, damage: 165, range: 42, type: 'aba_zasshu_counter', color: '#fde047', icon: 'shield' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Xiềng Xích Babylon (M1)', shortName: 'Xích (M1)', desc: 'Mở cổng không gian bắn xích vàng đâm xuyên liên hoàn 4 đòn (tầm trung).', cooldown: 0.30, energyCost: 0, damage: 42, range: 12.5, type: 'aba_chain_m1', color: '#facc15', icon: 'sword' },
+          { slot: 6, key: '5', id: 'royal_volley', name: 'Vương Khố Khai Mở', shortName: 'Vương Khố', desc: 'Giải phóng 20 Bảo Khí đồng loạt cùng sóng chấn động hoàng kim.', cooldown: 12.5, energyCost: 38, damage: 18, count: 20, range: 50, type: 'aba_gates_barrage', color: '#facc15', icon: 'ultimate' }
+        ]
+      },
+      {
+        level: 1,
+        id: 'kings_throne',
+        name: 'Pathetic Mongrels... (King\'s Throne)',
+        badge: 'KING\'S THRONE (+25%)',
+        powerMult: 1.25,
+        speedMult: 1.15,
+        auraColor: '#ef4444',
+        skills: [
+          { slot: 1, key: '1', id: 'gates_37', name: 'Gates of Babylon (37 Cổng!)', shortName: '37 Gates!', desc: 'Mở đồng loạt 37 Cổng Babylon rợp trời xả bão Bảo Khí đa dạng truy đuổi!', cooldown: 5.8, energyCost: 22, damage: 13, count: 37, range: 54, type: 'aba_gates_barrage', color: '#fde047', icon: 'barrage' },
+          { slot: 2, key: '2', id: 'enuma_elish_aba', name: 'ENUMA ELISH! (Khai Thiên Lập Địa)', shortName: 'Enuma Elish', desc: 'Bay lên trời xoay 3 tầng kiếm Ea tụ cầu đỏ rồi bắn tia xé rách không gian!', cooldown: 9.5, energyCost: 34, damage: 320, range: 64, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'beam' },
+          { slot: 3, key: '3', id: 'heavens_throne', name: 'Heaven\'s Throne (Vimana Oanh Tạc)', shortName: 'Vimana Bay', desc: 'Cưỡi ngai vàng Vimana bay lướt trên không thả mưa kiếm Babylon xuống mặt đất!', cooldown: 7.5, energyCost: 24, damage: 210, range: 56, type: 'aba_heavens_throne', color: '#facc15', icon: 'teleport' },
+          { slot: 4, key: '4', id: 'enkidu_aba', name: 'Enkidu: Chains of Heaven', shortName: 'Xiềng Enkidu', desc: 'Trói chặt mục tiêu bất chấp đỡ đòn bằng xích thần vàng và đâm xuyên 8 ngọn giáo!', cooldown: 6.8, energyCost: 20, damage: 175, range: 44, type: 'aba_enkidu_pierce', color: '#fde047', icon: 'gravity' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Thiên Xích Enkidu (M1)', shortName: 'Xích (M1)', desc: 'Mở cổng không gian phóng xích Enkidu vàng-đỏ siêu tốc liên hoàn 4 đòn!', cooldown: 0.27, energyCost: 0, damage: 46, range: 14.0, type: 'aba_chain_m1', color: '#ef4444', icon: 'sword' },
+          { slot: 6, key: '5', id: 'enuma_full_aba', name: 'CHUNG CỰC ENUMA ELISH — CHỐNG THẾ GIỚI!', shortName: 'Ea Tối Thượng', desc: 'Toàn lực Anti-World Enuma Elish thiêu rụi toàn bộ đấu trường!', cooldown: 14.5, energyCost: 44, damage: 380, range: 68, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'ultimate' }
+        ]
+      }
+    ]
+  },
+
+  // ==========================================================
+  // 3. KAIDO — KING OF THE BEASTS (ONE PIECE / ABA — 3 FORMS!)
+  //    Form 0: Tứ Hoàng Bách Thú (+50% scale)
+  //    Form 1: Thú Nhân Thanh Long Hybrid (xanh vảy rồng, +50% to hơn Form 1)
+  //    Form 2: Thanh Long Khổng Lồ (Boro Breath, Dragon Twister, Kaen Daiko!)
+  // ==========================================================
+  kaido: {
+    id: 'kaido',
+    name: 'Kaido',
+    title: 'Sinh Vật Mạnh Nhất Thế Giới — Tứ Hoàng Bách Thú',
+    series: 'One Piece',
+    seriesTag: 'ONE PIECE / ABA',
+    themeColor: '#0284c7',
+    accentColor: '#7c3aed',
+    glowColor: '#38bdf8',
+    stats: {
+      maxHp: 1380,
+      maxEnergy: 100,
+      speed: 13.6,
+      jumpForce: 15.2,
+      baseDamage: 48,
+      defense: 0.18
+    },
+    description: 'Tứ Hoàng Bách Thú Kaido — Sinh Vật Mạnh Nhất Thế Giới với 3 hình thái: Tứ Hoàng (+50% kích thước) → Thú Nhân Thanh Long Hybrid (xanh vảy rồng, +50% to hơn Form 1) → Thanh Long Khổng Lồ (Boro Breath, Dragon Twister, Hỏa Long Đại Cự)!',
+    onlineModelHints: {
+      githubRepo: null,
+      keywords: ['kaido', 'azure_dragon'],
+      sketchfabSearch: 'https://sketchfab.com/search?q=kaido&type=models&features=downloadable'
+    },
+    forms: [
+      {
+        level: 0,
+        id: 'base_yonko',
+        name: 'Tứ Hoàng Bách Thú',
+        badge: 'YONKO',
+        powerMult: 1.0,
+        speedMult: 1.0,
+        auraColor: '#7c3aed',
+        transformCost: 50,
+        skills: [
+          { slot: 1, key: '1', id: 'thunder_bagua', name: 'Thunder Bagua', shortName: 'Lôi Minh', desc: 'Lao tốc độ sấm sét vung chùy Hassaikai bọc Haki Bá Vương tím-đen đập bay đối thủ!', cooldown: 5.5, energyCost: 16, damage: 165, range: 28, type: 'kaido_thunder_bagua', color: '#9333ea', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'demolition_gust', name: 'Demolition Gust', shortName: 'Hoại Phong', desc: 'Vung chùy tạo những lưỡi gió sắc lẹm màu lục-ngọc cắt xé mặt đất từ xa!', cooldown: 4.8, energyCost: 14, damage: 135, range: 44, type: 'kaido_demolition_gust', color: '#10b981', icon: 'wind' },
+          { slot: 3, key: '3', id: 'bellowing_thunder', name: 'Bellowing Thunder', shortName: 'Lôi Gầm', desc: 'Đập chùy Hassaikai bùng nổ sét đỏ-tím làm nứt vỡ địa chấn xung quanh!', cooldown: 6.0, energyCost: 18, damage: 170, range: 20, type: 'kaido_bellowing_thunder', color: '#dc2626', icon: 'fist' },
+          { slot: 4, key: '4', id: 'conqueror_slam', name: "Conqueror's Haki", shortName: 'Bá Vương', desc: 'Giải phóng áp lực Haki Bá Vương đỏ-đen kèm cột sét giáng vỡ chiến trường!', cooldown: 7.5, energyCost: 20, damage: 155, range: 22, type: 'kaido_conqueror_slam', color: '#e11d48', icon: 'domain' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Hassaikai Smash', shortName: 'Chùy Đinh', desc: 'Chuỗi 4 đòn vung đại chùy Hassaikai bọc Haki Bá Vương uy lực khổng lồ!', cooldown: 0.38, energyCost: 0, damage: 64, range: 9.2, type: 'kaido_kanabo_m1', color: '#a855f7', icon: 'fist' },
+          { slot: 6, key: '5', id: 'ragnarok', name: 'KOSANZE RAGNARAKU!', shortName: 'RAGNAROK', desc: 'Nhảy vọt lên không rồi giáng đại chùy Haki Bá Vương đỏ-tím phá hủy cả mặt đất!', cooldown: 13.5, energyCost: 40, damage: 295, range: 32, type: 'kaido_ragnarok', color: '#dc2626', icon: 'ultimate' }
+        ]
+      },
+      {
+        level: 1,
+        id: 'hybrid_azure',
+        name: 'Thú Nhân Thanh Long (Hybrid)',
+        badge: 'HYBRID',
+        powerMult: 1.32,
+        speedMult: 1.18,
+        auraColor: '#0ea5e9',
+        transformCost: 50,
+        skills: [
+          { slot: 1, key: '1', id: 'death_destroyer', name: 'Death Destroyer Bagua', shortName: 'Diệt Thế', desc: 'Siêu tốc độ dạng Hybrid tung cú Lôi Minh Bát Quái Diệt Thế bọc sét đỏ-đen hủy diệt!', cooldown: 5.5, energyCost: 18, damage: 215, range: 34, type: 'kaido_death_destroyer', color: '#dc2626', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'hybrid_boro_breath', name: 'Hybrid Boro Breath', shortName: 'Nhiệt Tức', desc: 'Khạc luồng Nhiệt Tức Hỏa Long rực cháy thiêu rụi mọi thứ trên đường thẳng!', cooldown: 6.2, energyCost: 20, damage: 195, range: 46, type: 'kaido_hybrid_boro_breath', color: '#f97316', icon: 'beam' },
+          { slot: 3, key: '3', id: 'roaring_ragnarok', name: 'Roaring Ragnarok', shortName: 'Cuồng Lôi', desc: 'Xoáy chùy Hassaikai cùng sét tím-đỏ giáng đòn Cuồng Lôi phá giáp toàn diện!', cooldown: 7.0, energyCost: 22, damage: 235, range: 28, type: 'kaido_roaring_ragnarok', color: '#7c3aed', icon: 'fist' },
+          { slot: 4, key: '4', id: 'dragon_twister_demolition', name: 'Dragon Twister', shortName: 'Long Quyển', desc: 'Xoáy thân tạo cơn lốc Thanh Long xanh-trắng cuốn tung đối thủ kèm lưỡi gió sắc!', cooldown: 8.0, energyCost: 22, damage: 205, range: 26, type: 'kaido_dragon_twister_demolition', color: '#0ea5e9', icon: 'wind' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Hybrid Hassaikai', shortName: 'Chùy Bá Vương', desc: 'Chuỗi 4 đòn Hassaikai dạng Hybrid tầm đánh xa & bùng sét Haki Bá Vương!', cooldown: 0.36, energyCost: 0, damage: 78, range: 11.2, type: 'kaido_kanabo_m1', color: '#0ea5e9', icon: 'fist' },
+          { slot: 6, key: '5', id: 'conqueror_sky_split', name: 'SKY-SPLITTING BAGUA!', shortName: 'XÉ TRỜI', desc: 'Đòn Haki Bá Vương tối thượng chẻ đôi bầu trời với cột sét đỏ-đen khổng lồ!', cooldown: 14.0, energyCost: 42, damage: 345, range: 40, type: 'kaido_conqueror_sky_split', color: '#ef4444', icon: 'ultimate' }
+        ]
+      },
+      {
+        level: 2,
+        id: 'azure_dragon',
+        name: 'Thanh Long Khổng Lồ',
+        badge: 'THANH LONG',
+        powerMult: 1.65,
+        speedMult: 1.24,
+        auraColor: '#38bdf8',
+        skills: [
+          { slot: 1, key: '1', id: 'dragon_boro_breath', name: 'BORO BREATH!', shortName: 'Long Tức', desc: 'Thanh Long tụ hỏa cầu rồi phun đại pháo nhiệt tức Boro Breath thiêu cháy cả đấu trường!', cooldown: 5.8, energyCost: 20, damage: 245, range: 58, type: 'kaido_dragon_boro_breath', color: '#f97316', icon: 'beam' },
+          { slot: 2, key: '2', id: 'dragon_twister', name: 'DRAGON TWISTER!', shortName: 'Tam Long Quyển', desc: 'Triệu hồi 3 cơn đại lốc xoáy Thanh Long quét ngang bầu trời hất tung mọi đối thủ!', cooldown: 7.5, energyCost: 24, damage: 240, range: 38, type: 'kaido_dragon_twister', color: '#38bdf8', icon: 'wind' },
+          { slot: 3, key: '3', id: 'kaifu_barrage', name: 'KAIFU — Wind Scythes', shortName: 'Bão Liềm', desc: 'Phóng loạt lưỡi liềm gió Kaifu xanh ngọc cắt xé không khí với tốc độ siêu thanh!', cooldown: 5.2, energyCost: 18, damage: 215, range: 54, type: 'kaido_kaifu_barrage', color: '#10b981', icon: 'slash' },
+          { slot: 4, key: '4', id: 'flame_clouds_crash', name: 'Dragon Meteor Coil', shortName: 'Thiên Long', desc: 'Cưỡi Diễm Vân lao xuống như thiên thạch Thanh Long tạo vụ nổ chấn động cực đại!', cooldown: 7.0, energyCost: 22, damage: 260, range: 38, type: 'kaido_flame_clouds_crash', color: '#fb923c', icon: 'dragon' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Long Trảo & Cuồng Vĩ', shortName: 'Long Trảo', desc: 'Cào vuốt Thanh Long & quất đuôi rồng khổng lồ càn quét tầm xa 4 đòn liên hoàn!', cooldown: 0.42, energyCost: 0, damage: 92, range: 14.5, type: 'kaido_dragon_bite_m1', color: '#38bdf8', icon: 'dragon' },
+          { slot: 6, key: '5', id: 'flame_bagua', name: 'KAEN DAIKO — FLAME DRAGON!!', shortName: 'HỎA LONG', desc: 'Hóa Hỏa Long Đại Cự khổng lồ bao phủ biển lửa dung nham thiêu rụi toàn bộ chiến trường!', cooldown: 15.0, energyCost: 45, damage: 410, range: 56, type: 'kaido_flame_bagua', color: '#ea580c', icon: 'ultimate' }
+        ]
+      }
     ]
   }
 };
 
 window.AnimeArena.getFighterFormData = function (charId, formIndex = 0) {
-  const cfg = window.AnimeArena.CHARACTERS[charId] || window.AnimeArena.CHARACTERS.goku;
+  const cfg = window.AnimeArena.CHARACTERS[charId] || window.AnimeArena.CHARACTERS.jinwoo;
   if (cfg.forms && cfg.forms.length > 0) {
     const idx = Math.max(0, Math.min(cfg.forms.length - 1, formIndex || 0));
     return cfg.forms[idx];

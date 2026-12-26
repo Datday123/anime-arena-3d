@@ -63,10 +63,10 @@ class AnimeArenaGame {
     this.inMatch = false;
     this.matchOver = false;
     this.mode = 'solo'; // 'solo' | 'online'
-    this.selectedP1Char = 'goku';
-    this.selectedP2Char = 'naruto';
+    this.selectedP1Char = 'jinwoo';
+    this.selectedP2Char = 'gilgamesh';
     this.selectedArena = 'final_valley';
-    this.remoteChar = 'naruto';
+    this.remoteChar = 'gilgamesh';
     this.localReady = false;
     this.remoteReady = false;
 
@@ -620,6 +620,16 @@ class AnimeArenaGame {
           coolRim.color.setHex(0xa78bfa);
           coolRim.intensity = 1.35;
           warmRim.intensity = 0.72;
+        } else if (charId === 'kaido') {
+          // Heroic Yonko bust framing for 1.5x Kaido (roaring face, wild hair, curved horns & feathered mantle)
+          visual.root.rotation.set(0, -0.16, 0);
+          cam.position.set(0.08, 3.38, 3.85);
+          cam.lookAt(0, 3.12, 0);
+          hemi.intensity = 0.72;
+          keyLight.intensity = 1.18;
+          coolRim.color.setHex(0x38bdf8);
+          coolRim.intensity = 1.25;
+          warmRim.intensity = 0.78;
         } else if (charId === 'dummy') {
           visual.root.rotation.set(0, -0.18, 0);
           cam.position.set(0, 2.22, 3.05);
@@ -659,6 +669,10 @@ class AnimeArenaGame {
           grad.addColorStop(0.0, '#8b5cf6');
           grad.addColorStop(0.44, '#2e1065');
           grad.addColorStop(1.0, '#09071a');
+        } else if (charId === 'kaido') {
+          grad.addColorStop(0.0, '#0284c7');
+          grad.addColorStop(0.45, '#1e1b4b');
+          grad.addColorStop(1.0, '#070b16');
         } else {
           grad.addColorStop(0.0, accent);
           grad.addColorStop(0.42, '#16213c');
@@ -792,6 +806,15 @@ class AnimeArenaGame {
         mf.gilFaceImagesReady
       );
     }
+    if (charId === 'kaido') {
+      return !!(
+        ex &&
+        ex.kaidoObjRefs &&
+        ex.kaidoObjRefs.headObj &&
+        ex.kaidoObjRefs.f1Torso &&
+        ex.kaidoObjRefs.hatsHead
+      );
+    }
     return true;
   }
 
@@ -877,6 +900,10 @@ class AnimeArenaGame {
       if (typeof window.AnimeArena.modelFactory.applyFormVisual === 'function') {
         window.AnimeArena.modelFactory.applyFormVisual(visual, 0);
       }
+      if (sp.charId === 'kaido') {
+        // Preview stage ONLY: keep Kaido towering visibly over other fighters while horns stay inside top UI frame
+        visual.root.scale.setScalar(1.22);
+      }
       if (visual && typeof visual.setFaceExpression === 'function') {
         visual.setFaceExpression('idle');
       }
@@ -937,6 +964,9 @@ class AnimeArenaGame {
     for (let i = 0; i < this.previewFighters.length; i++) {
       const pf = this.previewFighters[i];
       if (pf.visual) {
+        if (pf.charId === 'kaido' && pf.visual.root.scale.x !== 1.22) {
+          pf.visual.root.scale.setScalar(1.22);
+        }
         window.AnimeArena.modelFactory.animateFighter(pf.visual, pf.fighterDummy, dt, t);
         pf.visual.root.rotation.y = pf.baseYaw + Math.sin(t * 0.75 + i * 1.8) * 0.07;
       }
@@ -970,7 +1000,7 @@ class AnimeArenaGame {
     const isDummy = charId === 'dummy';
     const cfg = isDummy
       ? { id: 'dummy', name: 'Người Rơm Tập Luyện', seriesTag: 'TRAINING DUMMY', stats: { maxHp: 5000, maxEnergy: 100, speed: 0, jumpForce: 0, baseDamage: 0, defense: 0 }, skills: [] }
-      : (window.AnimeArena.CHARACTERS[charId] || window.AnimeArena.CHARACTERS.goku);
+      : (window.AnimeArena.CHARACTERS[charId] || window.AnimeArena.CHARACTERS.jinwoo);
     const visual = window.AnimeArena.modelFactory.createFighterVisual(charId, false, null);
     visual.root.position.copy(spawnPos);
     visual.root.rotation.y = yaw;
@@ -1427,7 +1457,7 @@ class AnimeArenaGame {
     fighter.energy = Math.max(0, fighter.energy - DASH_COST);
     fighter.charging = false;
     fighter.blocking = false;
-    fighter.dashCooldown = 0.45;
+    fighter.dashCooldown = 0.04;
     fighter.dashTimer = 0.18;
     fighter.invulnerable = Math.max(fighter.invulnerable || 0, 0.14);
     if (!fighter.dashDir) fighter.dashDir = new THREE.Vector3(0, 0, 1);
@@ -1547,7 +1577,7 @@ class AnimeArenaGame {
 
     if (f.hp > 0) {
       f.energy = Math.min(f.maxEnergy, f.energy + dt * 5.8);
-      // ULTRA GOKU BODY STRAIN DEBUFF: -2% Max HP per second!
+      // Active form HP drain debuff (if configured)
       if (!f.isDummy && !this.matchOver) {
         const curForm = window.AnimeArena.getFighterFormData(f.charId, f.formIndex);
         if (curForm.hpDrainPercent && curForm.hpDrainPercent > 0) {
@@ -1601,8 +1631,8 @@ class AnimeArenaGame {
       f.jumpsLeft = 2;
     }
 
-    // Keep inside Arena boundary circle
-    const maxR = this.arena.radius - 2.0;
+    // Keep inside Arena boundary circle (extra margin for Giant Azure Dragon's coiled body)
+    const maxR = this.arena.radius - ((f.charId === 'kaido' && f.formIndex === 2) ? 5.5 : 2.0);
     const distFromCenter = Math.hypot(f.pos.x, f.pos.z);
     if (distFromCenter > maxR) {
       const k = maxR / distFromCenter;
@@ -1700,6 +1730,50 @@ class AnimeArenaGame {
     const opp = this.remotePlayer;
     const mode = CAMERA_MODES[this.camModeIndex].id;
 
+    // Dynamic smart camera zoom for giant fighters (Kaido Base 1.5x / Hybrid 2.25x / Giant Dragon, Jin-Woo Form 2 1.5x)
+    let targetDist = 14.2;
+    let targetFreeDist = 14.8;
+    let targetHeightOff = 0.0;
+    let targetPitchScale = 7.0;
+    let targetLookYOff = 0.0;
+    let targetSideExtra = 0.0;
+    let targetOtsDist = 5.2;
+    let targetOtsRight = 1.45;
+
+    if (p.charId === 'kaido' && p.formIndex === 2) {
+      targetDist = 25.5;
+      targetFreeDist = 26.2;
+      targetHeightOff = 4.2;
+      targetPitchScale = 8.0;
+      targetLookYOff = 4.2;
+      targetSideExtra = 11.5;
+      targetOtsDist = 13.0;
+      targetOtsRight = 2.8;
+    } else if (p.charId === 'kaido' && p.formIndex === 1) {
+      targetDist = 18.8;
+      targetFreeDist = 19.6;
+      targetHeightOff = 1.8;
+      targetPitchScale = 7.2;
+      targetLookYOff = 1.4;
+      targetSideExtra = 4.8;
+      targetOtsDist = 7.6;
+      targetOtsRight = 2.0;
+    } else if ((p.charId === 'kaido' && p.formIndex === 0) || (p.charId === 'jinwoo' && p.formIndex === 2)) {
+      targetDist = 16.5;
+      targetFreeDist = 17.2;
+      targetHeightOff = 0.8;
+      targetPitchScale = 7.0;
+      targetLookYOff = 0.7;
+      targetSideExtra = 2.4;
+      targetOtsDist = 6.2;
+      targetOtsRight = 1.7;
+    }
+
+    const camEase = Math.min(1, dt * 6);
+    if (this._camLookYOff === undefined) this._camLookYOff = targetLookYOff;
+    this._camLookYOff += (targetLookYOff - this._camLookYOff) * camEase;
+    const lookYOff = this._camLookYOff;
+
     const desiredPos = new THREE.Vector3();
     const lookTarget = new THREE.Vector3();
 
@@ -1707,8 +1781,8 @@ class AnimeArenaGame {
       // Classic Anime Arena Fighter Lock-On Camera behind player looking toward opponent + mouse offset!
       const toOpp = new THREE.Vector3().subVectors(opp.pos, p.pos);
       const baseYaw = Math.atan2(toOpp.x, toOpp.z) + this.camOffsetYaw;
-      const dist = 14.2;
-      const height = 4.4 + this.camPitch * 7.0;
+      const dist = targetDist;
+      const height = 4.4 + targetHeightOff + this.camPitch * targetPitchScale;
       desiredPos.set(
         p.pos.x - Math.sin(baseYaw) * dist,
         p.pos.y + height,
@@ -1716,7 +1790,7 @@ class AnimeArenaGame {
       );
       lookTarget.set(
         p.pos.x * 0.55 + opp.pos.x * 0.45,
-        p.pos.y * 0.6 + opp.pos.y * 0.4 + 1.8,
+        p.pos.y * 0.6 + opp.pos.y * 0.4 + 1.8 + lookYOff,
         p.pos.z * 0.55 + opp.pos.z * 0.45
       );
     } else if (mode === 'side_25d' && opp) {
@@ -1727,35 +1801,39 @@ class AnimeArenaGame {
       const perp = new THREE.Vector3(-diff.z, 0, diff.x);
       if (perp.lengthSq() < 0.01) perp.set(1, 0, 0);
       perp.normalize();
-      const camDist = Math.min(34, sep * 0.95 + 8);
-      desiredPos.set(mid.x + perp.x * camDist, mid.y + 7.2 + this.camPitch * 4, mid.z + perp.z * camDist);
-      lookTarget.set(mid.x, mid.y + 2.2, mid.z);
+      const camDist = Math.min(44, sep * 0.95 + 8 + targetSideExtra);
+      desiredPos.set(
+        mid.x + perp.x * camDist,
+        mid.y + 7.2 + targetHeightOff + this.camPitch * 4,
+        mid.z + perp.z * camDist
+      );
+      lookTarget.set(mid.x, mid.y + 2.2 + lookYOff, mid.z);
     } else if (mode === 'close_ots') {
       // Intense Over-the-Shoulder / Action Close-Up
       const yaw = this.camYaw;
       const rightX = Math.cos(yaw);
       const rightZ = -Math.sin(yaw);
       desiredPos.set(
-        p.pos.x - Math.sin(yaw) * 5.2 + rightX * 1.45,
-        p.pos.y + 3.1 + this.camPitch * 2.2,
-        p.pos.z - Math.cos(yaw) * 5.2 + rightZ * 1.45
+        p.pos.x - Math.sin(yaw) * targetOtsDist + rightX * targetOtsRight,
+        p.pos.y + 3.1 + targetHeightOff + this.camPitch * 2.2,
+        p.pos.z - Math.cos(yaw) * targetOtsDist + rightZ * targetOtsRight
       );
       lookTarget.set(
         p.pos.x + Math.sin(yaw) * 14,
-        p.pos.y + 2.5 - this.camPitch * 3.5,
+        p.pos.y + 2.5 + lookYOff - this.camPitch * 3.5,
         p.pos.z + Math.cos(yaw) * 14
       );
     } else {
-      // Free Orbit 360 TPS Camera controlled freely by Mouse + Arrow keys / Q-E
-      const dist = 14.8;
+      // Free Orbit 360 TPS Camera controlled freely by Mouse + Arrow keys
+      const dist = targetFreeDist;
       const horiz = Math.cos(this.camPitch) * dist;
-      const vert = Math.sin(this.camPitch) * dist + 2.4;
+      const vert = Math.sin(this.camPitch) * dist + 2.4 + targetHeightOff;
       desiredPos.set(
         p.pos.x - Math.sin(this.camYaw) * horiz,
         p.pos.y + vert,
         p.pos.z - Math.cos(this.camYaw) * horiz
       );
-      lookTarget.set(p.pos.x, p.pos.y + 1.9, p.pos.z);
+      lookTarget.set(p.pos.x, p.pos.y + 1.9 + lookYOff, p.pos.z);
     }
 
     // Clamp above floor slightly so glass/water floor always looks clean
@@ -1826,7 +1904,8 @@ class AnimeArenaGame {
 
     this.net.on('message', (msg) => {
       if (msg.type === 'lobby') {
-        this.remoteChar = msg.charId || 'naruto';
+        const incomingChar = msg.charId || 'gilgamesh';
+        this.remoteChar = window.AnimeArena.CHARACTERS[incomingChar] ? incomingChar : 'gilgamesh';
         if (this.net.role === 'guest' && msg.arenaId) {
           this.selectedArena = msg.arenaId;
           this.arena.build(msg.arenaId);
@@ -2238,17 +2317,13 @@ class AnimeArenaGame {
       comboEl.classList.add('hidden');
     }
 
-    // Gilgamesh Immortal / Ultra Goku Strain live HUD badges
+    // Gilgamesh Immortal live HUD badges
     const p1Series = document.getElementById('p1-series');
     const p2Series = document.getElementById('p2-series');
     if (p1.gilgameshImmortalTimer > 0) {
       p1Series.textContent = `BẤT TỬ & TẤT SÁT: ${p1.gilgameshImmortalTimer.toFixed(1)}s`;
       p1Series.style.background = 'rgba(239,68,68,0.85)';
       p1Series.style.color = '#fef08a';
-    } else if (p1.charId === 'goku' && p1.formIndex === 5) {
-      p1Series.textContent = 'ULTRA (NÉ 50% | -2% HP/s)';
-      p1Series.style.background = 'rgba(56,189,248,0.38)';
-      p1Series.style.color = '#f8fafc';
     } else {
       p1Series.style.background = '';
       p1Series.style.color = '';
@@ -2401,12 +2476,12 @@ class AnimeArenaGame {
 
   updatePreviewInfoCards() {
     this.ensureBasePortraits();
-    const p1Cfg = window.AnimeArena.CHARACTERS[this.selectedP1Char] || window.AnimeArena.CHARACTERS.goku;
+    const p1Cfg = window.AnimeArena.CHARACTERS[this.selectedP1Char] || window.AnimeArena.CHARACTERS.jinwoo;
     const isTraining = this.selectedMenuMode === 'training';
     const p2Id = isTraining ? 'dummy' : this.selectedP2Char;
     const p2Cfg = isTraining
       ? { id: 'dummy', name: 'Người Rơm Tập Luyện', seriesTag: 'TRAINING DUMMY', stats: { maxHp: 5000, baseDamage: 0, speed: 0 } }
-      : (window.AnimeArena.CHARACTERS[p2Id] || window.AnimeArena.CHARACTERS.naruto);
+      : (window.AnimeArena.CHARACTERS[p2Id] || window.AnimeArena.CHARACTERS.gilgamesh);
 
     const fillCard = (prefix, cfg, charId, baseTagText) => {
       const img = document.getElementById(`preview-${prefix}-img`);
@@ -2493,10 +2568,11 @@ class AnimeArenaGame {
     this.renderArenaGrid();
     this.syncOptionsUI();
 
-    // Guaranteed fallback refresh once initial OBJ & face assets settle
+    // Guaranteed fallback refresh once initial OBJ/GLB & face assets settle
     const kickObjPortraits = () => {
       this.enqueuePortraitRefresh('jinwoo');
       this.enqueuePortraitRefresh('gilgamesh');
+      this.enqueuePortraitRefresh('kaido');
     };
     if (window.AnimeArena.modelFactory && typeof window.AnimeArena.modelFactory.whenAssetsReady === 'function') {
       window.AnimeArena.modelFactory.whenAssetsReady().then(() => {
