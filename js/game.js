@@ -1,10 +1,10 @@
 // ============================================================
 // ANIME MULTIVERSE CLASH 3D — Core Game Engine, Camera & Controls
 // Controls:
-//  - WASD: Move relative to camera | Space: Jump | Shift/F: Block
-//  - 1, 2, 3, 4: Character Skills | 5 or Left Click (M1): Basic Attack
-//  - 6: Ultimate / Awakening Skill | Click on-screen skill icons anytime!
-//  - Mouse + Arrow Keys / Q,E: Rotate Camera | R: Switch Camera Mode
+//  - WASD: Move relative to camera | Q: Dash (5 EN) | Space: Jump | Shift: Block
+//  - 1, 2, 3, 4: Character Skills | 5: Ultimate | Left Click (M1): Basic Attack
+//  - F (50 EN): Transform / Awaken | Hold G: Charge Ki | Click on-screen skill wheel anytime!
+//  - Mouse + Arrow Keys: Rotate Camera | R: Switch Camera Mode | L: Lock Mouse 360°
 // ============================================================
 window.AnimeArena = window.AnimeArena || {};
 
@@ -16,6 +16,7 @@ const CAMERA_MODES = [
 ];
 
 const LOADING_TIPS = [
+  'Nhấn [Q] (tốn 5 EN) để Lướt Nhanh (Dash) né đòn hoặc áp sát đối thủ chớp nhoáng!',
   'Giữ [G] hoặc tâm Vòng Chiêu để Vận Công hồi năng lượng siêu tốc (+36/giây) và bùng hào quang!',
   'Khi đủ 50 Năng Lượng, Quả Cầu Nộ [F] ở góc phải sẽ phát sáng rực rỡ — bấm ngay để Biến Hình!',
   'Nhấn [R] bất kỳ lúc nào để chuyển giữa 4 góc quay điện ảnh (Khóa Mục Tiêu, 360°, 2.5D, Cận Cảnh).',
@@ -109,7 +110,9 @@ class AnimeArenaGame {
     this.activePickSlot = 'p1';
     this.selectedMenuMode = 'solo';
     this.basePortraits = {};
-    this._refreshedObjPortraits = new Set();
+    this._portraitRefreshQueue = new Set();
+    this._portraitRefreshTimer = null;
+    this._isDrainingPortraitQueue = false;
     this._isSnapshottingPortrait = false;
     this.previewFighters = [];
     this.previewSwapFlashes = [];
@@ -535,7 +538,7 @@ class AnimeArenaGame {
 
   generateBasePortraits(charIds, hydratedVisualsMap) {
     const ids = charIds || Object.keys(window.AnimeArena.CHARACTERS).concat(['dummy']);
-    const size = 256;
+    const size = 320;
     const rt = new THREE.WebGLRenderTarget(size, size, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -600,18 +603,39 @@ class AnimeArenaGame {
         }
 
         visual.root.position.set(0, 0, 0);
-        visual.root.rotation.set(0, charId === 'dummy' ? -0.18 : -0.22, 0);
-        miniScene.add(visual.root);
+        // Reset default studio lighting per fighter
+        hemi.intensity = 0.65;
+        keyLight.intensity = 1.05;
+        coolRim.color.setHex(0x38bdf8);
+        coolRim.intensity = 0.78;
+        warmRim.intensity = 0.68;
 
-        if (charId === 'dummy') {
+        if (charId === 'jinwoo') {
+          // Heroic Solo Leveling bust framing for spiky ha.obj hair + sharp face_f1_idle.jpg + coat collar
+          visual.root.rotation.set(0, -0.15, 0);
+          cam.position.set(0.06, 2.26, 2.58);
+          cam.lookAt(0, 2.12, 0);
+          hemi.intensity = 0.72;
+          keyLight.intensity = 1.22;
+          coolRim.color.setHex(0xa78bfa);
+          coolRim.intensity = 1.35;
+          warmRim.intensity = 0.72;
+        } else if (charId === 'dummy') {
+          visual.root.rotation.set(0, -0.18, 0);
           cam.position.set(0, 2.22, 3.05);
           cam.lookAt(0, 2.08, 0);
         } else {
+          visual.root.rotation.set(0, -0.22, 0);
           cam.position.set(0, 2.38, 2.52);
           cam.lookAt(0, 2.24, 0);
         }
+
+        miniScene.add(visual.root);
         cam.updateMatrixWorld();
 
+        // Warm-up render pass guarantees GPU texture uploads before final crisp readback
+        this.renderer.clear(true, true, true);
+        this.renderer.render(miniScene, cam);
         this.renderer.clear(true, true, true);
         this.renderer.render(miniScene, cam);
         this.renderer.readRenderTargetPixels(rt, 0, 0, size, size, pixels);
@@ -630,10 +654,16 @@ class AnimeArenaGame {
         // Composite over sleek Sparking! ZERO character-accented radial backdrop
         const ch = window.AnimeArena.CHARACTERS[charId];
         const accent = (ch && ch.themeColor) ? ch.themeColor : '#4ade80';
-        const grad = finalCtx.createRadialGradient(size * 0.5, size * 0.36, 12, size * 0.5, size * 0.52, size * 0.72);
-        grad.addColorStop(0.0, accent);
-        grad.addColorStop(0.42, '#16213c');
-        grad.addColorStop(1.0, '#070b16');
+        const grad = finalCtx.createRadialGradient(size * 0.5, size * 0.36, 14, size * 0.5, size * 0.52, size * 0.74);
+        if (charId === 'jinwoo') {
+          grad.addColorStop(0.0, '#8b5cf6');
+          grad.addColorStop(0.44, '#2e1065');
+          grad.addColorStop(1.0, '#09071a');
+        } else {
+          grad.addColorStop(0.0, accent);
+          grad.addColorStop(0.42, '#16213c');
+          grad.addColorStop(1.0, '#070b16');
+        }
         finalCtx.clearRect(0, 0, size, size);
         finalCtx.fillStyle = grad;
         finalCtx.fillRect(0, 0, size, size);
@@ -688,16 +718,109 @@ class AnimeArenaGame {
     }
   }
 
+  enqueuePortraitRefresh(charId) {
+    if (!charId) return;
+    this._portraitRefreshQueue.add(charId);
+    if (this._portraitRefreshTimer) clearTimeout(this._portraitRefreshTimer);
+    this._portraitRefreshTimer = setTimeout(() => {
+      this._portraitRefreshTimer = null;
+      this.drainPortraitRefreshQueue();
+    }, 120);
+  }
+
+  async drainPortraitRefreshQueue() {
+    if (this._isDrainingPortraitQueue) return;
+    this._isDrainingPortraitQueue = true;
+    try {
+      while (this._portraitRefreshQueue.size > 0) {
+        const nextChar = this._portraitRefreshQueue.values().next().value;
+        this._portraitRefreshQueue.delete(nextChar);
+        await this.refreshBasePortraitAsync(nextChar);
+      }
+    } finally {
+      this._isDrainingPortraitQueue = false;
+      if (this._portraitRefreshQueue.size > 0 && !this._portraitRefreshTimer) {
+        this._portraitRefreshTimer = setTimeout(() => {
+          this._portraitRefreshTimer = null;
+          this.drainPortraitRefreshQueue();
+        }, 120);
+      }
+    }
+  }
+
+  areVisualTexturesReady(root) {
+    let allReady = true;
+    if (!root || typeof root.traverse !== 'function') return true;
+    root.traverse((obj) => {
+      if (!allReady || !obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (m && m.map && m.map.image) {
+          const img = m.map.image;
+          if ('complete' in img && (!img.complete || img.naturalWidth <= 0)) {
+            allReady = false;
+            return;
+          }
+        }
+      }
+    });
+    return allReady;
+  }
+
+  isPortraitVisualHydrated(charId, visual) {
+    const mf = window.AnimeArena.modelFactory;
+    const ex = visual && visual.extra;
+    if (charId === 'jinwoo') {
+      return !!(
+        ex &&
+        ex.sjObjRefs &&
+        ex.sjObjRefs.hairObj &&
+        ex.sjObjRefs.headObj &&
+        ex.sjObjRefs.f1Torso &&
+        mf &&
+        mf.sjFaceImagesReady
+      );
+    }
+    if (charId === 'gilgamesh') {
+      return !!(
+        ex &&
+        ex.gilObjRefs &&
+        ex.gilObjRefs.hair &&
+        (ex.gilObjRefs.headObj || ex.gilObjRefs.head) &&
+        mf &&
+        mf.gilFaceImagesReady
+      );
+    }
+    return true;
+  }
+
   async refreshBasePortraitAsync(charId) {
-    if (!charId || this._isSnapshottingPortrait) return;
+    if (!charId) return;
     this._isSnapshottingPortrait = true;
     try {
-      const visual = window.AnimeArena.modelFactory.createFighterVisual(charId, false, null);
-      if (typeof window.AnimeArena.modelFactory.whenAssetsReady === 'function') {
-        await window.AnimeArena.modelFactory.whenAssetsReady();
+      const mf = window.AnimeArena.modelFactory;
+      const visual = mf.createFighterVisual(charId, false, null);
+
+      // Poll up to 25 times (~50ms apart, max ~1.25s) until ALL OBJ meshes + face images + diffuse PNGs finish loading
+      for (let attempt = 0; attempt < 25; attempt++) {
+        if (typeof mf.whenAssetsReady === 'function') {
+          await mf.whenAssetsReady();
+        }
+        if (this.isPortraitVisualHydrated(charId, visual) && this.areVisualTexturesReady(visual.root)) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      // Allow async Promise.all .then() attachment & diffuse PNG uploads to complete cleanly
-      await new Promise((resolve) => setTimeout(resolve, 60));
+
+      if (typeof mf.applyFormVisual === 'function') {
+        mf.applyFormVisual(visual, 0);
+      }
+      if (visual && typeof visual.setFaceExpression === 'function') {
+        visual.setFaceExpression('idle');
+      }
+
       this.generateBasePortraits([charId], { [charId]: visual });
       this.applyPortraitToDOM(charId);
     } catch (err) {
@@ -872,6 +995,9 @@ class AnimeArenaGame {
       gilgameshPassiveUsed: false,
       gilgameshImmortalTimer: 0,
       cooldowns: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+      dashCooldown: 0,
+      dashTimer: 0,
+      dashDir: new THREE.Vector3(0, 0, 1),
       onGround: true,
       jumpsLeft: 2,
       blocking: false,
@@ -1140,6 +1266,8 @@ class AnimeArenaGame {
       else if (code === 'Digit5' || code === 'Numpad5') this.useLocalSkill(6);
       else if (code === 'KeyF') {
         this.combat.transformFighter(this.localPlayer, false);
+      } else if (code === 'KeyQ' && !e.repeat) {
+        this.tryDash(this.localPlayer);
       } else if (code === 'KeyR') {
         this.cycleCameraMode();
       } else if (code === 'Space') {
@@ -1266,6 +1394,55 @@ class AnimeArenaGame {
     }
   }
 
+  tryDash(fighter) {
+    if (!fighter || !this.inMatch || this.matchOver || fighter.hp <= 0 || fighter.stunTimer > 0) return;
+    if ((fighter.dashCooldown || 0) > 0) return;
+
+    const DASH_COST = 5;
+    if (fighter.energy < DASH_COST) {
+      this.showToast('Không đủ 5 Năng Lượng để Dash [Q]!', '#f87171');
+      return;
+    }
+
+    // Compute horizontal dash direction: camera-relative WASD if held, otherwise fighter's facing direction
+    let inF = 0, inR = 0;
+    if (this.keys['KeyW']) inF += 1;
+    if (this.keys['KeyS']) inF -= 1;
+    if (this.keys['KeyD']) inR += 1;
+    if (this.keys['KeyA']) inR -= 1;
+
+    const dashDir = new THREE.Vector3();
+    if (inF !== 0 || inR !== 0) {
+      const camFwd = new THREE.Vector3();
+      this.camera.getWorldDirection(camFwd);
+      camFwd.y = 0;
+      if (camFwd.lengthSq() < 0.001) camFwd.set(0, 0, -1);
+      camFwd.normalize();
+      const camRight = new THREE.Vector3().crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).normalize();
+      dashDir.addScaledVector(camFwd, inF).addScaledVector(camRight, inR).normalize();
+    } else {
+      dashDir.set(Math.sin(fighter.yaw), 0, Math.cos(fighter.yaw)).normalize();
+    }
+
+    fighter.energy = Math.max(0, fighter.energy - DASH_COST);
+    fighter.charging = false;
+    fighter.blocking = false;
+    fighter.dashCooldown = 0.45;
+    fighter.dashTimer = 0.18;
+    fighter.invulnerable = Math.max(fighter.invulnerable || 0, 0.14);
+    if (!fighter.dashDir) fighter.dashDir = new THREE.Vector3(0, 0, 1);
+    fighter.dashDir.copy(dashDir);
+    fighter.yaw = Math.atan2(dashDir.x, dashDir.z);
+    fighter.anim = 'dash';
+    fighter.animTimer = Math.max(fighter.animTimer || 0, 0.18);
+
+    if (this.combat && typeof this.combat.spawnDashVFX === 'function') {
+      this.combat.spawnDashVFX(fighter, dashDir);
+    }
+    this.addShake(0.12);
+    this.updateHUD(0, 0);
+  }
+
   // ============================================================
   // PHYSICS, PLAYER MOVEMENT & CAMERA UPDATE
   // ============================================================
@@ -1273,9 +1450,9 @@ class AnimeArenaGame {
     const p = this.localPlayer;
     if (!p || p.hp <= 0) return;
 
-    // Keyboard camera rotation (Arrow keys or Q/E)
+    // Keyboard camera rotation (Arrow keys or E; KeyQ is dedicated to Dash)
     const keyRotSpeed = 2.25;
-    if (this.keys['ArrowLeft'] || this.keys['KeyQ']) this.rotateCameraBy(-keyRotSpeed * dt, 0);
+    if (this.keys['ArrowLeft']) this.rotateCameraBy(-keyRotSpeed * dt, 0);
     if (this.keys['ArrowRight'] || this.keys['KeyE']) this.rotateCameraBy(keyRotSpeed * dt, 0);
     if (this.keys['ArrowUp']) this.rotateCameraBy(0, -1.4 * dt);
     if (this.keys['ArrowDown']) this.rotateCameraBy(0, 1.4 * dt);
@@ -1347,6 +1524,7 @@ class AnimeArenaGame {
     f.animTimer = Math.max(0, f.animTimer - dt);
     f.invulnerable = Math.max(0, f.invulnerable - dt);
     f.buffTimer = Math.max(0, f.buffTimer - dt);
+    f.dashCooldown = Math.max(0, (f.dashCooldown || 0) - dt);
     if (f.gilgameshImmortalTimer > 0) {
       f.gilgameshImmortalTimer = Math.max(0, f.gilgameshImmortalTimer - dt);
     }
@@ -1402,6 +1580,13 @@ class AnimeArenaGame {
     // Apply velocity & gravity
     f.vel.y -= 36 * dt;
     f.pos.addScaledVector(f.vel, dt);
+
+    // Apply crisp [Q] Dash burst
+    if ((f.dashTimer || 0) > 0 && f.dashDir) {
+      const dashSpd = 34 * (0.45 + 0.55 * (f.dashTimer / 0.18));
+      f.pos.addScaledVector(f.dashDir, dashSpd * dt);
+      f.dashTimer = Math.max(0, f.dashTimer - dt);
+    }
 
     // Horizontal friction / damping
     const damp = Math.pow(0.06, dt);
@@ -2295,21 +2480,31 @@ class AnimeArenaGame {
   }
 
   bindUI() {
+    // Register bulletproof serial portrait refresh listener BEFORE building initial grids
+    // so zero async 'anime-assets-ready' events (face-images, jinwoo OBJ, gilgamesh OBJ) are ever dropped!
+    window.addEventListener('anime-assets-ready', (e) => {
+      if (this._isSnapshottingPortrait) return;
+      const charId = (e && e.detail && e.detail.charId) ? e.detail.charId : null;
+      if (charId) this.enqueuePortraitRefresh(charId);
+    });
+
     this.renderCharacterGrids();
     this.updatePreviewInfoCards();
     this.renderArenaGrid();
     this.syncOptionsUI();
 
-    // Auto-refresh Base portraits once async Roblox Studio .obj/.mtl/.png accessories finish loading
-    window.addEventListener('anime-assets-ready', (e) => {
-      if (this._isSnapshottingPortrait) return;
-      const charId = (e && e.detail && e.detail.charId) ? e.detail.charId : 'gilgamesh';
-      if (this._refreshedObjPortraits.has(charId)) return;
-      this._refreshedObjPortraits.add(charId);
-      setTimeout(() => {
-        this.refreshBasePortraitAsync(charId);
-      }, 90);
-    });
+    // Guaranteed fallback refresh once initial OBJ & face assets settle
+    const kickObjPortraits = () => {
+      this.enqueuePortraitRefresh('jinwoo');
+      this.enqueuePortraitRefresh('gilgamesh');
+    };
+    if (window.AnimeArena.modelFactory && typeof window.AnimeArena.modelFactory.whenAssetsReady === 'function') {
+      window.AnimeArena.modelFactory.whenAssetsReady().then(() => {
+        setTimeout(kickObjPortraits, 150);
+      });
+    } else {
+      setTimeout(kickObjPortraits, 450);
+    }
 
     // AAA Title Screen Left Navigation
     const navPlay = document.getElementById('nav-play');

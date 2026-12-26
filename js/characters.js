@@ -439,12 +439,12 @@ window.AnimeArena.CHARACTERS = {
   },
 
   // ==========================================================
-  // 5. SUNG JIN-WOO — ABA WIKI (E Rank → Underdog → Necromancer → Ant Killer → Giant Killer → King → Shadow Monarch!)
+  // 5. SUNG JIN-WOO — 3 FORMS (Arc Kiến → Shadow Monarch → Shadow Monarch Mũ Giáp!)
   // ==========================================================
   jinwoo: {
     id: 'jinwoo',
     name: 'Sung Jin-Woo',
-    title: 'E Rank → Underdog → Necromancer → Ant Killer → Giant Killer → King → Shadow Monarch',
+    title: 'Arc Kiến → Shadow Monarch → Chúa Tể Bóng Tối (Mũ Giáp)',
     series: 'Solo Leveling',
     seriesTag: 'SOLO LEVELING',
     themeColor: '#8b5cf6',
@@ -455,10 +455,10 @@ window.AnimeArena.CHARACTERS = {
       maxEnergy: 100,
       speed: 15.0,
       jumpForce: 15.8,
-      baseDamage: 38,
-      defense: 0.11
+      baseDamage: 42,
+      defense: 0.12
     },
-    description: 'Chuẩn Anime Battle Arena (ABA): Nội tại [F] Level Up hồi +175 HP & mở khóa trang phục/vũ khí mới qua 7 cấp: E Rank → Underdog → Necromancer → Ant Killer → Giant Killer → King → Shadow Monarch! Kèm 3 binh chủng bóng (Knight, Mage, Healer) + Tank, Beru, Igris!',
+    description: 'Chúa Tể Bóng Tối Sung Jin-Woo với 3 hình thái tối thượng: Arc Kiến (Ant Killer) → Shadow Monarch → Shadow Monarch (Mũ Giáp)! Sở hữu Không Gian Trảm (M1 tầm xa +200%), Lãnh Địa Quân Vương và Đại Quân Bóng Tối (Beru, Igris, 18 Bóng Binh)!',
     onlineModelHints: {
       githubRepo: null,
       keywords: ['jinwoo', 'sung_jin_woo', 'solo_leveling'],
@@ -467,121 +467,55 @@ window.AnimeArena.CHARACTERS = {
     forms: [
       {
         level: 0,
-        id: 'e_rank',
-        name: 'E Rank Hunter',
-        badge: 'E RANK',
+        id: 'ant_killer',
+        name: 'Arc Kiến (Ant Killer)',
+        badge: 'ARC KIẾN',
         powerMult: 1.0,
         speedMult: 1.0,
-        auraColor: '#60a5fa',
+        auraColor: '#7c3aed',
+        transformCost: 50,
         skills: [
-          { slot: 1, key: '1', id: 'dagger_slash', name: 'Dagger Slash', shortName: 'Dagger Slash', desc: 'Vung dao găm chém gọn đối thủ.', cooldown: 4.5, energyCost: 12, damage: 100, range: 11, type: 'sj_dagger_slash', color: '#94a3b8', icon: 'slash' },
-          { slot: 2, key: '2', id: 'dodge_roll', name: 'Dodge Roll', shortName: 'Dodge Roll', desc: 'Lộn né đòn, miễn nhiễm sát thương (i-frame) trong lúc lộn.', cooldown: 5.5, energyCost: 10, damage: 0, range: 11, type: 'sj_dodge_roll', color: '#38bdf8', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'weak_strike', name: 'Weak Strike', shortName: 'Weak Strike', desc: 'Lướt nhanh đâm thẳng phá giáp (Guard Break).', cooldown: 5.5, energyCost: 14, damage: 120, range: 16, type: 'sj_weak_strike', color: '#60a5fa', icon: 'dagger' },
-          { slot: 4, key: '4', id: 'hunters_desperation', name: "Hunter's Desperation", shortName: 'Desperation', desc: 'Lao tới vung dao chém mở combo phá giáp.', cooldown: 6.0, energyCost: 16, damage: 145, range: 18, type: 'sj_hunters_desperation', color: '#f87171', icon: 'slash' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Dao Găm Săn Quái', shortName: 'Đánh (M1)', desc: 'Combo dao găm nhanh.', cooldown: 0.28, energyCost: 0, damage: 34, range: 4.8, type: 'melee', color: '#94a3b8', icon: 'dagger' },
-          { slot: 6, key: '6', id: 'arise_starter', name: 'TRỖI DẬY! (Shadow Soldiers)', shortName: 'ARISE!', desc: 'Gọi 3 Bóng Tướng ngẫu nhiên (Knight / Mage / Healer).', cooldown: 14.0, energyCost: 38, damage: 90, range: 40, type: 'sj_army_small', color: '#8b5cf6', icon: 'clones' }
+          { slot: 1, key: '1', id: 'rulers_hand', name: "Ruler's Hand", shortName: "Ruler's Hand", desc: 'Niệm lực nhặt tảng đá bóng tối ném thẳng vào đối thủ.', cooldown: 4.0, energyCost: 12, damage: 105, range: 42, type: 'sj_rulers_hand', color: '#60a5fa', icon: 'orb' },
+          { slot: 2, key: '2', id: 'void_step', name: 'Void Step', shortName: 'Void Step', desc: 'Lướt tốc độ ánh sáng chém ngang để lại vụ nổ năng lượng bóng tối.', cooldown: 5.8, energyCost: 18, damage: 155, range: 26, type: 'sj_void_step', color: '#7c3aed', icon: 'teleport' },
+          { slot: 3, key: '3', id: 'summon_beru', name: 'Summon: Beru', shortName: 'Summon: Beru', desc: 'Triệu hồi Kiến Vương Beru chém liên hoàn 3 nhát (Guard Break cú cuối).', cooldown: 8.0, energyCost: 22, damage: 185, range: 32, type: 'sj_summon_beru', color: '#38bdf8', icon: 'clones' },
+          { slot: 4, key: '4', id: 'dark_claw', name: 'Dark Claw', shortName: 'Dark Claw', desc: 'Vung song đao Baruka & Knight Killer như vuốt quái chém phá giáp và đập xuống đất.', cooldown: 6.0, energyCost: 18, damage: 160, range: 20, type: 'sj_dark_claw', color: '#a855f7', icon: 'slash' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Không Gian Trảm', shortName: 'Trảm Tím', desc: 'Chém xé không gian tím thẫm liên hoàn 4 đòn (tầm đánh mở rộng +200%)!', cooldown: 0.34, energyCost: 0, damage: 58, range: 12.0, type: 'jinwoo_spatial_m1', color: '#7e22ce', icon: 'slash' },
+          { slot: 6, key: '5', id: 'arise_ant', name: 'TRỖI DẬY! (Beru & Igris)', shortName: 'ARISE!', desc: 'Gọi Song Tướng Beru + Igris cùng Kỵ Sĩ Bóng Tối càn quét đấu trường.', cooldown: 14.0, energyCost: 40, damage: 250, range: 44, type: 'ultimate_arise', color: '#8b5cf6', icon: 'ultimate' }
         ]
       },
       {
         level: 1,
-        id: 'underdog',
-        name: 'Underdog',
-        badge: 'UNDERDOG (+8%)',
-        powerMult: 1.08,
-        speedMult: 1.06,
-        auraColor: '#38bdf8',
+        id: 'shadow_monarch',
+        name: 'Shadow Monarch',
+        badge: 'MONARCH',
+        powerMult: 1.25,
+        speedMult: 1.18,
+        auraColor: '#a855f7',
+        transformCost: 50,
         skills: [
-          { slot: 1, key: '1', id: 'dagger_slash_u', name: 'Dagger Slash', shortName: 'Dagger Slash', desc: 'Vung Nanh Độc Kasaka chém sắc bén.', cooldown: 4.5, energyCost: 12, damage: 105, range: 12, type: 'sj_dagger_slash', color: '#38bdf8', icon: 'slash' },
-          { slot: 2, key: '2', id: 'dodge_roll_u', name: 'Dodge Roll', shortName: 'Dodge Roll', desc: 'Lộn né đòn với i-frame.', cooldown: 5.5, energyCost: 10, damage: 0, range: 12, type: 'sj_dodge_roll', color: '#38bdf8', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'assassins_step', name: "Assassin's Step", shortName: 'Assassin Step', desc: 'Biến mất xuất hiện sau lưng đối thủ đâm và đập xuống.', cooldown: 6.5, energyCost: 18, damage: 165, range: 34, type: 'sj_assassins_step', color: '#6366f1', icon: 'teleport' },
-          { slot: 4, key: '4', id: 'piercing_lunge', name: 'Piercing Lunge', shortName: 'Piercing Lunge', desc: 'Đâm xuyên phá giáp phía trước.', cooldown: 6.5, energyCost: 16, damage: 125, range: 18, type: 'sj_weak_strike', color: '#0ea5e9', icon: 'dagger' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: "Kasaka's Venom Fang", shortName: 'Đánh (M1)', desc: 'Combo Nanh Độc Kasaka.', cooldown: 0.27, energyCost: 0, damage: 36, range: 5.0, type: 'melee', color: '#38bdf8', icon: 'dagger' },
-          { slot: 6, key: '6', id: 'arise_underdog', name: 'TRỖI DẬY! (Shadow Soldiers)', shortName: 'ARISE!', desc: 'Gọi 3 Bóng Tướng ngẫu nhiên (Knight / Mage / Healer).', cooldown: 14.0, energyCost: 38, damage: 100, range: 40, type: 'sj_army_small', color: '#8b5cf6', icon: 'clones' }
+          { slot: 1, key: '1', id: 'rulers_authority', name: "Ruler's Authority", shortName: "Ruler's Auth", desc: 'Điều khiển 4 dao găm bóng tối bắn phá giáp theo hướng ngắm (tăng DMG trong Lãnh Địa).', cooldown: 6.0, energyCost: 18, damage: 220, count: 4, range: 46, type: 'sj_rulers_authority', color: '#38bdf8', icon: 'barrage' },
+          { slot: 2, key: '2', id: 'monarch_domain', name: "Monarch's Domain", shortName: 'Lãnh Địa', desc: 'Mở Lãnh Địa Quân Vương 10s: +15% DMG, +15% DEF & tăng tốc toàn đội bóng!', cooldown: 9.5, energyCost: 20, damage: 135, range: 22, type: 'sj_monarch_domain', color: '#7c3aed', icon: 'domain' },
+          { slot: 3, key: '3', id: 'summon_igris', name: 'Summon: Igris', shortName: 'Summon: Igris', desc: 'Triệu hồi Huyết Hồng Kỵ Sĩ Igris lao tới chém ngang đập bay đối thủ!', cooldown: 8.0, energyCost: 22, damage: 205, range: 32, type: 'sj_summon_igris', color: '#dc2626', icon: 'clones' },
+          { slot: 4, key: '4', id: 'eternal_darkness_slash', name: 'Eternal Darkness Slash', shortName: 'Eternal Slash', desc: 'Dồn bóng tối vào song đao Kamish Wrath tung nhát chém hủy diệt phá giáp.', cooldown: 7.2, energyCost: 22, damage: 220, range: 26, type: 'sj_eternal_slash', color: '#e11d48', icon: 'slash' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Không Gian Trảm', shortName: 'Trảm Tím', desc: 'Song đao Kamish Wrath chém xé không gian tím thẫm liên hoàn 4 đòn (+200% tầm)!', cooldown: 0.34, energyCost: 0, damage: 68, range: 12.6, type: 'jinwoo_spatial_m1', color: '#7e22ce', icon: 'slash' },
+          { slot: 6, key: '5', id: 'army_of_shadows', name: 'ARMY OF SHADOWS! (Đại Quân Bóng Tối)', shortName: 'ARMY (8)', desc: 'Triệu hồi 8 Bóng Binh tinh nhuệ (Knight / Mage / Healer) bao vây chiến trường!', cooldown: 14.0, energyCost: 42, damage: 95, count: 8, range: 48, type: 'sj_army_of_shadows', color: '#a855f7', icon: 'ultimate' }
         ]
       },
       {
         level: 2,
-        id: 'necromancer',
-        name: 'Necromancer',
-        badge: 'NECRO (+16%)',
-        powerMult: 1.16,
-        speedMult: 1.12,
-        auraColor: '#8b5cf6',
-        skills: [
-          { slot: 1, key: '1', id: 'rulers_hand', name: "Ruler's Hand", shortName: "Ruler's Hand", desc: 'Niệm lực nhặt tảng đá ném thẳng vào đối thủ.', cooldown: 4.0, energyCost: 12, damage: 95, range: 42, type: 'sj_rulers_hand', color: '#60a5fa', icon: 'orb' },
-          { slot: 2, key: '2', id: 'void_step', name: 'Void Step', shortName: 'Void Step', desc: 'Lao tối đa tốc độ chém ngang để lại vụ nổ năng lượng.', cooldown: 6.5, energyCost: 18, damage: 150, range: 26, type: 'sj_void_step', color: '#7c3aed', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'summon_tank', name: 'Summon: Tank', shortName: 'Summon: Tank', desc: 'Gọi Gấu Bóng Tank lao thẳng càn quét & đập bay (Guard Break).', cooldown: 8.5, energyCost: 22, damage: 160, range: 36, type: 'sj_summon_tank', color: '#a855f7', icon: 'clones' },
-          { slot: 4, key: '4', id: 'shadow_rain', name: 'Shadow Rain', shortName: 'Shadow Rain', desc: 'Gọi cơn mưa 5 dao găm bóng tối đâm xuyên phía trước.', cooldown: 7.0, energyCost: 20, damage: 135, range: 30, type: 'sj_shadow_rain', color: '#c084fc', icon: 'barrage' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: 'Kasaka & Knight Killer', shortName: 'Đánh (M1)', desc: 'Song đao ám sát tốc độ cao.', cooldown: 0.26, energyCost: 0, damage: 38, range: 5.0, type: 'melee', color: '#a855f7', icon: 'dagger' },
-          { slot: 6, key: '6', id: 'arise_necro', name: 'TRỖI DẬY! (Igris & Bóng Binh)', shortName: 'ARISE!', desc: 'Gọi đội hình Bóng Tướng vây đánh.', cooldown: 14.0, energyCost: 40, damage: 120, range: 44, type: 'sj_army_small', color: '#9333ea', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 3,
-        id: 'ant_killer',
-        name: 'Ant Killer (Jeju Island)',
-        badge: 'ANT KILLER (+24%)',
-        powerMult: 1.24,
-        speedMult: 1.18,
-        auraColor: '#38bdf8',
-        skills: [
-          { slot: 1, key: '1', id: 'rulers_hand_a', name: "Ruler's Hand", shortName: "Ruler's Hand", desc: 'Ném tảng đá niệm lực.', cooldown: 4.0, energyCost: 12, damage: 100, range: 42, type: 'sj_rulers_hand', color: '#60a5fa', icon: 'orb' },
-          { slot: 2, key: '2', id: 'void_step_a', name: 'Void Step', shortName: 'Void Step', desc: 'Lướt tốc độ ánh sáng chém năng lượng bóng tối.', cooldown: 6.0, energyCost: 18, damage: 155, range: 26, type: 'sj_void_step', color: '#38bdf8', icon: 'teleport' },
-          { slot: 3, key: '3', id: 'summon_beru', name: 'Summon: Beru', shortName: 'Summon: Beru', desc: 'Triệu hồi Kiến Vương Beru chém liên hoàn 3 nhát (Guard Break cú cuối).', cooldown: 8.0, energyCost: 22, damage: 180, range: 30, type: 'sj_summon_beru', color: '#38bdf8', icon: 'clones' },
-          { slot: 4, key: '4', id: 'dark_claw', name: 'Dark Claw', shortName: 'Dark Claw', desc: 'Vung dao như vuốt quái chém phá giáp và đập xuống đất.', cooldown: 6.0, energyCost: 18, damage: 155, range: 18, type: 'sj_dark_claw', color: '#a855f7', icon: 'slash' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: "Knight Killer & Baruka's Dagger", shortName: 'Đánh (M1)', desc: 'Song đao đỏ & băng trắng.', cooldown: 0.25, energyCost: 0, damage: 40, range: 5.1, type: 'melee', color: '#38bdf8', icon: 'dagger' },
-          { slot: 6, key: '6', id: 'arise_ant', name: 'TRỖI DẬY! (Beru & Igris)', shortName: 'ARISE!', desc: 'Gọi Song Tướng Beru + Igris cùng Kỵ Sĩ Bóng Tối.', cooldown: 14.0, energyCost: 40, damage: 240, range: 44, type: 'ultimate_arise', color: '#38bdf8', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 4,
-        id: 'giant_killer',
-        name: 'Giant Killer (Japan Crisis)',
-        badge: 'GIANT (+32%)',
-        powerMult: 1.32,
-        speedMult: 1.24,
-        auraColor: '#6366f1',
-        skills: [
-          { slot: 1, key: '1', id: 'rulers_authority', name: "Ruler's Authority", shortName: "Ruler's Auth", desc: 'Điều khiển 4 dao găm bóng tối bắn phá giáp (tăng DMG trong Lãnh Địa).', cooldown: 6.5, energyCost: 18, damage: 210, count: 4, range: 44, type: 'sj_rulers_authority', color: '#38bdf8', icon: 'barrage' },
-          { slot: 2, key: '2', id: 'monarch_domain', name: "Monarch's Domain", shortName: 'Lãnh Địa', desc: 'Mở Lãnh Địa 10s: +15% DMG, +15% giảm sát thương & tăng tốc khi đứng trong vùng!', cooldown: 10.0, energyCost: 20, damage: 120, range: 20, type: 'sj_monarch_domain', color: '#7c3aed', icon: 'domain' },
-          { slot: 3, key: '3', id: 'shadow_surge', name: 'Shadow Surge', shortName: 'Shadow Surge', desc: 'Phóng lính bóng đi ngầm dưới đất đánh úp sau lưng đối thủ.', cooldown: 8.5, energyCost: 20, damage: 145, range: 42, type: 'sj_shadow_surge', color: '#a855f7', icon: 'teleport' },
-          { slot: 4, key: '4', id: 'summon_igris', name: 'Summon: Igris', shortName: 'Summon: Igris', desc: 'Triệu hồi Huyết Hồng Kỵ Sĩ Igris lao tới chém ngang đập bay đối thủ!', cooldown: 8.5, energyCost: 22, damage: 195, range: 30, type: 'sj_summon_igris', color: '#dc2626', icon: 'clones' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: "Demon King's Daggers", shortName: 'Đánh (M1)', desc: 'Song đao Ma Vương sấm xanh.', cooldown: 0.24, energyCost: 0, damage: 42, range: 5.2, type: 'melee', color: '#60a5fa', icon: 'dagger' },
-          { slot: 6, key: '6', id: 'arise_giant', name: 'TRỖI DẬY! (Đại Quân)', shortName: 'ARISE!', desc: 'Gọi Beru, Igris & Kỵ Sĩ Bóng Tối bao vây.', cooldown: 14.0, energyCost: 42, damage: 270, range: 46, type: 'ultimate_arise', color: '#6366f1', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 5,
-        id: 'king',
-        name: 'King (Final Battle)',
-        badge: 'KING (+40%)',
-        powerMult: 1.40,
-        speedMult: 1.28,
+        id: 'shadow_monarch_helmet',
+        name: 'Shadow Monarch — Mũ Giáp',
+        badge: 'CHÚA TỂ',
+        powerMult: 1.50,
+        speedMult: 1.32,
         auraColor: '#c084fc',
         skills: [
-          { slot: 1, key: '1', id: 'rulers_authority_k', name: "Ruler's Authority", shortName: "Ruler's Auth", desc: 'Bắn 4 dao găm bóng tối phá giáp theo hướng ngắm.', cooldown: 6.0, energyCost: 18, damage: 225, count: 4, range: 46, type: 'sj_rulers_authority', color: '#38bdf8', icon: 'barrage' },
-          { slot: 2, key: '2', id: 'monarch_domain_k', name: "Monarch's Domain", shortName: 'Lãnh Địa', desc: 'Mở Lãnh Địa 10s (+15% DMG, +15% DEF, tốc độ).', cooldown: 9.5, energyCost: 20, damage: 135, range: 22, type: 'sj_monarch_domain', color: '#7c3aed', icon: 'domain' },
-          { slot: 3, key: '3', id: 'army_of_shadows', name: 'Army of Shadows', shortName: 'Army (8)', desc: 'Triệu hồi 8 Bóng Binh ngẫu nhiên (Knight / Mage bắn cầu lửa / Healer hồi máu)!', cooldown: 14.0, energyCost: 30, damage: 80, count: 8, range: 46, type: 'sj_army_of_shadows', color: '#a855f7', icon: 'clones' },
-          { slot: 4, key: '4', id: 'eternal_darkness_slash', name: 'Eternal Darkness Slash', shortName: 'Eternal Slash', desc: 'Dồn bóng tối vào Kamish Wrath tung nhát chém hủy diệt phá giáp.', cooldown: 7.5, energyCost: 22, damage: 215, range: 24, type: 'sj_eternal_slash', color: '#e11d48', icon: 'slash' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: "Kamish's Wrath", shortName: 'Đánh (M1)', desc: 'Song đao Răng Rồng Kamish đỏ rực.', cooldown: 0.23, energyCost: 0, damage: 44, range: 5.3, type: 'melee', color: '#e11d48', icon: 'dagger' },
-          { slot: 6, key: '6', id: 'reset_the_world_hint', name: 'RESET THE WORLD (Nhấn [F] đủ 50 EN!)', shortName: 'MONARCH', desc: 'Nhấn [F] để thức tỉnh Shadow Monarch hoặc gọi Đại Quân!', cooldown: 14.0, energyCost: 42, damage: 290, range: 48, type: 'ultimate_arise', color: '#c084fc', icon: 'ultimate' }
-        ]
-      },
-      {
-        level: 6,
-        id: 'shadow_monarch',
-        name: 'Shadow Monarch (Reset the World)',
-        badge: 'MONARCH (+55%)',
-        powerMult: 1.55,
-        speedMult: 1.36,
-        auraColor: '#a855f7',
-        skills: [
-          { slot: 1, key: '1', id: 'temporal_rift', name: 'Temporal Rift', shortName: 'Temporal Rift', desc: 'Tạo khe nứt thời không dịch chuyển tới Bóng Binh đang có trên sân (hoặc áp sát đối thủ).', cooldown: 6.5, energyCost: 14, damage: 80, range: 60, type: 'sj_temporal_rift', color: '#38bdf8', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'arise_18', name: 'Arise (18 Shadow Soldiers)', shortName: 'ARISE (18)', desc: 'Hô "ARISE!" triệu hồi 18 Bóng Binh (Knights, Mages, Healers) tràn ngập chiến trường!', cooldown: 16.0, energyCost: 34, damage: 72, count: 18, range: 52, type: 'sj_arise', color: '#a855f7', icon: 'clones' },
-          { slot: 3, key: '3', id: 'monarchs_wrath', name: "Monarch's Wrath", shortName: 'Wrath', desc: 'Vung tay phóng làn sóng năng lượng hắc ám dài phá giáp toàn đường thẳng.', cooldown: 6.0, energyCost: 20, damage: 175, range: 44, type: 'sj_monarch_wrath', color: '#9333ea', icon: 'beam' },
-          { slot: 4, key: '4', id: 'endless_eclipse', name: 'Endless Eclipse', shortName: 'Eclipse', desc: 'Tạo hố đen xoáy năng lượng hút chặt đối thủ rồi phát nổ dữ dội!', cooldown: 10.5, energyCost: 28, damage: 245, range: 38, type: 'sj_endless_eclipse', color: '#c084fc', icon: 'gravity' },
-          { slot: 5, key: '5 / M1', id: 'basic_attack', name: "Monarch's Kamish Wrath", shortName: 'Đánh (M1)', desc: 'Song đao Quân Vương Bóng Tối tối thượng.', cooldown: 0.22, energyCost: 0, damage: 46, range: 5.5, type: 'melee', color: '#a855f7', icon: 'dagger' },
-          { slot: 6, key: '6', id: 'eclipse_cataclysm', name: 'ENDLESS ECLIPSE EX!', shortName: 'ECLIPSE EX', desc: 'Bão hố đen hắc ám hút toàn sân & phát nổ cực đại!', cooldown: 14.0, energyCost: 44, damage: 320, range: 50, type: 'sj_endless_eclipse', color: '#7c3aed', icon: 'ultimate' }
+          { slot: 1, key: '1', id: 'temporal_rift', name: 'Temporal Rift', shortName: 'Temporal Rift', desc: 'Tạo khe nứt thời không dịch chuyển tới Bóng Binh hoặc áp sát đối thủ chém chớp nhoáng.', cooldown: 6.0, energyCost: 14, damage: 110, range: 60, type: 'sj_temporal_rift', color: '#38bdf8', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'arise_18', name: 'ARISE! (18 Shadow Soldiers)', shortName: 'ARISE (18)', desc: 'Hô "ARISE!" triệu hồi 18 Bóng Binh (Knights, Mages, Healers) tràn ngập chiến trường!', cooldown: 15.5, energyCost: 34, damage: 80, count: 18, range: 52, type: 'sj_arise', color: '#a855f7', icon: 'clones' },
+          { slot: 3, key: '3', id: 'monarchs_wrath', name: "Monarch's Wrath", shortName: 'Wrath', desc: 'Phóng làn sóng năng lượng hắc ám hủy diệt phá giáp toàn đường thẳng.', cooldown: 5.8, energyCost: 20, damage: 190, range: 46, type: 'sj_monarch_wrath', color: '#9333ea', icon: 'beam' },
+          { slot: 4, key: '4', id: 'endless_eclipse', name: 'Endless Eclipse', shortName: 'Eclipse', desc: 'Tạo hố đen xoáy năng lượng hút chặt đối thủ rồi phát nổ dữ dội!', cooldown: 10.0, energyCost: 28, damage: 260, range: 40, type: 'sj_endless_eclipse', color: '#c084fc', icon: 'gravity' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Không Gian Trảm', shortName: 'Trảm Tím', desc: 'Lưỡi đao Chúa Tể chém xé toạc không gian tím thẫm liên hoàn 4 đòn (+200% tầm)!', cooldown: 0.34, energyCost: 0, damage: 82, range: 13.2, type: 'jinwoo_spatial_m1', color: '#7e22ce', icon: 'slash' },
+          { slot: 6, key: '5', id: 'eclipse_cataclysm', name: 'ENDLESS ECLIPSE EX!', shortName: 'ECLIPSE EX', desc: 'Bão hố đen hắc ám hút toàn sân & phát nổ cực đại của Chúa Tể Bóng Tối!', cooldown: 14.0, energyCost: 44, damage: 340, range: 52, type: 'sj_endless_eclipse', color: '#c084fc', icon: 'ultimate' }
         ]
       }
     ]

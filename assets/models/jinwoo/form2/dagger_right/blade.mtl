@@ -1,0 +1,60 @@
+newmtl MeshessjwWeaponplane0051Mtl
+Material Color
+Ka 1 0.0986892 0.0986892
+Kd 1 0.0986892 0.0986892
+Ks 0.0901961 0.00890138 0.00890138 
+
+d 1
+
+Ns 0
+
+rbx_doublesided 1
+
+newmtl MeshessjwWeaponplane0011Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.249077 0.245727 0.25585 
+
+d 1
+
+Ns 255
+
+map_Ka MeshessjwWeaponplane0011_diff.png
+map_Kd MeshessjwWeaponplane0011_diff.png
+map_d MeshessjwWeaponplane0011_diff.png
+
+rbx_doublesided 1
+
+newmtl MeshessjwWeaponplane0041Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.249077 0.245727 0.25585 
+
+d 1
+
+Ns 255
+
+map_Ka MeshessjwWeaponplane0041_diff.png
+map_Kd MeshessjwWeaponplane0041_diff.png
+map_d MeshessjwWeaponplane0041_diff.png
+
+rbx_doublesided 1
+
+newmtl MeshessjwWeaponplane1Mtl
+Material Color
+Ka 0.373615 0.368591 0.383775
+Kd 0.373615 0.368591 0.383775
+Ks 0.0234425 0.0231273 0.02408 
+
+d 1
+
+Ns 0
+
+map_Ka MeshessjwWeaponplane1_diff.png
+map_Kd MeshessjwWeaponplane1_diff.png
+map_d MeshessjwWeaponplane1_diff.png
+
+rbx_doublesided 1
+

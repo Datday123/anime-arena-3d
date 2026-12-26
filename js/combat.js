@@ -895,7 +895,7 @@ class CombatEngine {
     if (!obj) return;
     this.scene.remove(obj);
     obj.traverse((child) => {
-      if (child.geometry) child.geometry.dispose();
+      if (child.geometry && !(child.geometry.userData && child.geometry.userData._shared)) child.geometry.dispose();
       if (child.material) {
         if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
         else child.material.dispose();
@@ -984,17 +984,30 @@ class CombatEngine {
     });
 
     fighter.invulnerable = Math.max(fighter.invulnerable, 1.0);
-    // ABA Wiki Passive: Jin-Woo "Level Up" heals +175 HP (~15%) on every stage evolution!
+    // Jin-Woo 3-Form Shadow Monarch Ascension (Form 0: Arc Kien -> Form 1: Shadow Monarch -> Form 2: Horned Helmet Monarch)
     let healNote = '';
-    if (fighter.charId === 'jinwoo' && fighter.hp < fighter.maxHp) {
-      const gained = Math.min(175, Math.round(fighter.maxHp - fighter.hp));
-      fighter.hp = Math.min(fighter.maxHp, fighter.hp + 175);
-      if (gained > 0) {
-        this.game.spawnDamagePopup(fighter.pos, `+${gained} HP (LEVEL UP!)`, '#4ade80');
-        healNote = ` • +${gained} HP`;
+    if (fighter.charId === 'jinwoo') {
+      if (fighter.hp < fighter.maxHp) {
+        const gained = Math.min(175, Math.round(fighter.maxHp - fighter.hp));
+        fighter.hp = Math.min(fighter.maxHp, fighter.hp + 175);
+        if (gained > 0) {
+          this.game.spawnDamagePopup(fighter.pos, `+${gained} HP (LEVEL UP!)`, '#4ade80');
+          healNote = ` • +${gained} HP`;
+        }
+      } else {
+        this.game.spawnDamagePopup(fighter.pos, nextIdx >= 2 ? 'SHADOW MONARCH MAX!' : 'ARISE — MONARCH!', '#c084fc');
       }
-    } else if (fighter.charId === 'jinwoo') {
-      this.game.spawnDamagePopup(fighter.pos, 'LEVEL UP!', '#a855f7');
+      if (nextIdx >= 1) {
+        this.activateAwakening(fighter, nextIdx >= 2 ? 22 : 16);
+        fighter.buffTimer = Math.max(fighter.buffTimer || 0, nextIdx >= 2 ? 12.0 : 8.0);
+        if (this.vfxPool) {
+          const jFoot = new THREE.Vector3(fighter.pos.x, Math.max(0.18, fighter.pos.y + 0.18), fighter.pos.z);
+          this.vfxPool.spawnShockwaveRing(jFoot, 0x6b21a8, nextIdx >= 2 ? 24 : 18, 0.72);
+          this.vfxPool.spawnShockwaveRing(jFoot.clone().add(new THREE.Vector3(0, 0.06, 0)), 0xc084fc, nextIdx >= 2 ? 17 : 12, 0.55);
+          this.vfxPool.spawnRadialSparks(fighter.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), '#7e22ce', 24, 1.25);
+          this.vfxPool.spawnRadialSparks(fighter.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), '#e9d5ff', 14, 1.1);
+        }
+      }
     }
     this.game.addShake(0.75);
     this.game.showSkillBanner(`${fighter.config.name}: ${form.name.toUpperCase()} (${form.badge})${healNote}!`, form.auraColor || '#fde047');
@@ -1192,7 +1205,7 @@ class CombatEngine {
 
     // Heavy / Special / Finisher / Ultimate ground Shockwave Ring + pooled foot-level Dust Burst
     const sType = skill.type || '';
-    const isLightBasic = (sType === 'melee' || sType === 'aba_chain_m1' || sType === 'sj_dodge_roll' || sType === 'sj_dagger_slash');
+    const isLightBasic = (sType === 'melee' || sType === 'aba_chain_m1' || sType === 'jinwoo_spatial_m1' || sType === 'sj_dodge_roll' || sType === 'sj_dagger_slash');
     if (!isLightBasic) {
       const isUlt = (
         slotIndex === 6 ||
@@ -1427,7 +1440,10 @@ class CombatEngine {
         this.spawnShadowArmy(attacker, target, skill.damage * dmgScale);
         this.game.addShake(0.85);
         break;
-      // --- ABA WIKI SUNG JIN-WOO FULL 7-STAGE KIT ---
+      // --- SUNG JIN-WOO 3-FORM KIT & +200% DEEP-VIOLET SPATIAL SLASH M1 ---
+      case 'jinwoo_spatial_m1':
+        this.doJinWooSpatialSlashM1(attacker, target, skill, fwd, dmgScale);
+        break;
       case 'sj_dagger_slash':
         this.doSjDaggerSlash(attacker, target, fwd, skill, dmgScale);
         break;
@@ -2153,6 +2169,31 @@ class CombatEngine {
         }
       }
     });
+  }
+
+  // Zero-allocation pooled [Q] Dash VFX (60 FPS safe)
+  spawnDashVFX(fighter, dashDir) {
+    if (!fighter) return;
+    const form = window.AnimeArena.getFighterFormData(fighter.charId, fighter.formIndex);
+    const col = (form && form.auraColor) || (fighter.config && fighter.config.themeColor) || '#38bdf8';
+    const dir = (dashDir && dashDir.lengthSq() > 0.0001)
+      ? dashDir.clone().normalize()
+      : new THREE.Vector3(Math.sin(fighter.yaw || 0), 0, Math.cos(fighter.yaw || 0));
+    const footPos = new THREE.Vector3(fighter.pos.x, fighter.pos.y + 0.15, fighter.pos.z);
+    const midPos = new THREE.Vector3(fighter.pos.x, fighter.pos.y + 1.55, fighter.pos.z);
+    const backDir = dir.clone().negate();
+
+    if (this.vfxPool) {
+      this.vfxPool.spawnDustBurst(footPos, 9, { spread: 0.9, speed: 8.5, scale: 0.85, duration: 0.42 });
+      this.vfxPool.spawnShockwaveRing(midPos, col, 4.4, 0.24, dir);
+      this.vfxPool.spawnHitSparks(midPos, backDir, col, 14, 0.82);
+      this.vfxPool.spawnRibbon(midPos, fighter.yaw, col, { radius: 1.95, duration: 0.16, tiltX: 0.08, tiltZ: 0.14, opacity: 0.88 });
+    }
+
+    if (window.AnimeArena && window.AnimeArena.sound) {
+      window.AnimeArena.sound.play('swing');
+      window.AnimeArena.sound.playTone(520, 170, 0.15, 'triangle', 0.24);
+    }
   }
 
   // =========================================================================
@@ -5680,6 +5721,344 @@ class CombatEngine {
       heavyKB: !!opts.heavyKB
     });
     this.enforceSummonCap(22);
+  }
+
+  // Cached procedural texture for Sung Jin-Woo's 3-layer Deep-Violet Spatial Rift Slash
+  _getSpatialSlashTexture() {
+    if (this._sjSpatialTex) return this._sjSpatialTex;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 128);
+    const img = ctx.createImageData(256, 128);
+    const d = img.data;
+    for (let y = 0; y < 128; y++) {
+      const v = y / 127; // 0 = inner trailing edge, 1 = outer razor cutting edge
+      const coreBand = Math.exp(-Math.pow((v - 0.84) / 0.10, 2));
+      const bodyBand = Math.pow(Math.sin(Math.min(1, v) * Math.PI), 0.65) * (0.25 + 0.75 * v);
+      for (let x = 0; x < 256; x++) {
+        const u = x / 255; // 0..1 across crescent arc tips
+        const arcEnv = Math.pow(Math.sin(u * Math.PI), 0.58);
+        // Subtle jagged spatial void streaks along arc
+        const ripple = 0.82 + 0.18 * Math.sin(u * 38 + v * 14) * Math.cos(u * 21 - v * 9);
+        const alpha = Math.min(1, (bodyBand * 0.84 + coreBand * 0.78) * arcEnv * ripple);
+        const hot = Math.min(1, 0.62 + coreBand * 0.38);
+        const idx = (y * 256 + x) * 4;
+        d[idx] = Math.round(255 * hot);
+        d[idx + 1] = Math.round(255 * (0.45 + coreBand * 0.55));
+        d[idx + 2] = 255;
+        d[idx + 3] = Math.round(alpha * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    // Paint crisp white-lavender razor edge & subtle void crack lines
+    ctx.strokeStyle = 'rgba(233, 213, 255, 0.92)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(14, 108);
+    ctx.quadraticCurveTo(128, 100, 242, 108);
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    this._sjSpatialTex = tex;
+    return tex;
+  }
+
+  // Cached unit curved tapered crescent geometry for Jin-Woo's Spatial Slash (zero per-swing allocation)
+  _getSpatialSlashGeometry() {
+    if (this._sjSpatialGeo) return this._sjSpatialGeo;
+    const segs = 24;
+    const arcSpan = Math.PI * 0.96;
+    const halfArc = arcSpan * 0.5;
+    const positions = new Float32Array((segs + 1) * 2 * 3);
+    const uvs = new Float32Array((segs + 1) * 2 * 2);
+    const indices = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const theta = -halfArc + t * arcSpan;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const rOut = 1.0;
+      const thickness = 0.035 + Math.pow(Math.sin(t * Math.PI), 0.78) * 0.46;
+      const rIn = Math.max(0.28, rOut - thickness);
+      const yCurve = Math.sin(t * Math.PI) * 0.06;
+
+      const vIdx = i * 2;
+      positions[vIdx * 3] = sinT * rIn;
+      positions[vIdx * 3 + 1] = 0;
+      positions[vIdx * 3 + 2] = cosT * rIn;
+      uvs[vIdx * 2] = t;
+      uvs[vIdx * 2 + 1] = 0;
+
+      positions[(vIdx + 1) * 3] = sinT * rOut;
+      positions[(vIdx + 1) * 3 + 1] = yCurve;
+      positions[(vIdx + 1) * 3 + 2] = cosT * rOut;
+      uvs[(vIdx + 1) * 2] = t;
+      uvs[(vIdx + 1) * 2 + 1] = 1;
+
+      if (i < segs) {
+        const a = vIdx, b = vIdx + 1, c = vIdx + 2, d = vIdx + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    geo.userData._shared = true;
+    this._sjSpatialGeo = geo;
+    return geo;
+  }
+
+  // Spawn a 3-Layer Deep-Violet Spatial Rift Crescent tearing across full ~12u reach + floating crack shards!
+  spawnSpatialRiftArc(origin, yaw, fwd, reach, opts = {}) {
+    const slashGeo = this._getSpatialSlashGeometry();
+    const slashTex = this._getSpatialSlashTexture();
+    const formIdx = opts.formIdx || 0;
+    const isFinisher = !!opts.isFinisher;
+    const tiltZ = opts.tiltZ !== undefined ? opts.tiltZ : 0.45;
+    const tiltX = opts.tiltX !== undefined ? opts.tiltX : 0.08;
+    const mirror = opts.mirror ? -1 : 1;
+    const baseWidth = opts.width || (isFinisher ? 5.6 : 4.4);
+    const duration = opts.duration || (isFinisher ? 0.36 : 0.28);
+
+    const riftGrp = new THREE.Group();
+    riftGrp.position.copy(origin);
+    riftGrp.rotation.set(tiltX, yaw, tiltZ, 'YXZ');
+
+    // Layer 1: Outer Deep Abyssal Indigo-Black Void Edge (#16052c)
+    const voidMat = new THREE.MeshBasicMaterial({
+      color: 0x16052c,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const voidMesh = new THREE.Mesh(slashGeo, voidMat);
+    voidMesh.scale.set(mirror * baseWidth * 1.12, 1.0, baseWidth * 0.72);
+    voidMesh.position.y = -0.04;
+
+    // Layer 2: Rich Saturated Deep Royal Violet-Purple Body (#6b21a8 / #7e22ce / #9333ea)
+    const violetHex = formIdx >= 2 ? 0x9333ea : (formIdx === 1 ? 0x7e22ce : 0x6b21a8);
+    const violetMat = new THREE.MeshBasicMaterial({
+      map: slashTex,
+      color: new THREE.Color(violetHex).multiplyScalar(1.55),
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const violetMesh = new THREE.Mesh(slashGeo, violetMat);
+    violetMesh.scale.set(mirror * baseWidth, 1.0, baseWidth * 0.65);
+
+    // Layer 3: Razor-Sharp Luminous Neon-Lavender Inner Cutting Core (#e9d5ff / #c084fc)
+    const coreMat = new THREE.MeshBasicMaterial({
+      map: slashTex,
+      color: new THREE.Color(formIdx >= 2 ? 0xf5d0fe : 0xe9d5ff).multiplyScalar(1.7),
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const coreMesh = new THREE.Mesh(slashGeo, coreMat);
+    coreMesh.scale.set(mirror * baseWidth * 0.92, 1.0, baseWidth * 0.56);
+    coreMesh.position.set(0, 0.03, 0.24);
+
+    riftGrp.add(voidMesh, violetMesh, coreMesh);
+    this.scene.add(riftGrp);
+
+    // Tear forward across the full ~12u extended spatial reach!
+    const travelDist = Math.max(6.0, reach - 1.4);
+    const startPos = origin.clone();
+    this.effects.push({
+      mesh: riftGrp,
+      life: duration,
+      maxLife: duration,
+      update: (e, dt) => {
+        const p = 1 - e.life / e.maxLife;
+        const ease = 1 - Math.pow(1 - p, 2.35);
+        riftGrp.position.copy(startPos).addScaledVector(fwd, travelDist * ease);
+        const expand = 0.72 + ease * (isFinisher ? 0.68 : 0.52);
+        riftGrp.scale.set(expand, 1.0, 0.85 + ease * 0.45);
+        const fade = p < 0.2 ? 1.0 : Math.pow(1 - (p - 0.2) / 0.8, 1.35);
+        voidMat.opacity = 0.94 * fade;
+        violetMat.opacity = 0.98 * fade;
+        coreMat.opacity = 0.98 * fade;
+      }
+    });
+
+    // Floating Dark-Violet Spatial Crack Shards lingering along the ~12u slash line!
+    if (!this._sjShardGeo) {
+      this._sjShardGeo = new THREE.OctahedronGeometry(0.24, 0);
+      this._sjShardGeo.scale(0.26, 3.2, 0.22);
+      this._sjShardGeo.userData._shared = true;
+    }
+    const shardCount = opts.shardCount || (isFinisher ? 10 : 7);
+    const shardGrp = new THREE.Group();
+    const shards = [];
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const darkShardMat = new THREE.MeshBasicMaterial({
+      color: 0x140426,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false
+    });
+    const glowShardMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(formIdx >= 2 ? 0xc084fc : 0x9333ea).multiplyScalar(1.6),
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    });
+
+    for (let i = 0; i < shardCount; i++) {
+      const frac = (i + 0.5) / shardCount;
+      const distOut = 2.0 + frac * (reach - 1.6);
+      const lat = ((i % 2 === 0 ? 1 : -1) * (0.4 + Math.sin(frac * Math.PI) * 2.4)) * mirror;
+      const vert = Math.sin(tiltZ) * lat * 0.65 + (Math.random() - 0.5) * 0.7;
+
+      const pair = new THREE.Group();
+      const sDark = new THREE.Mesh(this._sjShardGeo, darkShardMat);
+      const sGlow = new THREE.Mesh(this._sjShardGeo, glowShardMat);
+      sGlow.scale.set(1.55, 1.12, 1.55);
+      pair.add(sGlow, sDark);
+      pair.position.copy(origin)
+        .addScaledVector(fwd, distOut)
+        .addScaledVector(right, lat)
+        .add(new THREE.Vector3(0, vert, 0));
+      pair.rotation.set(
+        (Math.random() - 0.5) * 1.4,
+        yaw + (Math.random() - 0.5) * 1.2,
+        tiltZ + (Math.random() - 0.5) * 0.8
+      );
+      const sc = (0.65 + Math.random() * 0.75) * (isFinisher ? 1.2 : 1.0);
+      pair.scale.setScalar(sc);
+      shardGrp.add(pair);
+      shards.push({
+        mesh: pair,
+        basePos: pair.position.clone(),
+        baseScale: sc,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    this.scene.add(shardGrp);
+    this.effects.push({
+      mesh: shardGrp,
+      life: 0.36,
+      maxLife: 0.36,
+      update: (e, dt) => {
+        const p = 1 - e.life / e.maxLife;
+        const shrink = p > 0.62 ? Math.max(0.02, 1 - (p - 0.62) / 0.38) : 1.0;
+        darkShardMat.opacity = 0.95 * shrink;
+        glowShardMat.opacity = 0.92 * shrink;
+        for (let k = 0; k < shards.length; k++) {
+          const sh = shards[k];
+          sh.mesh.position.y = sh.basePos.y + Math.sin(p * 18 + sh.phase) * 0.12 + p * 0.45;
+          sh.mesh.rotation.y += dt * 4.2;
+          sh.mesh.scale.setScalar(sh.baseScale * shrink);
+        }
+      }
+    });
+  }
+
+  // NEW SUNG JIN-WOO M1: +200% EXTENDED DEEP-VIOLET SPATIAL SLASH (4-HIT ALTERNATING RIFT COMBO!)
+  doJinWooSpatialSlashM1(attacker, target, skill, fwd, dmgScale) {
+    attacker.comboStep = ((attacker.comboStep || 0) % 4) + 1;
+    const step = attacker.comboStep;
+    const isFinisher = step === 4;
+    const formIdx = attacker.formIndex || 0;
+
+    attacker.anim = 'attack';
+    attacker.animTimer = isFinisher ? 0.38 : 0.30;
+    attacker.vel.x += fwd.x * (isFinisher ? 10.5 : 5.8);
+    attacker.vel.z += fwd.z * (isFinisher ? 10.5 : 5.8);
+
+    window.AnimeArena.sound.play(isFinisher ? 'arise' : 'slash');
+
+    const reach = (skill.range || 12.2) + (isFinisher ? 1.8 : 0);
+    const origin = attacker.pos.clone().add(new THREE.Vector3(fwd.x * 1.15, 1.85, fwd.z * 1.15));
+    const trailCol = formIdx >= 2 ? '#c084fc' : (formIdx === 1 ? '#9333ea' : '#7e22ce');
+
+    // Close-range dark-violet dagger ribbon trail around Jin-Woo's arms
+    this.spawnLimbTrail(attacker, {
+      comboStep: step,
+      color: trailCol,
+      radius: isFinisher ? 3.1 : 2.45,
+      tiltZ: step === 1 ? 0.48 : (step === 2 ? -0.48 : (step === 3 ? 0.05 : 0.60)),
+      mirror: step === 2,
+      duration: 0.16,
+      isFinisher
+    });
+
+    // 4-Hit Alternating Deep-Violet Spatial Rift Crescents tearing across full ~12u reach!
+    if (step === 1) {
+      // Hit 1: Right-to-left diagonal spatial rift crescent
+      this.spawnSpatialRiftArc(origin, attacker.yaw, fwd, reach, {
+        tiltZ: 0.50, tiltX: 0.08, mirror: false, width: 4.5, formIdx
+      });
+    } else if (step === 2) {
+      // Hit 2: Left-to-right opposite diagonal spatial rift crescent
+      this.spawnSpatialRiftArc(origin, attacker.yaw, fwd, reach, {
+        tiltZ: -0.50, tiltX: 0.10, mirror: true, width: 4.6, formIdx
+      });
+    } else if (step === 3) {
+      // Hit 3: Wide razor horizontal void slash tearing forward
+      this.spawnSpatialRiftArc(origin, attacker.yaw, fwd, reach, {
+        tiltZ: 0.04, tiltX: 0.05, mirror: false, width: 5.4, formIdx
+      });
+    } else {
+      // Hit 4 (Finisher): MASSIVE CROSSED X-SHAPED DEEP-VIOLET DIMENSIONAL RIFT SLASH!
+      this.spawnSpatialRiftArc(origin, attacker.yaw, fwd, reach, {
+        tiltZ: 0.64, tiltX: 0.08, mirror: false, width: 5.8, duration: 0.36, isFinisher: true, formIdx, shardCount: 8
+      });
+      this.spawnSpatialRiftArc(origin, attacker.yaw, fwd, reach, {
+        tiltZ: -0.64, tiltX: 0.08, mirror: true, width: 5.8, duration: 0.36, isFinisher: true, formIdx, shardCount: 6
+      });
+      this.triggerHeavyAttackGroundVFX(attacker, 0x7e22ce, 1.2);
+      if (this.vfxPool) {
+        this.vfxPool.spawnShockwaveRing(
+          attacker.pos.clone().add(new THREE.Vector3(fwd.x * (reach * 0.55), 0.22, fwd.z * (reach * 0.55))),
+          0x9333ea,
+          10.5,
+          0.42
+        );
+      }
+    }
+
+    // +200% Extended Spatial Hitbox Check (slices targets from ~12-13.5+ units away!)
+    if (target && target.hp > 0) {
+      const toTarget = new THREE.Vector3().subVectors(target.pos, attacker.pos);
+      const horiz = new THREE.Vector3(toTarget.x, 0, toTarget.z);
+      const dist = horiz.length();
+      const verticalDelta = Math.abs(toTarget.y);
+      const facingDot = dist > 0.01 ? horiz.clone().normalize().dot(fwd) : 1;
+
+      if (dist <= reach + 1.5 && verticalDelta <= 6.5 && (dist < 3.0 || facingDot > 0.20)) {
+        const dmg = (skill.damage || 58) * (isFinisher ? 1.48 : 1.0) * dmgScale;
+        const kb = fwd.clone().multiplyScalar(isFinisher ? 20 : 7.5);
+        kb.y = isFinisher ? 7.8 : 2.2;
+        const impactPt = target.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+
+        this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.42 : 0.16, isFinisher);
+
+        // Signature Deep-Purple & White-Violet Spatial Impact Sparks + Flash Star!
+        if (this.vfxPool) {
+          this.vfxPool.spawnHitSparks(impactPt, fwd, '#7e22ce', isFinisher ? 16 : 12, isFinisher ? 1.3 : 1.05);
+          this.vfxPool.spawnHitSparks(impactPt, fwd, '#e9d5ff', isFinisher ? 8 : 6, isFinisher ? 1.1 : 0.9);
+          this.vfxPool.spawnImpactFlash(impactPt, 0xe9d5ff, isFinisher);
+          if (isFinisher) {
+            this.vfxPool.spawnShockwaveRing(impactPt, 0xc084fc, 7.2, 0.34, fwd);
+          }
+        }
+        attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 10);
+      }
+    }
   }
 
   doSjSlashArc(pos, yaw, colorHex, scale = 1.0, tiltZ = 0.2) {
