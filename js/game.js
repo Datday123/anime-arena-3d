@@ -9,8 +9,8 @@
 window.AnimeArena = window.AnimeArena || {};
 
 const CAMERA_MODES = [
+  { id: 'free_tps', label: 'Tự Do 360° (Chuột Tâm Chiêu)' },
   { id: 'lock_tps', label: 'Sau Lưng (Khóa Mục Tiêu)' },
-  { id: 'free_tps', label: 'Tự Do 360° (Chuột & Phím)' },
   { id: 'side_25d', label: 'Đối Kháng Ngang (2.5D)' },
   { id: 'close_ots', label: 'Cận Cảnh Vai (Action)' }
 ];
@@ -1198,7 +1198,13 @@ class AnimeArenaGame {
 
     this.camYaw = localYaw;
     this.camOffsetYaw = 0;
-    this.camPitch = 0.26;
+    this.camPitch = 0.08;
+    this._hasMousePos = false;
+    this.altMenuOpen = false;
+    const altMenu = document.getElementById('alt-quick-menu');
+    if (altMenu) altMenu.classList.add('hidden');
+    this.setMergedCursorMode(true);
+    this.requestCombatPointerLock();
 
     // Reset Red Acrylic HP trails immediately
     const p1Trail = document.getElementById('p1-hp-trail');
@@ -1234,12 +1240,15 @@ class AnimeArenaGame {
   returnToMenu() {
     this.inMatch = false;
     this.matchOver = false;
+    this.altMenuOpen = false;
     this.hitstopTimer = 0;
     this.hudChargeHeld = false;
+    this.keys = {};
     this.hideLoadingOverlayImmediate();
-    if (document.pointerLockElement) {
-      try { document.exitPointerLock(); } catch (_) {}
-    }
+    const altMenu = document.getElementById('alt-quick-menu');
+    if (altMenu) altMenu.classList.add('hidden');
+    this.setMergedCursorMode(false);
+    this.exitCombatPointerLock();
     this.combat.clear();
     this.clearFighters();
     this.setTitleBackdropVisible(true);
@@ -1249,9 +1258,87 @@ class AnimeArenaGame {
     document.getElementById('menu-overlay').classList.remove('hidden');
   }
 
+  switchHeroFromMatch() {
+    const prevMode = this.mode || 'solo';
+    this.returnToMenu();
+    this.openMenuPanel(prevMode === 'online' ? 'online' : (prevMode === 'training' ? 'training' : 'solo'));
+  }
+
+  setMergedCursorMode(active) {
+    const on = !!active;
+    document.body.classList.toggle('aim-cursor-merged', on);
+    const xh = document.getElementById('aim-crosshair');
+    if (xh) xh.classList.toggle('hidden', !on);
+  }
+
+  requestCombatPointerLock() {
+    if (!this.inMatch || this.matchOver || this.altMenuOpen) return;
+    try {
+      if (this.canvas && document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
+        const res = this.canvas.requestPointerLock();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {
+      // Ignore user-gesture or browser pointer-lock rejections gracefully
+    }
+  }
+
+  exitCombatPointerLock() {
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) {
+        const res = document.exitPointerLock();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  setAltMenuOpen(open) {
+    if (!this.inMatch || this.matchOver) {
+      this.altMenuOpen = false;
+      const m = document.getElementById('alt-quick-menu');
+      if (m) m.classList.add('hidden');
+      return;
+    }
+    this.altMenuOpen = !!open;
+    const altMenu = document.getElementById('alt-quick-menu');
+    if (altMenu) altMenu.classList.toggle('hidden', !this.altMenuOpen);
+
+    if (this.altMenuOpen) {
+      this.keys = {};
+      this.hudChargeHeld = false;
+      this.isRightDragging = false;
+      this.setMergedCursorMode(false);
+      this.exitCombatPointerLock();
+      this.syncAltMenuUI();
+      window.AnimeArena.sound.play('ui');
+    } else {
+      this._hasMousePos = false;
+      this.setMergedCursorMode(true);
+      this.requestCombatPointerLock();
+      window.AnimeArena.sound.play('ui');
+    }
+  }
+
+  syncAltMenuUI() {
+    const camLbl = document.getElementById('alt-cam-label');
+    if (camLbl) {
+      camLbl.textContent = `🎥 Góc Quay: ${CAMERA_MODES[this.camModeIndex].label}`;
+    }
+    const muteLbl = document.getElementById('alt-mute-label');
+    if (muteLbl) {
+      const muted = !!(window.AnimeArena.sound && window.AnimeArena.sound.muted);
+      muteLbl.textContent = muted ? '🔇 Âm Thanh: TẮT' : '🔊 Âm Thanh: BẬT';
+    }
+  }
+
   onFighterKO(winner, loser) {
     if (this.matchOver) return;
     this.matchOver = true;
+    this.altMenuOpen = false;
+    const altMenu = document.getElementById('alt-quick-menu');
+    if (altMenu) altMenu.classList.add('hidden');
+    this.setMergedCursorMode(false);
+    this.exitCombatPointerLock();
     window.AnimeArena.sound.play('ko');
     this.addShake(1.1);
     if (winner && winner.visual && typeof winner.visual.setFaceExpression === 'function') {
@@ -1295,14 +1382,39 @@ class AnimeArenaGame {
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       const code = e.code;
-      this.keys[code] = true;
 
       if (code === 'Escape' && !this.inMatch) {
         this.closeMenuPanels();
         return;
       }
 
-      if (!this.inMatch || this.matchOver) return;
+      if (!this.inMatch || this.matchOver) {
+        this.keys[code] = true;
+        return;
+      }
+
+      // ALT toggles the smooth Quick Options Overlay (unlocks OS cursor for Hero Swap / Exit / Settings)
+      if (code === 'AltLeft' || code === 'AltRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) {
+          this.setAltMenuOpen(!this.altMenuOpen);
+        }
+        return;
+      }
+
+      // If Alt Quick Menu is open, allow ESC to resume & block combat hotkeys
+      if (this.altMenuOpen) {
+        if (code === 'Escape' && !e.repeat) {
+          e.preventDefault();
+          this.setAltMenuOpen(false);
+        } else if (code === 'KeyR' && !e.repeat) {
+          this.cycleCameraMode();
+        }
+        return;
+      }
+
+      this.keys[code] = true;
 
       // Skills 1 - 4 (Normal Skills), 5 = Ultimate (slot 6), Left Click (M1) = Basic Attack (slot 5)
       if (code === 'Digit1' || code === 'Numpad1') this.useLocalSkill(1);
@@ -1322,18 +1434,24 @@ class AnimeArenaGame {
       } else if (code === 'KeyL') {
         this.togglePointerLock();
       } else if (code === 'Escape' && document.pointerLockElement) {
-        try { document.exitPointerLock(); } catch (_) {}
+        this.exitCombatPointerLock();
       }
     });
 
     window.addEventListener('keyup', (e) => {
+      if (this.inMatch && (e.code === 'AltLeft' || e.code === 'AltRight')) {
+        e.preventDefault();
+      }
       this.keys[e.code] = false;
     });
 
-    // Mouse: Left Click (M1) on canvas = Basic Attack (slot 5), Right Click drag = Free 360 Camera Orbit
+    // Mouse: Left Click (M1) on canvas = Seamless Pointer Lock (unified crosshair cursor) + Basic Attack (slot 5)
     this.canvas.addEventListener('mousedown', (e) => {
-      if (!this.inMatch || this.matchOver) return;
+      if (!this.inMatch || this.matchOver || this.altMenuOpen) return;
       if (e.button === 0) {
+        if (!this.pointerLocked) {
+          this.requestCombatPointerLock();
+        }
         this.useLocalSkill(5);
       } else if (e.button === 2) {
         this.isRightDragging = true;
@@ -1349,28 +1467,32 @@ class AnimeArenaGame {
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.inMatch) return;
+      if (!this.inMatch || this.altMenuOpen) return;
 
       if (this.pointerLocked) {
-        this.rotateCameraBy(e.movementX * 0.0042, e.movementY * 0.0032);
+        this.rotateCameraBy(e.movementX * 0.0044, e.movementY * 0.0034);
       } else if (this.isRightDragging) {
         const dx = e.clientX - this.lastMouseX;
         const dy = e.clientY - this.lastMouseY;
         this.lastMouseX = e.clientX;
         this.lastMouseY = e.clientY;
-        this.rotateCameraBy(dx * 0.0065, dy * 0.0045);
+        this.rotateCameraBy(dx * 0.0068, dy * 0.0048);
       } else {
-        // Gentle mouse-follow camera sway even without holding RMB or locking cursor,
-        // so moving mouse always responds smoothly while keeping Skill Icons 100% clickable!
-        const nx = (e.clientX / window.innerWidth) * 2 - 1;
-        const ny = (e.clientY / window.innerHeight) * 2 - 1;
-        const dx = nx - this.mouseNormX;
-        const dy = ny - this.mouseNormY;
-        this.mouseNormX = nx;
-        this.mouseNormY = ny;
-        if (e.target === this.canvas) {
-          this.rotateCameraBy(dx * 0.85, dy * 0.35);
+        // Direct, accurate cursor-follow camera turning so the camera & center crosshair
+        // faithfully follow mouse movement without needing to hold right-click!
+        const overHudControl = !!(e.target && e.target.closest && e.target.closest('button, input, select, .skill-wheel, .rage-orb-btn, .menu-card'));
+        if (this._hasMousePos && !overHudControl) {
+          const dx = (typeof e.movementX === 'number' && e.movementX !== 0) ? e.movementX : (e.clientX - this._lastHoverX);
+          const dy = (typeof e.movementY === 'number' && e.movementY !== 0) ? e.movementY : (e.clientY - this._lastHoverY);
+          if (Math.abs(dx) < 260 && Math.abs(dy) < 260) {
+            this.rotateCameraBy(dx * 0.0042, dy * 0.0030);
+          }
         }
+        this._hasMousePos = true;
+        this._lastHoverX = e.clientX;
+        this._lastHoverY = e.clientY;
+        this.mouseNormX = (e.clientX / window.innerWidth) * 2 - 1;
+        this.mouseNormY = (e.clientY / window.innerHeight) * 2 - 1;
       }
     });
 
@@ -1378,7 +1500,7 @@ class AnimeArenaGame {
       this.pointerLocked = document.pointerLockElement === this.canvas;
       const btn = document.getElementById('btn-lock-mouse');
       if (btn) {
-        btn.textContent = this.pointerLocked ? 'Mở Chuột [ESC]' : '360° [L]';
+        btn.textContent = this.altMenuOpen ? 'Tiếp Tục [ALT]' : 'Menu [ALT]';
       }
     });
   }
@@ -1407,7 +1529,57 @@ class AnimeArenaGame {
     } else {
       this.camYaw -= deltaYaw;
     }
-    this.camPitch = Math.max(0.06, Math.min(1.12, this.camPitch + deltaPitch));
+    this.camPitch = Math.max(-0.18, Math.min(0.95, this.camPitch + deltaPitch));
+  }
+
+  // Cast a ray from exact screen-center crosshair (0,0 NDC) to check opponent targeting & hitbox range
+  getCrosshairAimInfo(maxRange = 80) {
+    if (!this._aimRaycaster) this._aimRaycaster = new THREE.Raycaster();
+    if (!this._aimNDC) this._aimNDC = new THREE.Vector2(0, 0);
+    this._aimRaycaster.setFromCamera(this._aimNDC, this.camera);
+    const ray = this._aimRaycaster.ray;
+    const rayOrigin = ray.origin.clone();
+    const rayDir = ray.direction.clone().normalize();
+    const defaultHit = rayOrigin.clone().addScaledVector(rayDir, maxRange);
+
+    const opp = this.remotePlayer;
+    const p = this.localPlayer;
+    if (!opp || opp.hp <= 0 || !p) {
+      return { rayOrigin, rayDir, onTarget: false, distToTarget: Infinity, hitPoint: defaultHit };
+    }
+
+    // Build generous 3D capsule/box hitbox scaled by opponent's active form
+    let scale = 1.0;
+    if (opp.charId === 'kaido' && opp.formIndex === 2) scale = 3.2;
+    else if (opp.charId === 'kaido' && opp.formIndex === 1) scale = 2.25;
+    else if ((opp.charId === 'kaido' && opp.formIndex === 0) || (opp.charId === 'jinwoo' && opp.formIndex === 2)) scale = 1.5;
+
+    const halfW = 1.15 * scale;
+    const height = 3.15 * scale;
+    const min = new THREE.Vector3(opp.pos.x - halfW, opp.pos.y - 0.1, opp.pos.z - halfW);
+    const max = new THREE.Vector3(opp.pos.x + halfW, opp.pos.y + height, opp.pos.z + halfW);
+    const box = new THREE.Box3(min, max);
+
+    const intersectPt = new THREE.Vector3();
+    const hitBox = ray.intersectBox(box, intersectPt);
+    const distToTarget = p.pos.distanceTo(opp.pos);
+
+    if (hitBox) {
+      return { rayOrigin, rayDir, onTarget: true, distToTarget, hitPoint: intersectPt.clone() };
+    }
+    return { rayOrigin, rayDir, onTarget: false, distToTarget, hitPoint: defaultHit };
+  }
+
+  updateCrosshairHUD() {
+    const el = document.getElementById('aim-crosshair');
+    if (!el || !this.inMatch || !this.localPlayer) return;
+    const form = window.AnimeArena.getFighterFormData(this.localPlayer.charId, this.localPlayer.formIndex);
+    const m1Skill = form && form.skills ? form.skills[4] : null;
+    const m1Range = (m1Skill && m1Skill.range ? m1Skill.range : 10) + (this.localPlayer.charId === 'kaido' ? 2.6 : 1.8);
+    const aim = this.getCrosshairAimInfo(65);
+    const kaidoGiantInRange = this.localPlayer.charId === 'kaido' && aim.distToTarget <= m1Range;
+    el.classList.toggle('in-range', aim.onTarget && aim.distToTarget <= m1Range);
+    el.classList.toggle('on-target', (aim.onTarget && aim.distToTarget > m1Range) || (!aim.onTarget && kaidoGiantInRange));
   }
 
   cycleCameraMode() {
@@ -1423,6 +1595,7 @@ class AnimeArenaGame {
   updateCameraBadge() {
     const el = document.getElementById('hud-cam-mode');
     if (el) el.textContent = `[R] ${CAMERA_MODES[this.camModeIndex].label}`;
+    this.syncAltMenuUI();
   }
 
   useLocalSkill(slotIndex) {
@@ -1831,31 +2004,41 @@ class AnimeArenaGame {
       );
       lookTarget.set(mid.x, mid.y + 2.2 + lookYOff, mid.z);
     } else if (mode === 'close_ots') {
-      // Intense Over-the-Shoulder / Action Close-Up
+      // Intense Over-the-Shoulder / Action Close-Up (true right-hand shoulder offset)
       const yaw = this.camYaw;
-      const rightX = Math.cos(yaw);
-      const rightZ = -Math.sin(yaw);
+      const rightX = -Math.cos(yaw);
+      const rightZ = Math.sin(yaw);
       desiredPos.set(
         p.pos.x - Math.sin(yaw) * targetOtsDist + rightX * targetOtsRight,
         p.pos.y + 3.1 + targetHeightOff + this.camPitch * 2.2,
         p.pos.z - Math.cos(yaw) * targetOtsDist + rightZ * targetOtsRight
       );
       lookTarget.set(
-        p.pos.x + Math.sin(yaw) * 14,
+        p.pos.x + Math.sin(yaw) * 14 + rightX * targetOtsRight,
         p.pos.y + 2.5 + lookYOff - this.camPitch * 3.5,
-        p.pos.z + Math.cos(yaw) * 14
+        p.pos.z + Math.cos(yaw) * 14 + rightZ * targetOtsRight
       );
     } else {
-      // Free Orbit 360 TPS Camera controlled freely by Mouse + Arrow keys
-      const dist = targetFreeDist;
+      // Free Orbit 360 TPS Over-Right-Shoulder Camera: follows cursor direction accurately and keeps
+      // screen-center crosshair dot completely unobstructed!
+      const dist = targetFreeDist * 0.88;
+      const rightOff = 1.45 + (targetOtsRight - 1.45) * 0.65;
+      const rightX = -Math.cos(this.camYaw);
+      const rightZ = Math.sin(this.camYaw);
+      const fwdX = Math.sin(this.camYaw);
+      const fwdZ = Math.cos(this.camYaw);
       const horiz = Math.cos(this.camPitch) * dist;
-      const vert = Math.sin(this.camPitch) * dist + 2.4 + targetHeightOff;
+      const vert = Math.sin(this.camPitch) * dist + 2.55 + targetHeightOff;
       desiredPos.set(
-        p.pos.x - Math.sin(this.camYaw) * horiz,
+        p.pos.x - fwdX * horiz + rightX * rightOff,
         p.pos.y + vert,
-        p.pos.z - Math.cos(this.camYaw) * horiz
+        p.pos.z - fwdZ * horiz + rightZ * rightOff
       );
-      lookTarget.set(p.pos.x, p.pos.y + 1.9 + lookYOff, p.pos.z);
+      lookTarget.set(
+        p.pos.x + fwdX * 22 + rightX * rightOff,
+        p.pos.y + 2.25 + lookYOff - Math.sin(this.camPitch) * 14.0,
+        p.pos.z + fwdZ * 22 + rightZ * rightOff
+      );
     }
 
     // Clamp above floor slightly so glass/water floor always looks clean
@@ -2362,9 +2545,10 @@ class AnimeArenaGame {
       p2Series.style.color = '';
     }
 
-    // Circular Clockwise Skill Wheel Cooldowns & Bottom-Right Rage/Transform Orb
+    // Circular Clockwise Skill Wheel Cooldowns, Bottom-Right Rage/Transform Orb & Center Crosshair Reticle
     this.updateSkillCooldownHUD(p1);
     this.updateRageOrbHUD(p1);
+    this.updateCrosshairHUD();
   }
 
   spawnDamagePopup(worldPos, text, color) {
@@ -2559,6 +2743,7 @@ class AnimeArenaGame {
       optMute.classList.toggle('is-on', !muted);
       optMute.classList.toggle('is-off', muted);
     }
+    this.syncAltMenuUI();
   }
 
   syncOptionsUI() {
@@ -2750,7 +2935,7 @@ class AnimeArenaGame {
     });
     document.getElementById('btn-lock-mouse').addEventListener('click', (e) => {
       e.stopPropagation();
-      this.togglePointerLock();
+      this.setAltMenuOpen(!this.altMenuOpen);
     });
     document.getElementById('btn-mute').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2761,6 +2946,30 @@ class AnimeArenaGame {
       e.stopPropagation();
       this.returnToMenu();
     });
+
+    // ALT Quick Options Overlay Buttons
+    const altBackdrop = document.getElementById('alt-quick-menu');
+    const altResume = document.getElementById('alt-btn-resume');
+    const altChangeHero = document.getElementById('alt-btn-change-hero');
+    const altCam = document.getElementById('alt-btn-cam');
+    const altMute = document.getElementById('alt-btn-mute');
+    const altExit = document.getElementById('alt-btn-exit');
+    if (altBackdrop) {
+      altBackdrop.addEventListener('click', (e) => {
+        if (e.target === altBackdrop) this.setAltMenuOpen(false);
+      });
+    }
+    if (altResume) altResume.addEventListener('click', () => this.setAltMenuOpen(false));
+    if (altChangeHero) altChangeHero.addEventListener('click', () => this.switchHeroFromMatch());
+    if (altCam) altCam.addEventListener('click', () => this.cycleCameraMode());
+    if (altMute) {
+      altMute.addEventListener('click', () => {
+        window.AnimeArena.sound.toggleMute();
+        this.syncAudioUI();
+        if (!window.AnimeArena.sound.muted) window.AnimeArena.sound.play('ui');
+      });
+    }
+    if (altExit) altExit.addEventListener('click', () => this.returnToMenu());
 
     // Bottom-Right Circular Rage / Transformation Orb ([F])
     const rageOrbBtn = document.getElementById('rage-orb-btn');
@@ -2924,13 +3133,16 @@ class AnimeArenaGame {
     this.arena.update(dt, this.elapsed);
 
     if (this.inMatch) {
+      const isPausedByAlt = this.altMenuOpen && this.mode !== 'online';
       for (const f of this.fighters) {
         this.updateFighterHitFlash(f);
       }
 
-      if (dtFighter > 0) {
+      if (dtFighter > 0 && !isPausedByAlt) {
         if (!this.matchOver) {
-          this.updateLocalPlayer(dtFighter);
+          if (!this.altMenuOpen) {
+            this.updateLocalPlayer(dtFighter);
+          }
           if (this.mode === 'solo') {
             this.ai.update(this.remotePlayer, this.localPlayer, dtFighter, this.combat);
           }
@@ -2941,13 +3153,15 @@ class AnimeArenaGame {
         }
       }
 
-      this.combat.update(dt);
+      if (!isPausedByAlt) {
+        this.combat.update(dt);
+      }
 
       for (const f of this.fighters) {
         this.updateFighterExpression(f, dt);
       }
 
-      this.updateHUD(dtFighter, dt);
+      this.updateHUD(isPausedByAlt ? 0 : dtFighter, dt);
 
       // Online 30Hz state sync
       if (this.mode === 'online' && this.net.connected && this.localPlayer) {

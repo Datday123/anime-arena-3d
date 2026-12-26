@@ -1315,12 +1315,75 @@ class CombatEngine {
       attacker.energy = Math.max(0, attacker.energy - skill.energyCost);
     }
 
-    // Face opponent or forward aim direction when attacking
-    if (target && target.hp > 0) {
+    const sType = skill.type || '';
+    const isSelfOrAoeSkill = (
+      sType === 'sj_dodge_roll' ||
+      sType === 'sj_monarch_domain' ||
+      sType === 'sj_arise' ||
+      sType === 'sj_army_of_shadows' ||
+      sType === 'ultimate_arise' ||
+      sType === 'sj_summon_beru' ||
+      sType === 'sj_summon_igris' ||
+      sType === 'sj_summon_tank' ||
+      sType === 'sj_shadow_surge' ||
+      sType === 'sj_temporal_rift' ||
+      sType === 'asta_counter' ||
+      sType === 'asta_black_hurricane' ||
+      sType === 'asta_fate_release' ||
+      sType === 'kaido_conqueror_slam' ||
+      sType === 'kaido_dragon_twister' ||
+      sType === 'kaido_dragon_twister_demolition' ||
+      sType === 'aba_zasshu_counter' ||
+      sType === 'aba_sha_naqba'
+    );
+
+    // Crosshair-Accurate Aiming for Local Player: face EXACTLY where the screen-center crosshair dot points!
+    // Exception for Giant-Scale Kaido: because Kaido's model is 1.5x-3.2x larger, being inside hitbox range
+    // automatically grants an 80% hit rate even if the center crosshair dot isn't pinpoint-locked!
+    if (attacker === this.game.localPlayer && !isRemoteReplay && typeof this.game.getCrosshairAimInfo === 'function') {
+      const aim = this.game.getCrosshairAimInfo((skill.range || 30) + 12);
+      const skillRange = skill.range || 10;
+      const kaidoInRange = attacker.charId === 'kaido' && target && target.hp > 0 && aim.distToTarget <= skillRange + 2.6;
+      const kaidoHitRoll = kaidoInRange ? (aim.onTarget || Math.random() < 0.80) : false;
+
+      if (kaidoInRange && kaidoHitRoll && !aim.onTarget && target && target.hp > 0) {
+        attacker.yaw = Math.atan2(target.pos.x - attacker.pos.x, target.pos.z - attacker.pos.z);
+      } else {
+        const horizLen = Math.hypot(aim.rayDir.x, aim.rayDir.z);
+        if (horizLen > 0.01) {
+          attacker.yaw = Math.atan2(aim.rayDir.x, aim.rayDir.z);
+        }
+      }
+      attacker._skillAimCtx = {
+        isLocalPlayer: true,
+        isAoe: isSelfOrAoeSkill,
+        onTarget: aim.onTarget,
+        kaidoInRange,
+        kaidoHitRoll,
+        distToTarget: aim.distToTarget,
+        skillRange,
+        rayDir: aim.rayDir.clone(),
+        hitPoint: aim.hitPoint.clone(),
+        timestamp: performance.now()
+      };
+      // Immediate clear 'NGOÀI TẦM!' feedback if local player aims a direct melee/close skill on-target from too far away
+      const isDirectMeleeSlot = (
+        sType === 'melee' || sType === 'aba_chain_m1' || sType === 'jinwoo_spatial_m1' ||
+        sType === 'kaido_kanabo_m1' || sType === 'kaido_dragon_bite_m1' || sType === 'asta_sword_m1' ||
+        sType === 'sj_dagger_slash'
+      );
+      if (isDirectMeleeSlot && target && target.hp > 0 && aim.onTarget && aim.distToTarget > skillRange + 1.8) {
+        attacker._skillAimCtx._missShown = true;
+        this.game.spawnDamagePopup(target.pos, 'NGOÀI TẦM!', '#f59e0b');
+      }
+      // Also store active projectile launch count baseline so projectiles spawned during this skill inherit straight crosshair flight
+      attacker._pendingProjCountBefore = this.projectiles.length;
+    } else if (target && target.hp > 0) {
+      // AI / Online replay keeps standard facing
       const dx = target.pos.x - attacker.pos.x;
       const dz = target.pos.z - attacker.pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < skill.range * 1.45 || skill.type.includes('teleport') || skill.type.includes('ultimate')) {
+      if (dist < skill.range * 1.45 || sType.includes('teleport') || sType.includes('ultimate')) {
         attacker.yaw = Math.atan2(dx, dz);
       }
     }
@@ -1341,7 +1404,6 @@ class CombatEngine {
     this.setFighterExpression(attacker, 'attack', 0.45);
 
     // Heavy / Special / Finisher / Ultimate ground Shockwave Ring + pooled foot-level Dust Burst
-    const sType = skill.type || '';
     const isLightBasic = (sType === 'melee' || sType === 'aba_chain_m1' || sType === 'jinwoo_spatial_m1' || sType === 'kaido_kanabo_m1' || sType === 'kaido_dragon_bite_m1' || sType === 'asta_sword_m1' || sType === 'sj_dodge_roll' || sType === 'sj_dagger_slash');
     if (!isLightBasic) {
       const isUlt = (
@@ -1794,6 +1856,32 @@ class CombatEngine {
         this.spawnGiantOrb(attacker, target, fwd, 0x2e1065, new THREE.Color(skill.color).getHex(), 3.4, skill.damage * dmgScale, 32);
         this.game.addShake(0.85);
         break;
+    }
+
+    // Any projectiles spawned by local player fly STRAIGHT toward the fired crosshair aim point
+    // (dodgeable: if the enemy runs/dashes out of the line of fire, they cleanly escape!)
+    if (attacker === this.game.localPlayer && !isRemoteReplay && attacker._skillAimCtx) {
+      const baseIdx = attacker._pendingProjCountBefore || 0;
+      const aimPt = attacker._skillAimCtx.hitPoint;
+      const aimDir = attacker._skillAimCtx.rayDir;
+      for (let pi = baseIdx; pi < this.projectiles.length; pi++) {
+        const proj = this.projectiles[pi];
+        if (proj && proj.owner === attacker) {
+          proj.homing = 0;
+          proj.straightAimed = true;
+          const spd = proj.vel.length();
+          if (spd > 0.1 && (aimPt || aimDir)) {
+            let baseDir = aimDir ? aimDir.clone() : fwd.clone();
+            if (aimPt && proj.mesh && proj.mesh.position.distanceTo(aimPt) > 1.8) {
+              baseDir = new THREE.Vector3().subVectors(aimPt, proj.mesh.position).normalize();
+            }
+            // Preserve slight multi-shot fan spread around the horizontal aim axis
+            const relYaw = Math.atan2(proj.vel.x, proj.vel.z) - Math.atan2(fwd.x, fwd.z);
+            const dir = baseDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.abs(relYaw) < 0.8 ? relYaw : 0).normalize();
+            proj.vel.copy(dir).multiplyScalar(spd);
+          }
+        }
+      }
     }
 
     return true;
@@ -8578,7 +8666,8 @@ class CombatEngine {
       const horiz = new THREE.Vector3(toTarget.x, 0, toTarget.z);
       const dist = horiz.length();
       const facingDot = dist > 0.01 ? horiz.clone().normalize().dot(fwd) : 1;
-      if (dist <= reach + 1.6 && Math.abs(toTarget.y) <= 7.0 && (dist < 3.4 || facingDot > 0.18)) {
+      const kaidoGiantHit = !!(attacker._skillAimCtx && attacker._skillAimCtx.kaidoHitRoll);
+      if (dist <= reach + 2.4 && Math.abs(toTarget.y) <= 7.0 && (kaidoGiantHit || dist < 4.0 || facingDot > 0.18)) {
         const dmg = (skill.damage || 64) * (isFinisher ? 1.52 : 1.0) * dmgScale;
         const kb = fwd.clone().multiplyScalar(isFinisher ? 24 : 9.5);
         kb.y = isFinisher ? 8.5 : 2.6;
@@ -9341,7 +9430,8 @@ class CombatEngine {
       const horiz = new THREE.Vector3(toT.x, 0, toT.z);
       const dist = horiz.length();
       const dot = dist > 0.01 ? horiz.clone().normalize().dot(fwd) : 1;
-      if (dist <= reach + 2.0 && (dist < 6.0 || dot > 0.15)) {
+      const kaidoGiantHit = !!(attacker._skillAimCtx && attacker._skillAimCtx.kaidoHitRoll);
+      if (dist <= reach + 2.6 && (kaidoGiantHit || dist < 6.0 || dot > 0.15)) {
         const dmg = (skill.damage || 92) * (isFinisher ? 1.5 : 1.0) * dmgScale;
         const kb = fwd.clone().multiplyScalar(isFinisher ? 28 : 12).setY(isFinisher ? 10 : 3.5);
         this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.55 : 0.22, isFinisher);
@@ -11080,6 +11170,35 @@ class CombatEngine {
   applyDamage(attacker, target, rawDamage, knockbackVec, stunSec = 0.2, isHeavy = false, fromNetwork = false) {
     if (!target || target.hp <= 0) return;
 
+    // CROSSHAIR HITBOX GATE (for local player direct melee / non-projectile / non-AOE skills):
+    // Target is only hit if center crosshair dot was aimed at them AND inside hitbox range!
+    // Kaido Giant-Scale Exception: inside hitbox range, Kaido lands 80% of swings even without pinpoint crosshair lock!
+    if (
+      attacker &&
+      attacker === this.game.localPlayer &&
+      !fromNetwork &&
+      !this._inProjectileHit &&
+      attacker._skillAimCtx &&
+      !attacker._skillAimCtx.isAoe
+    ) {
+      const ctx = attacker._skillAimCtx;
+      const recentAim = (performance.now() - ctx.timestamp) < 1600;
+      const inHitboxRange = ctx.distToTarget <= ctx.skillRange + (attacker.charId === 'kaido' ? 2.6 : 2.4);
+      const kaidoPasses = attacker.charId === 'kaido' && inHitboxRange && !!ctx.kaidoHitRoll;
+      const normalPasses = ctx.onTarget && inHitboxRange;
+      if (recentAim && !normalPasses && !kaidoPasses) {
+        if (!ctx._missShown) {
+          ctx._missShown = true;
+          this.game.spawnDamagePopup(
+            target.pos,
+            !inHitboxRange ? 'NGOÀI TẦM!' : 'TRƯỢT TÂM!',
+            '#94a3b8'
+          );
+        }
+        return;
+      }
+    }
+
     // Check Gilgamesh One-Shot Kill (Tất Sát) when his 10s Immortal Passive is active!
     const isOneShot = !!(attacker && (attacker.gilgameshImmortalTimer || 0) > 0);
     const effectiveRaw = isOneShot ? 9999 : rawDamage;
@@ -11301,9 +11420,26 @@ class CombatEngine {
     // Update projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      // Delayed barrage projectiles spawned by local player (inside setTimeout) also launch straight toward the live crosshair dot & stay dodgeable
+      if (p.owner === this.game.localPlayer && !p.straightAimed) {
+        p.straightAimed = true;
+        p.homing = 0;
+        const spd = p.vel.length();
+        if (spd > 0.1 && typeof this.game.getCrosshairAimInfo === 'function') {
+          const liveAim = this.game.getCrosshairAimInfo(65);
+          const aimPt = liveAim && liveAim.hitPoint;
+          if (aimPt && p.mesh && p.mesh.position.distanceTo(aimPt) > 1.8) {
+            const dir = new THREE.Vector3().subVectors(aimPt, p.mesh.position).normalize();
+            p.vel.copy(dir).multiplyScalar(spd);
+          } else if (liveAim && liveAim.rayDir) {
+            p.vel.copy(liveAim.rayDir).normalize().multiplyScalar(spd);
+          }
+        }
+      }
       p.life -= dt;
 
-      if (p.homing && p.target && p.target.hp > 0) {
+      if (p.homing && !p.straightAimed && p.owner !== this.game.localPlayer && p.target && p.target.hp > 0) {
+        // AI / remote projectiles keep light homing; local player projectiles fly straight so enemies can dodge/dash!
         const desired = new THREE.Vector3()
           .subVectors(p.target.pos.clone().add(new THREE.Vector3(0, 1.9, 0)), p.mesh.position)
           .normalize()
@@ -11346,7 +11482,12 @@ class CombatEngine {
           hit = true;
           const kb = p.vel.clone().setY(0).normalize().multiplyScalar(p.kbForce || 10);
           kb.y = p.giantExplosion ? 10 : 4;
-          this.applyDamage(p.owner, p.target, p.damage, kb, p.giantExplosion ? 0.8 : 0.25, !!p.giantExplosion);
+          this._inProjectileHit = true;
+          try {
+            this.applyDamage(p.owner, p.target, p.damage, kb, p.giantExplosion ? 0.8 : 0.25, !!p.giantExplosion);
+          } finally {
+            this._inProjectileHit = false;
+          }
           if (p.astaDrainEn) {
             this.drainAntiMagicEnergy(p.target, p.astaDrainEn, true);
           }
