@@ -10,6 +10,53 @@ class SoundEngine {
     this.ctx = null;
     this.muted = false;
     this.volume = 0.42;
+    this.sampleUrls = {
+      odm_zip: 'assets/sound/Recording%202026-12-27%20225047.mp3?v=71',
+      thunder_spear_boom: 'assets/sound/Recording%202026-12-27%20225149.mp3?v=71'
+    };
+    this.sampleBuffers = {};
+    this.sampleRaw = {};
+    this.sampleFallbackAudio = {};
+    this.preloadSamples();
+  }
+
+  preloadSamples() {
+    if (typeof window === 'undefined') return;
+    Object.keys(this.sampleUrls).forEach((key) => {
+      const url = this.sampleUrls[key];
+      if (typeof Audio !== 'undefined') {
+        try {
+          const el = new Audio(url);
+          el.preload = 'auto';
+          this.sampleFallbackAudio[key] = el;
+        } catch (e) {}
+      }
+      if (typeof fetch === 'function') {
+        fetch(url)
+          .then((res) => (res.ok ? res.arrayBuffer() : null))
+          .then((ab) => {
+            if (!ab) return;
+            this.sampleRaw[key] = ab;
+            if (this.ctx) this.decodeSample(key, ab);
+          })
+          .catch(() => {});
+      }
+    });
+  }
+
+  decodeSample(key, arrayBuf) {
+    if (!this.ctx || !arrayBuf || this.sampleBuffers[key]) return;
+    try {
+      const copy = arrayBuf.slice(0);
+      this.ctx.decodeAudioData(
+        copy,
+        (decoded) => {
+          this.sampleBuffers[key] = decoded;
+          delete this.sampleRaw[key];
+        },
+        () => {}
+      );
+    } catch (e) {}
   }
 
   ensure() {
@@ -30,6 +77,7 @@ class SoundEngine {
       } else {
         this.master = this.ctx.destination;
       }
+      Object.keys(this.sampleRaw).forEach((k) => this.decodeSample(k, this.sampleRaw[k]));
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -39,6 +87,33 @@ class SoundEngine {
 
   getOut(ctx) {
     return this.master || ctx.destination;
+  }
+
+  playSample(key, gainVal = 1.0) {
+    if (this.muted) return true;
+    const ctx = this.ensure();
+    const buf = this.sampleBuffers[key];
+    if (ctx && buf) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(Math.min(1.5, gainVal * this.volume * 1.45), ctx.currentTime);
+      src.connect(gain);
+      gain.connect(this.getOut(ctx));
+      src.start(ctx.currentTime);
+      return true;
+    }
+    const baseEl = this.sampleFallbackAudio[key];
+    if (baseEl && baseEl.readyState >= 2) {
+      try {
+        const inst = baseEl.cloneNode();
+        inst.volume = Math.min(1, Math.max(0, gainVal * this.volume * 1.35));
+        const p = inst.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        return true;
+      } catch (e) {}
+    }
+    return false;
   }
 
   toggleMute() {
@@ -145,6 +220,8 @@ class SoundEngine {
         break;
       // --- ATTACK ON TITAN: ODM GRAPPLE WIRE + GAS SPOOL + ANCHOR CLINK ---
       case 'odm_zip':
+        if (this.playSample('odm_zip', 1.0)) break;
+        // Fallback WebAudio synth if MP3 still decoding
         // 1. Pneumatic waist-trigger clack + metallic wire eject
         this.playSweepNoise(0.055, 4800, 2200, 'bandpass', 0.34, 0, 3.2);
         this.playTone(1850, 620, 0.048, 'square', 0.14, 0);
@@ -172,6 +249,8 @@ class SoundEngine {
         this.playSweepNoise(0.34, 4200, 1600, 'highpass', 0.22, 0.04, 0.9);
         break;
       case 'thunder_spear_boom':
+        if (this.playSample('thunder_spear_boom', 1.15)) break;
+        // Fallback WebAudio synth if MP3 still decoding
         // 1. Sharp blinding ignition snap
         this.playNoise(0.065, 3200, 'highpass', 0.50, 0);
         this.playTone(1080, 160, 0.09, 'sawtooth', 0.28, 0);
