@@ -11085,10 +11085,10 @@ class CharacterModelFactory {
       loadImg(baseDir + 'face_attack.png'),
       loadImg(baseDir + 'face_hurt.png'),
       loadImg(baseDir + 'wings_emblem.png'),
-      loadImg(baseDir + 'hair_front.png?v=53'),
-      loadImg(baseDir + 'hair_side.png?v=53'),
-      loadImg(baseDir + 'hair_back.png?v=53'),
-      loadImg(baseDir + 'hair_top.png?v=53')
+      loadImg(baseDir + 'hair_front.png?v=54'),
+      loadImg(baseDir + 'hair_side.png?v=54'),
+      loadImg(baseDir + 'hair_back.png?v=54'),
+      loadImg(baseDir + 'hair_top.png?v=54')
     ]).then(([idle, atk, hurt, wings, hFront, hSide, hBack, hTop]) => {
       if (idle) this.leviFaceImages.idle = idle;
       if (atk) this.leviFaceImages.attack = atk;
@@ -12033,7 +12033,7 @@ class CharacterModelFactory {
     turbHub.position.set(0, 0.15, -0.24);
     torso.add(turbHub);
 
-    // 7. SMOOTH TAPERED ANIME ARMS + GLOVED HANDS + REVERSE-GRIP DUAL ULTRACARD BLADES
+    // 7. ARTICULATED ANIME ARMS (elbowPivot + rounded joint cap + gloved hands + reverse-grip dual blades)
     const buildArm = (armGroup, side) => {
       const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.106, 16, 14), clothBlackMat);
       deltoid.scale.set(0.98, 1.08, 0.94);
@@ -12051,33 +12051,43 @@ class CharacterModelFactory {
       uBand.position.y = -0.34;
       armGroup.add(uBand);
 
+      // Elbow joint hinge (negative rotation.x bends forearm forward!)
+      const elbowPivot = new THREE.Group();
+      elbowPivot.position.set(0, -0.49, 0);
+      elbowPivot.rotation.x = side < 0 ? -0.28 : -0.34;
+      armGroup.add(elbowPivot);
+
+      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 14), clothBlackMat);
+      elbowCap.castShadow = true;
+      elbowPivot.add(elbowCap);
+
       const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.056, 0.45, 16), clothBlackMat);
-      fore.position.y = -0.71;
+      fore.position.y = -0.22;
       fore.castShadow = true;
-      armGroup.add(fore);
+      elbowPivot.add(fore);
 
       // Forearm & wrist silver bands
       const fBand = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.069, 0.040, 16), silverMat);
-      fBand.position.y = -0.60;
-      armGroup.add(fBand);
+      fBand.position.y = -0.11;
+      elbowPivot.add(fBand);
       const wBand = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.058, 0.036, 16), silverMat);
-      wBand.position.y = -0.89;
-      armGroup.add(wBand);
+      wBand.position.y = -0.40;
+      elbowPivot.add(wBand);
 
       // Compact gloved anime hand
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), bootMat);
       hand.scale.set(0.84, 1.42, 0.96);
-      hand.position.y = -0.99;
-      armGroup.add(hand);
+      hand.position.y = -0.50;
+      elbowPivot.add(hand);
       extra.armMeshes.push(upper, fore);
 
       // Iconic Dual Ultrahard Steel Blade (Right hand in signature Levi reverse-grip!)
       const swordPivot = new THREE.Group();
-      swordPivot.position.set(0, -1.00, 0.03);
+      swordPivot.position.set(0, -0.51, 0.03);
       // side < 0 is character's RIGHT arm (-X): reverse-grip angled back/outward!
       if (side < 0) swordPivot.rotation.set(-Math.PI * 0.56, 0.14, 0.16);
       else swordPivot.rotation.set(Math.PI * 0.44, -0.10, -0.12);
-      armGroup.add(swordPivot);
+      elbowPivot.add(swordPivot);
 
       const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.24, 0.055), gripMat);
       hilt.position.set(0, -0.02, 0);
@@ -12106,12 +12116,19 @@ class CharacterModelFactory {
       auraBlade.rotation.y = Math.PI * 0.5;
       swordPivot.add(auraBlade);
       extra.leviBladeAuras.push(auraBlade);
+
+      if (side < 0) extra.leviElbowL = elbowPivot;
+      else extra.leviElbowR = elbowPivot;
     };
     buildArm(lArm, -1);
     buildArm(rArm, 1);
 
-    // 8. SMOOTH TAPERED ANIME LEGS + SILVER KNEE GUARDS + TACTICAL BOOTS (bottom flush at y = -1.54 -> world 0.00!)
-    const buildLeg = (legGroup) => {
+    // 8. ARTICULATED ANIME LEGS (hip cap + kneePivot + silver knee guard + anklePivot, sole flush at y = -1.54!)
+    const buildLeg = (legGroup, side) => {
+      const hipCap = new THREE.Mesh(new THREE.SphereGeometry(0.128, 16, 14), legMat);
+      hipCap.position.y = -0.02;
+      legGroup.add(hipCap);
+
       const thighGeo = new THREE.CylinderGeometry(0.132, 0.096, 0.68, 18);
       thighGeo.rotateY(Math.PI * 0.5);
       const thigh = new THREE.Mesh(thighGeo, legMat);
@@ -12119,37 +12136,64 @@ class CharacterModelFactory {
       thigh.castShadow = true;
       legGroup.add(thigh);
 
-      // Silver knee cap guard plate
+      // Knee joint hinge (positive rotation.x bends shin backward!)
+      const kneePivot = new THREE.Group();
+      kneePivot.position.set(0, -0.68, 0);
+      kneePivot.rotation.x = side < 0 ? 0.12 : 0.10;
+      legGroup.add(kneePivot);
+
+      const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.100, 16, 14), legMat);
+      kneeCap.castShadow = true;
+      kneePivot.add(kneeCap);
+
+      // Silver knee cap guard plate (moves naturally with the knee!)
       const knee = new THREE.Mesh(new THREE.BoxGeometry(0.156, 0.18, 0.105), silverMat);
-      knee.position.set(0, -0.68, 0.072);
-      legGroup.add(knee);
+      knee.position.set(0, 0.0, 0.072);
+      kneePivot.add(knee);
       const kneeCenter = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.12, 0.118), bootMat);
-      kneeCenter.position.set(0, -0.68, 0.075);
-      legGroup.add(kneeCenter);
+      kneeCenter.position.set(0, 0.0, 0.075);
+      kneePivot.add(kneeCenter);
 
       // Sculpted calf / boot shaft
       const calfGeo = new THREE.CylinderGeometry(0.104, 0.076, 0.70, 18);
       calfGeo.rotateY(Math.PI * 0.5);
       const calf = new THREE.Mesh(calfGeo, legMat);
-      calf.position.y = -1.03;
+      calf.position.y = -0.35;
       calf.castShadow = true;
-      legGroup.add(calf);
+      kneePivot.add(calf);
 
-      // Boot foot (sole sits EXACTLY at y = -1.54!)
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.148, 0.16, 0.285), bootMat);
-      foot.position.set(0, -1.46, 0.068);
-      foot.castShadow = true;
-      legGroup.add(foot);
-      const toeStrap = new THREE.Mesh(new THREE.BoxGeometry(0.154, 0.042, 0.065), silverMat);
-      toeStrap.position.set(0, -1.42, 0.135);
-      legGroup.add(toeStrap);
       const ankleBand = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.086, 0.042, 16), silverMat);
-      ankleBand.position.y = -1.36;
-      legGroup.add(ankleBand);
+      ankleBand.position.y = -0.68;
+      kneePivot.add(ankleBand);
+
+      // Ankle joint hinge (sole bottom stays EXACTLY at y = -0.68 - 0.71 - 0.07 - 0.08 = -1.54!)
+      const anklePivot = new THREE.Group();
+      anklePivot.position.set(0, -0.71, 0);
+      anklePivot.rotation.x = side < 0 ? -0.07 : -0.15;
+      kneePivot.add(anklePivot);
+
+      const ankleCap = new THREE.Mesh(new THREE.SphereGeometry(0.074, 14, 12), bootMat);
+      anklePivot.add(ankleCap);
+
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.148, 0.16, 0.285), bootMat);
+      foot.position.set(0, -0.07, 0.068);
+      foot.castShadow = true;
+      anklePivot.add(foot);
+      const toeStrap = new THREE.Mesh(new THREE.BoxGeometry(0.154, 0.042, 0.065), silverMat);
+      toeStrap.position.set(0, -0.03, 0.135);
+      anklePivot.add(toeStrap);
       extra.legMeshes.push(thigh, calf);
+
+      if (side < 0) {
+        extra.leviKneeL = kneePivot;
+        extra.leviAnkleL = anklePivot;
+      } else {
+        extra.leviKneeR = kneePivot;
+        extra.leviAnkleR = anklePivot;
+      }
     };
-    buildLeg(lLeg);
-    buildLeg(rLeg);
+    buildLeg(lLeg, -1);
+    buildLeg(rLeg, 1);
 
     // 9. Register live Levi instance for immediate PNG swap & Form 1 Ackerman aura!
     const steamMat = new THREE.MeshBasicMaterial({
@@ -13088,26 +13132,54 @@ class CharacterModelFactory {
     const lerp = (cur, tgt, spd = 15) => cur + (tgt - cur) * Math.min(1, dt * spd);
 
     const baseHipY = visual.charId === 'levi' ? 1.54 : 1.06;
+    const isLeviChar = visual.charId === 'levi';
     let hipY = baseHipY, torsoRx = 0, torsoRy = 0;
     let lArmRx = 0.15, rArmRx = 0.15, lArmRz = 0.14, rArmRz = -0.14;
     let lLegRx = 0, rLegRx = 0;
+    let lElbowRx = -0.26, rElbowRx = -0.32;
+    let lKneeRx = 0.10, rKneeRx = 0.10;
+    let lAnkleRx = -0.06, rAnkleRx = -0.10;
+    let headRx = 0;
 
     if (state.anim === 'ko') {
       hipY = 0.42; torsoRx = -Math.PI / 2; lArmRz = 0.8; rArmRz = -0.8;
+      lElbowRx = -0.35; rElbowRx = -0.35; lKneeRx = 0.22; rKneeRx = 0.22; lAnkleRx = 0; rAnkleRx = 0;
     } else if (state.anim === 'hit') {
       torsoRx = -0.34; lArmRx = -0.68; rArmRx = -0.68;
+      if (isLeviChar) {
+        lArmRz = -0.30; rArmRz = 0.30;
+        lElbowRx = -1.05; rElbowRx = -1.05;
+        lKneeRx = 0.38; rKneeRx = 0.38;
+        lAnkleRx = 0.14; rAnkleRx = 0.14;
+        headRx = -0.22;
+      }
     } else if (state.charging) {
       // Iconic Anime Ki-Charging Power-Up Stance ([G] Váº­n CÃ´ng!)
-      hipY = baseHipY - 0.12 + Math.sin(elapsed * 28) * 0.03;
+      hipY = baseHipY - (isLeviChar ? 0.18 : 0.12) + Math.sin(elapsed * 28) * 0.03;
       torsoRx = -0.14;
       lArmRx = -0.55;
       rArmRx = -0.55;
-      lArmRz = 0.62;
-      rArmRz = -0.62;
-      lLegRx = -0.22;
-      rLegRx = 0.22;
+      lArmRz = isLeviChar ? -0.58 : 0.62;
+      rArmRz = isLeviChar ? 0.58 : -0.62;
+      lLegRx = isLeviChar ? -0.36 : -0.22;
+      rLegRx = isLeviChar ? -0.36 : 0.22;
+      if (isLeviChar) {
+        lElbowRx = -0.92; rElbowRx = -0.92;
+        lKneeRx = 0.58; rKneeRx = 0.58;
+        lAnkleRx = -0.22; rAnkleRx = -0.22;
+        headRx = 0.10;
+      }
     } else if (state.blocking) {
-      torsoRx = 0.12; lArmRx = -1.35; rArmRx = -1.35; lArmRz = -0.52; rArmRz = 0.52;
+      torsoRx = 0.12; lArmRx = -1.35; rArmRx = -1.35;
+      lArmRz = isLeviChar ? -0.44 : -0.52; rArmRz = isLeviChar ? 0.44 : 0.52;
+      if (isLeviChar) {
+        hipY = baseHipY - 0.08;
+        lElbowRx = -1.18; rElbowRx = -1.18;
+        lLegRx = -0.28; rLegRx = 0.16;
+        lKneeRx = 0.44; rKneeRx = 0.26;
+        lAnkleRx = -0.16; rAnkleRx = -0.10;
+        headRx = -0.08;
+      }
     } else if (state.anim === 'gil_point_away') {
       // Exact ABA Exterminate / Rapid Fire pose: Gilgamesh looks arrogantly away while pointing forward!
       torsoRy = -0.68;
@@ -13138,6 +13210,12 @@ class CharacterModelFactory {
     } else if (state.anim === 'cast_beam' || state.anim === 'ultimate') {
       torsoRx = 0.12; lArmRx = -1.55; rArmRx = -1.55; lArmRz = -0.2; rArmRz = 0.2;
       hipY = baseHipY + 0.04 + Math.sin(elapsed * 20) * 0.05;
+      if (isLeviChar) {
+        lElbowRx = -0.65; rElbowRx = -0.65;
+        lKneeRx = 0.34; rKneeRx = 0.34;
+        lAnkleRx = 0.18; rAnkleRx = 0.18;
+        headRx = -0.10;
+      }
     } else if (state.anim === 'attack' || state.anim === 'skill') {
       const swing = Math.sin(state.animTimer * 24);
       const odd = (state.comboStep || 0) % 2 === 1;
@@ -13174,14 +13252,23 @@ class CharacterModelFactory {
         rArmRx = -0.52; rArmRz = 0.28;
         lLegRx = -0.28; rLegRx = 0.28;
       } else if (visual.charId === 'levi') {
-        // Ultra-fast reverse-grip dual ultrahard blade crisscross slash!
+        // Ultra-fast reverse-grip dual ultrahard blade crisscross slash with bent elbows & agile lunge!
+        hipY = baseHipY - 0.10;
         torsoRy = odd ? -0.78 : 0.78;
-        torsoRx = 0.26;
-        lArmRx = odd ? (-1.85 + swing * 1.15) : (-0.95 - swing * 0.90);
-        rArmRx = odd ? (-0.95 - swing * 0.90) : (-1.85 + swing * 1.15);
-        lArmRz = odd ? -0.55 : 0.48;
-        rArmRz = odd ? -0.48 : 0.55;
-        lLegRx = -0.34; rLegRx = 0.34;
+        torsoRx = 0.28;
+        headRx = -0.22;
+        lArmRx = odd ? (-1.75 + swing * 1.10) : (-0.90 - swing * 0.85);
+        rArmRx = odd ? (-0.90 - swing * 0.85) : (-1.75 + swing * 1.10);
+        lArmRz = odd ? -0.58 : -0.34;
+        rArmRz = odd ? 0.34 : 0.58;
+        lElbowRx = odd ? (-0.52 - Math.abs(swing) * 0.42) : -1.08;
+        rElbowRx = odd ? -1.08 : (-0.52 - Math.abs(swing) * 0.42);
+        lLegRx = odd ? -0.54 : 0.28;
+        rLegRx = odd ? 0.28 : -0.54;
+        lKneeRx = odd ? 0.66 : 0.34;
+        rKneeRx = odd ? 0.34 : 0.66;
+        lAnkleRx = odd ? -0.10 : 0.18;
+        rAnkleRx = odd ? 0.18 : -0.10;
       } else {
         torsoRy = odd ? -0.55 : 0.55;
         torsoRx = 0.2;
@@ -13191,23 +13278,70 @@ class CharacterModelFactory {
       }
     } else if (state.anim === 'dash') {
       // Sleek forward-leaning anime flash-step / shunpo dash pose for [Q] Dash!
-      hipY = baseHipY - 0.08;
-      torsoRx = 0.42;
+      hipY = baseHipY - (isLeviChar ? 0.14 : 0.08);
+      torsoRx = isLeviChar ? 0.44 : 0.42;
       torsoRy = 0.0;
-      lArmRx = 0.85; lArmRz = -0.28;
-      rArmRx = 0.85; rArmRz = 0.28;
-      lLegRx = -0.58;
-      rLegRx = 0.62;
+      lArmRx = 0.88; lArmRz = -0.32;
+      rArmRx = 0.88; rArmRz = 0.32;
+      lLegRx = isLeviChar ? -0.84 : -0.58;
+      rLegRx = isLeviChar ? 0.66 : 0.62;
+      if (isLeviChar) {
+        headRx = -0.34;
+        lElbowRx = -0.55; rElbowRx = -0.55;
+        lKneeRx = 0.96; rKneeRx = 0.72;
+        lAnkleRx = 0.25; rAnkleRx = 0.42;
+      }
     } else if (!state.onGround) {
-      hipY = baseHipY + 0.1; lLegRx = 0.45; rLegRx = -0.32; lArmRx = -0.58; rArmRx = -0.58; lArmRz = 0.42; rArmRz = -0.42;
+      hipY = baseHipY + 0.1;
+      if (isLeviChar) {
+        torsoRx = 0.20;
+        headRx = -0.14;
+        lLegRx = -0.72; rLegRx = 0.36;
+        lKneeRx = 1.02; rKneeRx = 0.74;
+        lAnkleRx = 0.40; rAnkleRx = 0.48;
+        lArmRx = -0.58; rArmRx = -0.58;
+        lArmRz = -0.38; rArmRz = 0.38;
+        lElbowRx = -0.82; rElbowRx = -0.82;
+      } else {
+        lLegRx = 0.45; rLegRx = -0.32; lArmRx = -0.58; rArmRx = -0.58; lArmRz = 0.42; rArmRz = -0.42;
+      }
     } else if (state.anim === 'run') {
       const cyc = elapsed * 13.5;
-      torsoRx = 0.2;
-      hipY = baseHipY + Math.abs(Math.sin(cyc)) * 0.1;
-      lLegRx = Math.sin(cyc) * 0.82;
-      rLegRx = -Math.sin(cyc) * 0.82;
-      lArmRx = -Math.sin(cyc) * 0.74;
-      rArmRx = Math.sin(cyc) * 0.74;
+      if (isLeviChar) {
+        const evalRunLeg = (ph) => {
+          const ss = Math.sin(ph), cc = Math.cos(ph);
+          const swing = Math.max(0, -cc);
+          const push = Math.max(0, ss);
+          const lead = Math.max(0, -ss);
+          return {
+            hip: -0.10 + ss * 0.74,
+            knee: 0.24 + swing * 1.18 + push * 0.44 + lead * 0.20,
+            ankle: ss * 0.28 + swing * 0.22
+          };
+        };
+        const lg = evalRunLeg(cyc);
+        const rg = evalRunLeg(cyc + Math.PI);
+        torsoRx = 0.28;
+        torsoRy = -Math.sin(cyc) * 0.16;
+        headRx = -0.22;
+        hipY = baseHipY - 0.08 + Math.abs(Math.sin(cyc)) * 0.11;
+        lLegRx = lg.hip; lKneeRx = lg.knee; lAnkleRx = lg.ankle;
+        rLegRx = rg.hip; rKneeRx = rg.knee; rAnkleRx = rg.ankle;
+        // Opposite-phase arm pump held cleanly outside ODM scabbards with sharp athletic elbow bend!
+        lArmRx = -Math.sin(cyc) * 0.78 - 0.10;
+        rArmRx = Math.sin(cyc) * 0.78 - 0.10;
+        lArmRz = -0.28;
+        rArmRz = 0.28;
+        lElbowRx = -0.96 - Math.sin(cyc) * 0.34;
+        rElbowRx = -0.96 + Math.sin(cyc) * 0.34;
+      } else {
+        torsoRx = 0.2;
+        hipY = baseHipY + Math.abs(Math.sin(cyc)) * 0.1;
+        lLegRx = Math.sin(cyc) * 0.82;
+        rLegRx = -Math.sin(cyc) * 0.82;
+        lArmRx = -Math.sin(cyc) * 0.74;
+        rArmRx = Math.sin(cyc) * 0.74;
+      }
     } else {
       // Gear 4 Boundman continuously bounces elastically on the ground!
       const isBoundman = visual.charId === 'luffy' && visual.formIndex === 2;
@@ -13259,15 +13393,23 @@ class CharacterModelFactory {
         lLegRx = -0.08;
         rLegRx = 0.08;
       } else if (isLevi) {
-        // Calm, deadly Captain Levi standing pose matching model_Levi.webp (arms angled outward clear of ODM scabbards!)
+        // Calm, deadly Captain Levi relaxed stance with soft bent elbows & knees (never stiff rods!)
+        hipY = baseHipY - 0.01 + b * 0.028;
         torsoRy = -0.04;
         torsoRx = 0.02;
+        headRx = -0.02;
         lArmRx = 0.06 + b * 0.02;
         rArmRx = -0.06 - b * 0.02;
         lArmRz = -0.24;
         rArmRz = 0.24;
-        lLegRx = -0.03;
-        rLegRx = 0.03;
+        lElbowRx = -0.28 - b * 0.04;
+        rElbowRx = -0.34 + b * 0.04;
+        lLegRx = -0.05;
+        rLegRx = 0.05;
+        lKneeRx = 0.12;
+        rKneeRx = 0.10;
+        lAnkleRx = -0.07;
+        rAnkleRx = -0.15;
       } else {
         torsoRy = 0.16;
         lArmRx = -0.52 + b * 0.05;
@@ -13286,6 +13428,15 @@ class CharacterModelFactory {
     p.rightArm.rotation.z = lerp(p.rightArm.rotation.z, rArmRz, 16);
     p.leftLeg.rotation.x = lerp(p.leftLeg.rotation.x, lLegRx, 16);
     p.rightLeg.rotation.x = lerp(p.rightLeg.rotation.x, rLegRx, 16);
+    if (isLeviChar && visual.extra) {
+      if (p.headGroup) p.headGroup.rotation.x = lerp(p.headGroup.rotation.x, headRx, 14);
+      if (visual.extra.leviElbowL) visual.extra.leviElbowL.rotation.x = lerp(visual.extra.leviElbowL.rotation.x, lElbowRx, 20);
+      if (visual.extra.leviElbowR) visual.extra.leviElbowR.rotation.x = lerp(visual.extra.leviElbowR.rotation.x, rElbowRx, 20);
+      if (visual.extra.leviKneeL) visual.extra.leviKneeL.rotation.x = lerp(visual.extra.leviKneeL.rotation.x, lKneeRx, 18);
+      if (visual.extra.leviKneeR) visual.extra.leviKneeR.rotation.x = lerp(visual.extra.leviKneeR.rotation.x, rKneeRx, 18);
+      if (visual.extra.leviAnkleL) visual.extra.leviAnkleL.rotation.x = lerp(visual.extra.leviAnkleL.rotation.x, lAnkleRx, 18);
+      if (visual.extra.leviAnkleR) visual.extra.leviAnkleR.rotation.x = lerp(visual.extra.leviAnkleR.rotation.x, rAnkleRx, 18);
+    }
   }
 }
 
