@@ -11081,14 +11081,14 @@ class CharacterModelFactory {
     });
 
     this.leviFaceLoadPromise = Promise.all([
-      loadImg(baseDir + 'face_idle.png?v=61'),
-      loadImg(baseDir + 'face_attack.png?v=61'),
-      loadImg(baseDir + 'face_hurt.png?v=61'),
-      loadImg(baseDir + 'wings_emblem.png?v=61'),
-      loadImg(baseDir + 'hair_wrap.png?v=61'),
-      loadImg(baseDir + 'hair_front_bangs.png?v=61'),
-      loadImg(baseDir + 'ear.png?v=61'),
-      loadImg(baseDir + 'neck.png?v=61')
+      loadImg(baseDir + 'face_idle.png?v=62'),
+      loadImg(baseDir + 'face_attack.png?v=62'),
+      loadImg(baseDir + 'face_hurt.png?v=62'),
+      loadImg(baseDir + 'wings_emblem.png?v=62'),
+      loadImg(baseDir + 'hair_wrap.png?v=62'),
+      loadImg(baseDir + 'hair_front_bangs.png?v=62'),
+      loadImg(baseDir + 'ear.png?v=62'),
+      loadImg(baseDir + 'neck.png?v=62')
     ]).then(([idle, atk, hurt, wings, hWrap, hBangs, earImg, neckImg]) => {
       if (idle) this.leviFaceImages.idle = idle;
       if (atk) this.leviFaceImages.attack = atk;
@@ -11368,13 +11368,14 @@ class CharacterModelFactory {
     return this.leviTexCache;
   }
 
-  // v61r2: Sleek straight Attack on Titan V-jaw matching Front (160237), 3/4 (173122) & Side (163810)!
+  // v62: Compact noble V-jaw with gently recessed chin (-Z) tucked neatly beneath lower lip!
   evalLeviHeadContour(y) {
-    // [y, halfWidth, frontZ, backZ] — clean sleek diagonal jaw (no chipmunk cheek puff!)
+    // [y, halfWidth, frontZ, backZ] — tucked-in chin matching refs (no jutting underbite!)
     const table = [
-      [0.044, 0.048, 0.156, 0.094], // crisp firm softly-rounded chin (no pinch!)
-      [0.088, 0.094, 0.162, 0.036], // straight clean diagonal taper
-      [0.138, 0.128, 0.167, -0.042], // crisp mandibular corner below ear
+      [0.044, 0.048, 0.143, 0.106], // cleanly recessed rounded chin
+      [0.064, 0.072, 0.150, 0.078], // smooth rounded chin curve (no sharp corner)
+      [0.088, 0.094, 0.155, 0.044], // gentle hollow beneath lower lip
+      [0.138, 0.128, 0.164, -0.040], // crisp mandibular corner below ear
       [0.194, 0.146, 0.169, -0.106], // sleek cheek
       [0.258, 0.149, 0.163, -0.162], // eye/brow level
       [0.334, 0.145, 0.148, -0.184], // forehead
@@ -11397,7 +11398,7 @@ class CharacterModelFactory {
     return table[4].slice(1);
   }
 
-  // Exact Attack on Titan Levi side & 3/4 profile (sleek straight nose, subtle lips, neat chin!)
+  // Exact Attack on Titan Levi side & 3/4 profile (sleek straight nose, subtle lips, recessed natural chin!)
   evalLeviProfileBump(x, y) {
     const ax = Math.abs(x);
     if (ax >= 0.048) return 0;
@@ -11422,7 +11423,7 @@ class CharacterModelFactory {
     }
     if (y >= 0.114 && y <= 0.134) bump -= 0.0032 * Math.sin(((y - 0.114) / 0.020) * Math.PI);
     if (y >= 0.092 && y <= 0.116) bump += 0.0044 * Math.sin(((y - 0.092) / 0.024) * Math.PI);
-    if (y >= 0.048 && y <= 0.090) bump += 0.0042 * Math.sin(((y - 0.048) / 0.042) * Math.PI);
+    // Keep chin softly tucked in (no protruding shelf bump!)
     return bump * hf;
   }
 
@@ -11924,7 +11925,7 @@ class CharacterModelFactory {
     neckGeo.rotateY(Math.PI);
     const neck = new THREE.Mesh(neckGeo, neckSkinMat);
     neck.scale.set(0.98, 1.0, 1.12);
-    neck.position.set(0, 0.088, -0.046);
+    neck.position.set(0, 0.088, -0.052);
     neck.rotation.x = -0.08;
     neck.renderOrder = 0;
     const neckInk = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.077, 0.30, 24, 1, true), inkMat);
