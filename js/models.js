@@ -11367,15 +11367,15 @@ class CharacterModelFactory {
     return this.leviTexCache;
   }
 
-  // Exact v58 head contour with softened, fuller lower jaw/chin matching Screenshot_2026-12-27_101247.png!
+  // Shortened sleek anime V-line chin (y=0.042) + v66 slim cheekbones matching Screenshot_2026-12-27_101247.png!
   evalLeviHeadContour(y) {
-    // [y, halfWidth, frontZ, backZ] — soft rounded anime chin (no sharp spear point or sunken V-jaw!)
+    // [y, halfWidth, frontZ, backZ] — compact soft V-line chin (never long or spear-point!)
     const table = [
-      [0.018, 0.032, 0.145, 0.062],
-      [0.030, 0.052, 0.156, 0.048],
-      [0.056, 0.077, 0.165, 0.026],
-      [0.092, 0.105, 0.173, -0.004],
-      [0.142, 0.134, 0.180, -0.058],
+      [0.042, 0.028, 0.148, 0.046],
+      [0.056, 0.054, 0.158, 0.032],
+      [0.084, 0.089, 0.169, 0.008],
+      [0.118, 0.118, 0.177, -0.030],
+      [0.148, 0.138, 0.181, -0.064],
       [0.210, 0.158, 0.184, -0.136],
       [0.290, 0.172, 0.186, -0.190],
       [0.370, 0.172, 0.172, -0.200],
@@ -11398,7 +11398,7 @@ class CharacterModelFactory {
     return table[4].slice(1);
   }
 
-  // C1-smooth sharp anime side profile (straight protruding nose + philtrum notch + lips + firm chin!)
+  // C1-smooth sharp anime side profile (straight protruding nose + philtrum notch + lips + compact soft chin!)
   evalLeviProfileBump(x, y) {
     const ax = Math.abs(x);
     if (ax >= 0.054) return 0;
@@ -11419,10 +11419,10 @@ class CharacterModelFactory {
         bump += 0.036 * Math.sin(t * Math.PI * 0.5);
       }
     }
-    // Clean upper-lip notch, neat subtle lips, strong forward-angled anime chin!
+    // Clean upper-lip notch, neat subtle lips, compact softly-angled anime chin!
     if (y >= 0.112 && y <= 0.129) bump -= 0.0045 * Math.sin(((y - 0.112) / 0.017) * Math.PI);
     if (y >= 0.088 && y <= 0.114) bump += 0.0068 * Math.sin(((y - 0.088) / 0.026) * Math.PI);
-    if (y >= 0.022 && y <= 0.068) bump += 0.0110 * Math.sin(((y - 0.022) / 0.046) * Math.PI);
+    if (y >= 0.044 && y <= 0.082) bump += 0.0068 * Math.sin(((y - 0.044) / 0.038) * Math.PI);
     return bump * hf;
   }
 
@@ -11435,7 +11435,7 @@ class CharacterModelFactory {
     const tmpCol = new THREE.Color();
 
     for (let j = 0; j <= ySegs; j++) {
-      const y = 0.018 + (j / ySegs) * 0.482;
+      const y = 0.042 + (j / ySegs) * 0.458;
       const [hw, fZ, bZ] = this.evalLeviHeadContour(y);
       for (let k = 0; k <= rSegs; k++) {
         const th = (k / rSegs) * Math.PI * 2;
@@ -11448,8 +11448,8 @@ class CharacterModelFactory {
 
         const sideShade = Math.pow(Math.min(1, Math.abs(sx)), 1.7) * 0.50 + (cz < 0 ? 0.40 : 0);
         // Distinct soft warm shadow along underside of jaw (separates jaw cleanly from neck in side profile!)
-        const jawUnder = (y < 0.140 && cz < 0.55) ? (1 - y / 0.140) * (1 - Math.max(0, cz) / 0.55) * 0.65 : 0;
-        const lowShade = Math.max(jawUnder, y < 0.088 ? (1 - (y - 0.018) / 0.070) * 0.46 : 0);
+        const jawUnder = (y < 0.148 && cz < 0.55) ? (1 - y / 0.148) * (1 - Math.max(0, cz) / 0.55) * 0.65 : 0;
+        const lowShade = Math.max(jawUnder, y < 0.102 ? (1 - (y - 0.042) / 0.060) * 0.46 : 0);
         tmpCol.copy(colBase).lerp(colEdge, Math.min(1, sideShade)).lerp(colChin, Math.min(1, lowShade));
         colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
       }
@@ -11498,14 +11498,15 @@ class CharacterModelFactory {
     for (let j = 0; j <= segs; j++) {
       const v = j / segs;
       const y = y0 + v * S;
-      const [hw, fZ] = this.evalLeviHeadContour(Math.max(0.018, Math.min(0.49, y)));
+      const yPos = Math.max(0.042, y);
+      const [hw, fZ] = this.evalLeviHeadContour(Math.min(0.49, yPos));
       for (let i = 0; i <= segs; i++) {
         const u = i / segs;
         const x = x0 + u * S;
         const r = Math.min(0.98, Math.abs(x) / Math.max(0.02, hw));
         const cz = Math.sqrt(Math.max(0, 1 - r * r));
-        const z = Math.pow(cz, 0.72) * fZ + this.evalLeviProfileBump(x, y) + 0.009;
-        positions.push(x, y, z);
+        const z = Math.pow(cz, 0.72) * fZ + this.evalLeviProfileBump(x, yPos) + 0.009;
+        positions.push(x, yPos, z);
         uvs.push(u, v);
       }
     }
