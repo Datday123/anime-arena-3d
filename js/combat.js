@@ -888,6 +888,15 @@ class CombatEngine {
     this.effects = [];
     this.summons = [];
     this.domainZones = [];
+    if (this.game && Array.isArray(this.game.fighters)) {
+      this.game.fighters.forEach((f) => {
+        if (!f) return;
+        f.leviMotion = null;
+        f.leviBankAngle = 0;
+        f.leviPitchAngle = 0;
+        f.leviSpinTimer = 0;
+      });
+    }
     if (this.vfxPool) this.vfxPool.reset();
   }
 
@@ -2561,6 +2570,56 @@ class CombatEngine {
     const footPos = new THREE.Vector3(fighter.pos.x, fighter.pos.y + 0.15, fighter.pos.z);
     const midPos = new THREE.Vector3(fighter.pos.x, fighter.pos.y + 1.55, fighter.pos.z);
     const backDir = dir.clone().negate();
+
+    // Levi Ackerman: authentic twin-cable ODM grapple dash (live steel wires locked to waist hooks!)
+    if (fighter.charId === 'levi') {
+      const isF1 = (fighter.formIndex || 0) >= 1;
+      const right = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
+      const cableCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
+      const anchorDist = isF1 ? 16.5 : 14.0;
+      const anchorSpread = 2.3;
+      const anchorY = fighter.pos.y + 3.6;
+      const leftAnchor = fighter.pos.clone().addScaledVector(dir, anchorDist).addScaledVector(right, -anchorSpread).setY(anchorY);
+      const rightAnchor = fighter.pos.clone().addScaledVector(dir, anchorDist).addScaledVector(right, anchorSpread).setY(anchorY);
+      const wireLife = (fighter.dashTimer || 0.24) + 0.08;
+
+      this.spawnLeviDynamicCable(fighter, () => leftAnchor, 'left', { colorHex: cableCol, life: wireLife, width: isF1 ? 0.042 : 0.035, attachHook: true });
+      this.spawnLeviDynamicCable(fighter, () => rightAnchor, 'right', { colorHex: cableCol, life: wireLife, width: isF1 ? 0.042 : 0.035, attachHook: true });
+      this.spawnLeviGasJet(this.getLeviHipAnchors(fighter).back, backDir, isF1 ? 14 : 10, 1.0);
+
+      // Anchor spark pops ahead where hooks latch onto air/structure
+      if (this.vfxPool) {
+        this.vfxPool.spawnRadialSparks(leftAnchor, isF1 ? '#7dd3fc' : '#f8fafc', 6, 0.72);
+        this.vfxPool.spawnRadialSparks(rightAnchor, isF1 ? '#7dd3fc' : '#f8fafc', 6, 0.72);
+        this.vfxPool.spawnShockwaveRing(midPos, cableCol, 4.6, 0.26, dir);
+        this.vfxPool.spawnDustBurst(footPos, 7, { spread: 0.9, speed: 7.5, colorHex: 0xe2e8f0, scale: 0.85, duration: 0.44 });
+        this.vfxPool.spawnHitSparks(midPos, backDir, isF1 ? '#38bdf8' : '#e2e8f0', 12, 0.78);
+      }
+
+      // Trailing ODM gas puffs across the swing duration
+      const trailHost = new THREE.Group();
+      this.scene.add(trailHost);
+      let gasAcc = 0;
+      this.effects.push({
+        mesh: trailHost,
+        life: fighter.dashTimer || 0.24,
+        maxLife: fighter.dashTimer || 0.24,
+        update: (e, dt) => {
+          gasAcc += dt;
+          if (gasAcc >= 0.045 && fighter.hp > 0) {
+            gasAcc = 0;
+            this.spawnLeviGasJet(this.getLeviHipAnchors(fighter).back, backDir, 4, 0.72);
+          }
+        }
+      });
+
+      if (window.AnimeArena && window.AnimeArena.sound) {
+        window.AnimeArena.sound.playNoise(0.22, 2900, 'highpass', 0.30);
+        window.AnimeArena.sound.playTone(1180, 360, 0.16, 'triangle', 0.22);
+        window.AnimeArena.sound.playTone(320, 740, 0.10, 'sine', 0.14, 0.02);
+      }
+      return;
+    }
 
     if (this.vfxPool) {
       this.vfxPool.spawnDustBurst(footPos, 9, { spread: 0.9, speed: 8.5, scale: 0.85, duration: 0.42 });
@@ -10828,8 +10887,20 @@ class CombatEngine {
   }
 
   // =========================================================================
-  // LEVI ACKERMAN — ATTACK ON TITAN (ODM GEAR, BEYBLADE, NAPE DASH, THUNDER SPEARS)
+  // LEVI ACKERMAN — ATTACK ON TITAN (ODM CABLES, CYCLONE, 2-LAP ORBIT, THUNDER SPEARS, BEAST TITAN DROP)
   // =========================================================================
+  getLeviHipAnchors(fighter) {
+    const yaw = (fighter && fighter.yaw) || 0;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const px = fighter.pos.x, py = fighter.pos.y, pz = fighter.pos.z;
+    return {
+      left: new THREE.Vector3(px - rx * 0.38, py + 1.18, pz - rz * 0.38),
+      right: new THREE.Vector3(px + rx * 0.38, py + 1.18, pz + rz * 0.38),
+      back: new THREE.Vector3(px - fx * 0.38, py + 1.22, pz - fz * 0.38)
+    };
+  }
+
   spawnLeviCableLine(fromPos, toPos, colorHex = 0xe2e8f0, life = 0.28) {
     const dir = new THREE.Vector3().subVectors(toPos, fromPos);
     const len = Math.max(0.2, dir.length());
@@ -10848,30 +10919,713 @@ class CombatEngine {
     });
   }
 
-  spawnLeviXSlash(center, colorHex = 0xf8fafc, scale = 1.0) {
+  spawnLeviDynamicCable(fighter, anchorFn, side = 'left', opts = {}) {
+    const colorHex = opts.colorHex !== undefined ? opts.colorHex : 0xe2e8f0;
+    const life = opts.life || 0.42;
+    const width = opts.width || 0.036;
     const grp = new THREE.Group();
-    grp.position.copy(center);
-    grp.rotation.y = Math.random() * Math.PI * 2;
-    [-0.65, 0.65].forEach((rz) => {
-      const bladeArc = new THREE.Mesh(
-        new THREE.PlaneGeometry(5.8 * scale, 0.44 * scale),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
-      );
-      bladeArc.rotation.z = rz;
-      grp.add(bladeArc);
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.95,
+      toneMapped: false
     });
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(width, width, 1.0, 6), mat);
+    grp.add(wire);
+
+    let hook = null;
+    if (opts.attachHook) {
+      hook = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.16, 0),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, toneMapped: false })
+      );
+      grp.add(hook);
+    }
+
+    const up = new THREE.Vector3(0, 1, 0);
+    const tmpDir = new THREE.Vector3();
+    const syncWire = () => {
+      if (!fighter || fighter.hp <= 0) return;
+      const anchors = this.getLeviHipAnchors(fighter);
+      const from = anchors[side] || anchors.back;
+      const to = anchorFn();
+      if (!to) return;
+      tmpDir.subVectors(to, from);
+      const len = tmpDir.length();
+      if (len < 0.08) {
+        wire.visible = false;
+        return;
+      }
+      wire.visible = true;
+      wire.position.copy(from).addScaledVector(tmpDir, 0.5);
+      wire.scale.set(1, len, 1);
+      wire.quaternion.setFromUnitVectors(up, tmpDir.multiplyScalar(1 / len));
+      if (hook) hook.position.copy(to);
+    };
+    syncWire();
     this.scene.add(grp);
     this.effects.push({
       mesh: grp,
-      life: 0.28,
-      maxLife: 0.28,
+      life,
+      maxLife: life,
       update: (e) => {
+        syncWire();
         const r = e.life / e.maxLife;
-        const s = 1 + (1 - r) * 0.55;
-        grp.scale.set(s, s, s);
-        grp.children.forEach((c) => { if (c.material) c.material.opacity = r * 0.96; });
+        const op = r > 0.25 ? 0.95 : (r / 0.25) * 0.95;
+        mat.opacity = op;
+        if (hook && hook.material) hook.material.opacity = op;
       }
     });
+    return grp;
+  }
+
+  spawnLeviGasJet(pos, backDir, count = 8, scale = 1.0) {
+    if (!this.vfxPool) return;
+    const d = (backDir && backDir.lengthSq() > 0.001) ? backDir.clone().normalize() : new THREE.Vector3(0, 0, -1);
+    this.vfxPool.spawnDustBurst(pos, Math.max(2, Math.round(count * 0.7)), {
+      spread: 0.42 * scale,
+      speed: 7.2 * scale,
+      colorHex: 0xf1f5f9,
+      scale: 0.78 * scale,
+      opacity: 0.58,
+      duration: 0.36
+    });
+    this.vfxPool.spawnHitSparks(pos, d, '#e0f2fe', Math.max(2, Math.round(count * 0.65)), 0.72 * scale);
+  }
+
+  spawnLeviCycloneBurst(center, colorHex = 0xe2e8f0, accentHex = 0x38bdf8, radius = 4.2, opts = {}) {
+    const duration = opts.duration || 0.36;
+    const vertical = !!opts.vertical;
+    const tiltX = opts.tiltX !== undefined ? opts.tiltX : (vertical ? Math.PI * 0.5 : (Math.random() - 0.5) * 0.45);
+    const tiltZ = opts.tiltZ !== undefined ? opts.tiltZ : (vertical ? (Math.random() - 0.5) * 0.25 : (Math.random() - 0.5) * 0.52);
+    const height = opts.height !== undefined ? opts.height : (vertical ? radius * 1.4 : radius * 0.42);
+    const spinRate = opts.spinRate || 22;
+
+    const grp = new THREE.Group();
+    grp.position.copy(center);
+    grp.rotation.set(tiltX, Math.random() * Math.PI * 2, tiltZ);
+
+    const layers = [];
+    for (let i = 0; i < 3; i++) {
+      const rScale = 0.72 + i * 0.24;
+      const mat = new THREE.MeshBasicMaterial({
+        color: i === 1 ? accentHex : colorHex,
+        transparent: true,
+        opacity: i === 0 ? 0.38 : 0.24,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const arc = new THREE.Mesh(
+        new THREE.CylinderGeometry(radius * rScale * 0.88, radius * rScale * 1.06, height * (0.70 + i * 0.20), 20, 1, true, i * 2.0, Math.PI * 1.15),
+        mat
+      );
+      arc.rotation.y = i * 2.08;
+      grp.add(arc);
+      layers.push({ mesh: arc, mat, baseOp: mat.opacity, speed: spinRate * (i % 2 === 0 ? 1 : -1.25) });
+    }
+
+    const edgeRing = new THREE.Mesh(
+      new THREE.TorusGeometry(radius * 0.96, Math.max(0.055, radius * 0.022), 6, 32),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.62,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+      })
+    );
+    edgeRing.rotation.x = Math.PI * 0.5;
+    grp.add(edgeRing);
+
+    this.scene.add(grp);
+    this.effects.push({
+      mesh: grp,
+      life: duration,
+      maxLife: duration,
+      update: (e, dt) => {
+        const r = e.life / e.maxLife;
+        const p = 1 - r;
+        const s = 0.82 + p * 0.44;
+        grp.scale.set(s, 0.92 + p * 0.20, s);
+        layers.forEach((l) => {
+          l.mesh.rotation.y += l.speed * dt;
+          l.mat.opacity = l.baseOp * Math.pow(r, 1.35);
+        });
+        edgeRing.material.opacity = 0.62 * Math.pow(r, 1.45);
+      }
+    });
+  }
+
+  spawnLeviXSlash(center, colorHex = 0xf8fafc, scale = 1.0, opts = {}) {
+    const grp = new THREE.Group();
+    grp.position.copy(center);
+    if (opts.vertical) {
+      grp.rotation.y = opts.yaw !== undefined ? opts.yaw : Math.random() * Math.PI * 2;
+      grp.rotation.z = Math.PI * 0.5;
+    } else {
+      grp.rotation.y = opts.yaw !== undefined ? opts.yaw : Math.random() * Math.PI * 2;
+    }
+    const angles = opts.single ? [0] : [-0.62, 0.62];
+    const mats = [];
+    angles.forEach((rz, idx) => {
+      // Curved tapered crescent arc
+      const arcMat = new THREE.MeshBasicMaterial({
+        color: idx === 0 ? colorHex : (opts.accentHex || 0x7dd3fc),
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const arc = new THREE.Mesh(
+        new THREE.RingGeometry(2.15 * scale, 2.55 * scale, 20, 1, -0.95, 1.9),
+        arcMat
+      );
+      arc.rotation.z = rz;
+      arc.position.x = -0.35 * scale;
+      grp.add(arc);
+      mats.push({ mat: arcMat, baseOp: 0.56 });
+
+      // Razor bright core streak
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.68,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const bladeArc = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.5 * scale, 0.19 * scale),
+        coreMat
+      );
+      bladeArc.rotation.z = rz;
+      grp.add(bladeArc);
+      mats.push({ mat: coreMat, baseOp: 0.68 });
+
+      if (opts.vertical) {
+        const arcPerp = arc.clone();
+        arcPerp.rotation.y = Math.PI * 0.5;
+        const bladePerp = bladeArc.clone();
+        bladePerp.rotation.y = Math.PI * 0.5;
+        grp.add(arcPerp, bladePerp);
+      }
+    });
+    this.scene.add(grp);
+    const dur = opts.duration || 0.26;
+    this.effects.push({
+      mesh: grp,
+      life: dur,
+      maxLife: dur,
+      update: (e) => {
+        const r = e.life / e.maxLife;
+        const s = 1 + (1 - r) * 0.42;
+        grp.scale.set(s, s, s);
+        mats.forEach(({ mat, baseOp }) => { mat.opacity = Math.pow(r, 1.35) * baseOp; });
+      }
+    });
+  }
+
+  spawnThunderSpearExplosion(pos, radius = 7.2, isF1 = false, owner = null, target = null, directHit = false, damage = 0, kbForce = 26) {
+    const blastPos = pos.clone();
+    if (blastPos.y < 0.8) blastPos.y = 0.8;
+
+    // Bright blinding white-gold ignition flash core
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    );
+    core.position.copy(blastPos);
+    this.scene.add(core);
+    this.effects.push({
+      mesh: core,
+      life: 0.24,
+      maxLife: 0.24,
+      update: (e) => {
+        const p = 1 - e.life / e.maxLife;
+        core.scale.setScalar(0.8 + p * radius * 0.72);
+        core.material.opacity = (1 - p) * 0.98;
+      }
+    });
+
+    // Main fireball dome + crater + rocks + smoke + boom audio + camera shake
+    this.spawnExplosionDome(blastPos, isF1 ? '#fb923c' : '#f97316', radius);
+
+    // Secondary fiery tilted shockwave rings
+    if (this.vfxPool) {
+      this.vfxPool.spawnShockwaveRing(blastPos, 0xfef08a, radius * 1.45, 0.36);
+      this.vfxPool.spawnShockwaveRing(new THREE.Vector3(blastPos.x, 0.25, blastPos.z), 0xf97316, radius * 1.85, 0.48);
+      this.vfxPool.spawnRadialSparks(blastPos, '#fef08a', isF1 ? 26 : 18, 1.4);
+      this.vfxPool.spawnRadialSparks(blastPos, '#f97316', isF1 ? 22 : 16, 1.25);
+      this.vfxPool.spawnImpactFlash(blastPos, 0xffffff, true);
+      this.vfxPool.spawnDustBurst(new THREE.Vector3(blastPos.x, 0.4, blastPos.z), isF1 ? 14 : 10, {
+        spread: radius * 0.48,
+        speed: 12,
+        colorHex: 0x374151,
+        scale: 1.35,
+        opacity: 0.62,
+        duration: 0.95
+      });
+    }
+
+    // Authentic THUNDER Spear electric lightning arcs radiating from blast!
+    const bolts = isF1 ? 7 : 5;
+    for (let bi = 0; bi < bolts; bi++) {
+      const ang = (bi / bolts) * Math.PI * 2 + Math.random() * 0.4;
+      const endPt = blastPos.clone().add(new THREE.Vector3(
+        Math.cos(ang) * radius * (0.95 + Math.random() * 0.35),
+        (Math.random() - 0.15) * radius * 0.55,
+        Math.sin(ang) * radius * (0.95 + Math.random() * 0.35)
+      ));
+      if (endPt.y < 0.25) endPt.y = 0.25;
+      this.spawnConquerorLightning(blastPos, endPt, {
+        color: bi % 2 === 0 ? 0xfef08a : (isF1 ? 0x38bdf8 : 0xfb923c),
+        thickness: 0.22,
+        life: 0.32,
+        segs: 8,
+        jitter: 1.15
+      });
+    }
+
+    // AoE splash damage when target is caught inside blast (no double-hit on direct hits!)
+    if (!directHit && target && target.hp > 0 && owner) {
+      const d = target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)).distanceTo(blastPos);
+      if (d <= radius + 1.4) {
+        const kb = new THREE.Vector3().subVectors(target.pos, blastPos).setY(0);
+        if (kb.lengthSq() < 0.01) kb.set(0, 0, 1);
+        kb.normalize().multiplyScalar(kbForce).setY(10.5);
+        this.applyDamage(owner, target, damage, kb, 0.62, true);
+      }
+    }
+    this.game.addShake(isF1 ? 1.05 : 0.85);
+  }
+
+  // Frame-driven motion controller for Levi's ODM grapple, 2-lap orbit, & Beast Titan sky drop
+  updateLeviMotion(fighter, dt) {
+    const m = fighter && fighter.leviMotion;
+    if (!m) return;
+    if (fighter.hp <= 0) {
+      fighter.leviMotion = null;
+      fighter.leviBankAngle = 0;
+      fighter.leviPitchAngle = 0;
+      fighter.leviSpinTimer = 0;
+      return;
+    }
+
+    const sfx = window.AnimeArena.sound;
+    const isF1 = m.isF1;
+    const primaryHex = isF1 ? 0x38bdf8 : 0xf8fafc;
+    const accentHex = isF1 ? 0xef4444 : 0x38bdf8;
+    m.elapsed += dt;
+
+    // -----------------------------------------------------------------------
+    // 1. CHIÊU 1: HIGH-SPEED ODM CABLE ZIP -> DUAL-BLADE CYCLONE FINISHER
+    // -----------------------------------------------------------------------
+    if (m.kind === 'grapple_cyclone') {
+      if (m.phase === 'zip') {
+        const t = Math.min(1, m.elapsed / m.zipDur);
+        if (m.target && m.target.hp > 0) {
+          const toNow = new THREE.Vector3().subVectors(m.target.pos, m.startPos);
+          const dNow = Math.max(0.1, toNow.length());
+          toNow.normalize();
+          const reach = Math.min(m.maxRange, Math.max(0, dNow - 1.9));
+          m.endPos.copy(m.startPos).addScaledVector(toNow, reach);
+          m.endPos.y = Math.max(0, m.target.pos.y);
+          m.anchorL.copy(m.target.pos).add(new THREE.Vector3(-toNow.z * 1.15, 1.95, toNow.x * 1.15));
+          m.anchorR.copy(m.target.pos).add(new THREE.Vector3(toNow.z * 1.15, 1.95, -toNow.x * 1.15));
+        }
+        const ease = 1 - Math.pow(1 - t, 1.55);
+        fighter.pos.lerpVectors(m.startPos, m.endPos, ease);
+        fighter.pos.y = Math.max(0, m.startPos.y * (1 - ease) + m.endPos.y * ease + Math.sin(t * Math.PI) * 2.3);
+        const moveDir = new THREE.Vector3().subVectors(m.endPos, m.startPos).setY(0);
+        if (moveDir.lengthSq() > 0.001) {
+          moveDir.normalize();
+          fighter.yaw = Math.atan2(moveDir.x, moveDir.z);
+        }
+        fighter.anim = 'dash';
+        fighter.animTimer = 0.25;
+        fighter.leviPitchAngle = 0.44;
+        fighter.leviBankAngle = 0;
+
+        m.trailAcc += dt;
+        if (m.trailAcc >= 0.036) {
+          m.trailAcc = 0;
+          const back = moveDir.lengthSq() > 0.001 ? moveDir.clone().negate() : new THREE.Vector3(0, 0, -1);
+          this.spawnLeviGasJet(this.getLeviHipAnchors(fighter).back, back, 5, 0.85);
+        }
+
+        if (t >= 1) {
+          m.phase = 'cyclone';
+          m.elapsed = 0;
+          m.hitsDone = 0;
+          m.cycloneCenter.copy(fighter.pos).add(new THREE.Vector3(Math.sin(fighter.yaw) * 1.4, 1.75, Math.cos(fighter.yaw) * 1.4));
+          fighter.leviSpinTimer = m.cycloneDur;
+          fighter.leviPitchAngle = 0.16;
+          sfx.play('slash');
+          this.game.addShake(0.45);
+        }
+      } else if (m.phase === 'cyclone') {
+        const t = Math.min(1, m.elapsed / m.cycloneDur);
+        const center = (m.target && m.target.hp > 0)
+          ? m.target.pos.clone().add(new THREE.Vector3(0, 1.65, 0))
+          : m.cycloneCenter;
+        // Sweep tight spinning cyclone arc around the hit zone
+        const sweepAng = Math.atan2(fighter.pos.x - center.x, fighter.pos.z - center.z) + dt * 11.5;
+        const rad = 2.15 * (1 - 0.18 * Math.sin(t * Math.PI));
+        fighter.pos.x = center.x + Math.sin(sweepAng) * rad;
+        fighter.pos.z = center.z + Math.cos(sweepAng) * rad;
+        fighter.pos.y = Math.max(0, (1 - t) * 1.15);
+        fighter.yaw = Math.atan2(center.x - fighter.pos.x, center.z - fighter.pos.z);
+        fighter.anim = 'skill';
+        fighter.animTimer = 0.25;
+        fighter.leviBankAngle = -0.34;
+
+        const targetHits = Math.min(m.cycloneHits, Math.floor(t * m.cycloneHits) + 1);
+        while (m.hitsDone < targetHits) {
+          const idx = m.hitsDone++;
+          const isLast = idx === m.cycloneHits - 1;
+          const col = idx % 2 === 0 ? primaryHex : accentHex;
+          this.spawnLeviCycloneBurst(center, col, 0xffffff, isLast ? 4.8 : 3.6 + idx * 0.28, {
+            duration: isLast ? 0.42 : 0.28,
+            tiltX: (idx % 2 === 0 ? 0.28 : -0.34),
+            tiltZ: (idx % 3 === 0 ? -0.38 : 0.32),
+            spinRate: 26
+          });
+          this.spawnLeviXSlash(center, col, isLast ? 1.5 : 1.05, { accentHex: isF1 ? 0x7dd3fc : 0xffffff });
+          if (this.vfxPool) {
+            this.vfxPool.spawnRadialSparks(center, isF1 ? '#38bdf8' : '#e2e8f0', isLast ? 18 : 10, isLast ? 1.25 : 0.92);
+          }
+          if (idx % 2 === 0 || isLast) sfx.play(isLast ? 'heavy_hit' : 'slash');
+          if (m.target && m.target.hp > 0 && fighter.pos.distanceTo(m.target.pos) <= 9.8) {
+            const kbDir = new THREE.Vector3().subVectors(m.target.pos, fighter.pos).setY(0);
+            if (kbDir.lengthSq() < 0.01) kbDir.set(Math.sin(fighter.yaw), 0, Math.cos(fighter.yaw));
+            kbDir.normalize();
+            if (isLast && isF1) m.target.blocking = false;
+            const partDmg = m.totalDmg * (isLast ? 0.37 : (0.63 / (m.cycloneHits - 1)));
+            this.applyDamage(
+              fighter,
+              m.target,
+              partDmg,
+              kbDir.multiplyScalar(isLast ? 22 : 4).setY(isLast ? 8.5 : 1.8),
+              isLast ? 0.56 : 0.14,
+              isLast
+            );
+          }
+          if (isLast) this.game.addShake(0.76);
+        }
+
+        if (t >= 1) {
+          fighter.leviMotion = null;
+          fighter.leviBankAngle = 0;
+          fighter.leviPitchAngle = 0;
+          fighter.vel.y = -3.0;
+        }
+      }
+      return;
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. CHIÊU 3: TETHERED 2-LAP ODM ORBIT SLASH AROUND ENEMY
+    // -----------------------------------------------------------------------
+    if (m.kind === 'orbit_slash') {
+      const t = Math.min(1, m.elapsed / m.duration);
+      const center = (m.target && m.target.hp > 0) ? m.target.pos.clone() : m.fallbackCenter;
+      m.centerAnchor.copy(center).add(new THREE.Vector3(0, 1.9, 0));
+
+      const ang = m.startAng + t * Math.PI * 4; // EXACTLY 2 FULL 360° LOOPS!
+      const radBlend = Math.min(1, t / 0.16);
+      const rad = m.startRad + (m.orbitRad - m.startRad) * (1 - Math.pow(1 - radBlend, 2));
+      const lapHeight = t < 0.5
+        ? 1.0 + Math.sin(t * Math.PI) * 1.4
+        : 1.5 + Math.sin((t - 0.5) * Math.PI) * 1.65; // slightly higher nape sweep on lap 2!
+
+      const nx = center.x + Math.sin(ang) * rad;
+      const nz = center.z + Math.cos(ang) * rad;
+      const dx = nx - fighter.pos.x, dz = nz - fighter.pos.z;
+      fighter.pos.set(nx, Math.max(0, center.y + lapHeight), nz);
+      if (dx * dx + dz * dz > 0.0001) {
+        fighter.yaw = Math.atan2(dx, dz); // face forward along tangent velocity
+      }
+      fighter.anim = 'dash';
+      fighter.animTimer = 0.24;
+      fighter.leviBankAngle = -0.58; // dramatic inward centripetal lean!
+      fighter.leviPitchAngle = 0.22;
+
+      m.trailAcc += dt;
+      if (m.trailAcc >= 0.042) {
+        m.trailAcc = 0;
+        const back = new THREE.Vector3(-dx, 0, -dz);
+        if (back.lengthSq() > 0.0001) back.normalize();
+        this.spawnLeviGasJet(this.getLeviHipAnchors(fighter).back, back, 4, 0.78);
+        if (this.vfxPool) {
+          this.vfxPool.spawnRibbon(fighter.pos.clone().add(new THREE.Vector3(0, 1.35, 0)), fighter.yaw, isF1 ? '#38bdf8' : '#e2e8f0', {
+            radius: 1.85,
+            duration: 0.20,
+            tiltX: 0.12,
+            tiltZ: -0.45,
+            opacity: 0.65
+          });
+        }
+      }
+
+      const expectedHits = Math.min(m.totalHits, Math.floor(t * m.totalHits) + (t >= 0.05 ? 1 : 0));
+      while (m.hitsDone < expectedHits) {
+        const idx = m.hitsDone++;
+        const isLast = idx === m.totalHits - 1;
+        const isLap2 = idx >= m.totalHits / 2;
+        const col = isLast ? (isF1 ? 0xef4444 : 0xf87171) : (isLap2 ? accentHex : primaryHex);
+        const hitCenter = m.centerAnchor.clone();
+        this.spawnLeviXSlash(hitCenter, col, isLast ? 1.85 : (isLap2 ? 1.18 : 0.96), {
+          accentHex: 0xffffff,
+          duration: isLast ? 0.38 : 0.24
+        });
+        if (idx === 3 || isLast) {
+          fighter.leviSpinTimer = Math.max(fighter.leviSpinTimer || 0, isLast ? 0.42 : 0.24);
+          this.spawnLeviCycloneBurst(hitCenter, col, 0xffffff, isLast ? 5.2 : 3.9, { duration: 0.30, spinRate: 24 });
+        }
+        if (this.vfxPool) {
+          this.vfxPool.spawnRadialSparks(hitCenter, isLast ? '#f87171' : (isF1 ? '#38bdf8' : '#f8fafc'), isLast ? 20 : 8, isLast ? 1.3 : 0.85);
+        }
+        sfx.play(isLast ? 'heavy_hit' : 'slash');
+        if (m.target && m.target.hp > 0 && fighter.pos.distanceTo(m.target.pos) <= m.orbitRad + 5.5) {
+          if (isLast) m.target.blocking = false; // Guard Break nape execution on lap 2 finale!
+          const kbDir = new THREE.Vector3().subVectors(m.target.pos, fighter.pos).setY(0);
+          if (kbDir.lengthSq() < 0.01) kbDir.set(Math.sin(fighter.yaw), 0, Math.cos(fighter.yaw));
+          kbDir.normalize();
+          const weight = isLast ? 0.23 : (0.77 / (m.totalHits - 1));
+          this.applyDamage(
+            fighter,
+            m.target,
+            m.totalDmg * weight,
+            kbDir.multiplyScalar(isLast ? 26 : 3.5).setY(isLast ? 9.5 : 1.5),
+            isLast ? 0.72 : 0.14,
+            isLast
+          );
+        }
+        if (isLast) this.game.addShake(0.92);
+      }
+
+      if (t >= 1) {
+        fighter.leviMotion = null;
+        fighter.leviBankAngle = 0;
+        fighter.leviPitchAngle = 0;
+        fighter.yaw = Math.atan2(center.x - fighter.pos.x, center.z - fighter.pos.z);
+        fighter.vel.y = -3.0;
+      }
+      return;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. CHIÊU 5: ODM FLURRY -> SKY ASCENT -> APEX GLINT -> BEAST TITAN SKY-DROP!
+    // -----------------------------------------------------------------------
+    if (m.kind === 'beast_titan_ult') {
+      const center = (m.target && m.target.hp > 0) ? m.target.pos.clone() : m.fallbackCenter;
+      m.centerAnchor.copy(center).add(new THREE.Vector3(0, 1.9, 0));
+
+      if (m.phase === 'flurry') {
+        const segDur = m.flurrySegDur;
+        const stepIdx = Math.min(m.flurryCount - 1, Math.floor(m.elapsed / segDur));
+        const localT = Math.min(1, (m.elapsed - stepIdx * segDur) / segDur);
+        const ang = (stepIdx / m.flurryCount) * Math.PI * 2 + 0.35;
+        const rad = 5.4;
+        const targetPt = new THREE.Vector3(
+          center.x + Math.cos(ang) * rad,
+          Math.max(0.4, center.y + 1.1 + (stepIdx % 3) * 1.15),
+          center.z + Math.sin(ang) * rad
+        );
+        fighter.pos.lerp(targetPt, Math.min(1, dt * 22 + localT * 0.45));
+        fighter.yaw = Math.atan2(center.x - fighter.pos.x, center.z - fighter.pos.z);
+        fighter.anim = 'skill';
+        fighter.animTimer = 0.25;
+        fighter.leviSpinTimer = Math.max(fighter.leviSpinTimer || 0, 0.26);
+        fighter.leviBankAngle = (stepIdx % 2 === 0 ? -0.42 : 0.42);
+        fighter.leviPitchAngle = 0.20;
+
+        if (stepIdx >= m.hitsDone) {
+          m.hitsDone = stepIdx + 1;
+          const col = stepIdx % 2 === 0 ? primaryHex : (isF1 ? 0x93c5fd : 0xffffff);
+          this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, stepIdx % 2 === 0 ? 'left' : 'right', {
+            colorHex: col,
+            life: 0.22,
+            width: 0.036,
+            attachHook: true
+          });
+          this.spawnLeviXSlash(m.centerAnchor.clone(), col, isF1 ? 1.32 : 1.15, { accentHex: 0xffffff });
+          this.spawnLeviGasJet(this.getLeviHipAnchors(fighter).back, new THREE.Vector3(-Math.sin(fighter.yaw), 0.1, -Math.cos(fighter.yaw)), 5, 0.85);
+          sfx.play('slash');
+          if (m.target && m.target.hp > 0 && fighter.pos.distanceTo(m.target.pos) <= (isF1 ? 18 : 14)) {
+            this.applyDamage(fighter, m.target, (m.totalDmg * 0.60) / m.flurryCount, new THREE.Vector3(0, 2.6, 0), 0.16, false);
+          }
+          this.game.addShake(0.32);
+        }
+
+        if (m.elapsed >= m.flurryCount * segDur) {
+          m.phase = 'ascend';
+          m.elapsed = 0;
+          m.ascendStart.copy(fighter.pos);
+          const sideAng = fighter.yaw + Math.PI * 0.5;
+          const apexH = isF1 ? 17.5 : 15.0;
+          m.apexPos.set(center.x + Math.sin(sideAng) * 2.0, center.y + apexH, center.z + Math.cos(sideAng) * 2.0);
+          m.skyAnchorL.set(m.apexPos.x - 3.6, m.apexPos.y + 8.5, m.apexPos.z);
+          m.skyAnchorR.set(m.apexPos.x + 3.6, m.apexPos.y + 8.5, m.apexPos.z);
+          this.spawnLeviDynamicCable(fighter, () => m.skyAnchorL, 'left', { colorHex: primaryHex, life: 0.50, width: 0.044, attachHook: true });
+          this.spawnLeviDynamicCable(fighter, () => m.skyAnchorR, 'right', { colorHex: primaryHex, life: 0.50, width: 0.044, attachHook: true });
+          this.spawnLeviGasJet(fighter.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), new THREE.Vector3(0, -1, 0), 14, 1.35);
+          this.spawnRingWave(new THREE.Vector3(fighter.pos.x, 0.2, fighter.pos.z), primaryHex, 12, 0.4);
+          sfx.playNoise(0.28, 3000, 'highpass', 0.34);
+          sfx.playTone(420, 1180, 0.28, 'triangle', 0.24);
+        }
+      } else if (m.phase === 'ascend') {
+        const t = Math.min(1, m.elapsed / m.ascendDur);
+        const ease = 1 - Math.pow(1 - t, 2.2);
+        fighter.pos.lerpVectors(m.ascendStart, m.apexPos, ease);
+        fighter.yaw = Math.atan2(center.x - fighter.pos.x, center.z - fighter.pos.z);
+        fighter.anim = 'ultimate';
+        fighter.animTimer = 0.4;
+        fighter.leviPitchAngle = -0.35;
+        fighter.leviBankAngle = 0;
+
+        m.trailAcc += dt;
+        if (m.trailAcc >= 0.04) {
+          m.trailAcc = 0;
+          this.spawnLeviGasJet(fighter.pos.clone().add(new THREE.Vector3(0, 0.4, 0)), new THREE.Vector3(0, -1, 0), 5, 0.95);
+        }
+
+        if (t >= 1) {
+          m.phase = 'hang';
+          m.elapsed = 0;
+          m.diveStart.copy(fighter.pos);
+          // Dramatic anime twin-blade apex flash + vertical aiming wires onto the enemy's nape!
+          if (this.vfxPool) {
+            this.vfxPool.spawnImpactFlash(fighter.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), isF1 ? 0x7dd3fc : 0xffffff, true);
+          }
+          this.spawnLeviXSlash(fighter.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffffff, 1.4, { duration: 0.24 });
+          this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, 'left', { colorHex: isF1 ? 0xef4444 : 0x38bdf8, life: 0.44, width: 0.042, attachHook: true });
+          this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, 'right', { colorHex: isF1 ? 0xef4444 : 0x38bdf8, life: 0.44, width: 0.042, attachHook: true });
+          sfx.playTone(900, 1850, 0.17, 'sine', 0.22);
+        }
+      } else if (m.phase === 'hang') {
+        // Brief dramatic suspended apex before plunging down like Beast Titan scene!
+        const t = Math.min(1, m.elapsed / m.hangDur);
+        fighter.pos.y = m.apexPos.y + Math.sin(t * Math.PI) * 0.6;
+        fighter.yaw = Math.atan2(center.x - fighter.pos.x, center.z - fighter.pos.z);
+        fighter.leviPitchAngle = -0.15 + t * 0.95; // tilts forward into the dive!
+        fighter.leviSpinTimer = Math.max(fighter.leviSpinTimer || 0, 0.20);
+        if (t >= 1) {
+          m.phase = 'dive';
+          m.elapsed = 0;
+          m.diveStart.copy(fighter.pos);
+          m.diveEnd.set(center.x, 0, center.z);
+          fighter.leviSpinTimer = 0.62;
+          sfx.playNoise(0.32, 2200, 'bandpass', 0.38);
+          sfx.playTone(1240, 180, 0.26, 'sawtooth', 0.24);
+        }
+      } else if (m.phase === 'dive') {
+        const t = Math.min(1, m.elapsed / m.diveDur);
+        m.diveEnd.set(center.x, 0, center.z);
+        const accel = t * t; // brutal gravity-assisted meteor plunge!
+        fighter.pos.lerpVectors(m.diveStart, m.diveEnd, accel);
+        fighter.yaw = Math.atan2(center.x - fighter.pos.x, center.z - fighter.pos.z);
+        fighter.leviPitchAngle = 1.18;
+        fighter.leviBankAngle = 0;
+        fighter.anim = 'ultimate';
+        fighter.animTimer = 0.35;
+
+        m.trailAcc += dt;
+        if (m.trailAcc >= 0.032) {
+          m.trailAcc = 0;
+          this.spawnLeviCycloneBurst(fighter.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), primaryHex, isF1 ? 0xef4444 : 0xffffff, 2.9 + t * 2.2, {
+            vertical: true,
+            duration: 0.20,
+            spinRate: 30
+          });
+          if (this.vfxPool) {
+            this.vfxPool.spawnHitSparks(fighter.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), new THREE.Vector3(0, 1, 0), isF1 ? '#38bdf8' : '#f8fafc', 6, 1.15);
+          }
+        }
+
+        if (t >= 1) {
+          // COLOSSAL BEAST TITAN CLEAVE IMPACT!
+          const impactPt = new THREE.Vector3(center.x, 0.2, center.z);
+          fighter.pos.set(center.x + Math.sin(fighter.yaw) * -1.4, 0, center.z + Math.cos(fighter.yaw) * -1.4);
+          fighter.leviPitchAngle = 0;
+          fighter.leviBankAngle = 0;
+          fighter.leviSpinTimer = 0.22;
+          fighter.leviMotion = null;
+          fighter.vel.y = 0;
+
+          // Giant sky-to-earth vertical crescent cleave
+          const skySlashPt = new THREE.Vector3(center.x, 5.2, center.z);
+          this.spawnLeviXSlash(skySlashPt, isF1 ? 0xef4444 : 0xf8fafc, isF1 ? 3.2 : 2.75, {
+            vertical: true,
+            yaw: fighter.yaw + Math.PI * 0.5,
+            accentHex: 0x38bdf8,
+            duration: 0.48
+          });
+          this.spawnLeviCycloneBurst(new THREE.Vector3(center.x, 2.6, center.z), primaryHex, isF1 ? 0xef4444 : 0xe2e8f0, isF1 ? 9.5 : 7.5, {
+            duration: 0.55,
+            height: 7.5,
+            spinRate: 24
+          });
+
+          // Vertical skybeam cleavage pillar
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(isF1 ? 1.45 : 1.1, isF1 ? 2.8 : 2.1, 28, 16, 1, true),
+            new THREE.MeshBasicMaterial({
+              color: isF1 ? 0x38bdf8 : 0xbae6fd,
+              transparent: true,
+              opacity: 0.42,
+              blending: THREE.AdditiveBlending,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              toneMapped: false
+            })
+          );
+          pillar.position.set(center.x, 14, center.z);
+          this.scene.add(pillar);
+          this.effects.push({
+            mesh: pillar,
+            life: 0.42,
+            maxLife: 0.42,
+            update: (e) => {
+              const r = e.life / e.maxLife;
+              pillar.scale.set(1 + (1 - r) * 0.65, 1, 1 + (1 - r) * 0.65);
+              pillar.material.opacity = r * 0.42;
+            }
+          });
+
+          // Massive ground explosion + radial shockwaves + lightning arcs
+          this.spawnExplosionDome(impactPt.clone().add(new THREE.Vector3(0, 1.4, 0)), isF1 ? '#38bdf8' : '#e2e8f0', isF1 ? 18 : 14);
+          this.spawnRingWave(impactPt, primaryHex, isF1 ? 28 : 22, 0.72);
+          this.spawnRingWave(impactPt.clone().add(new THREE.Vector3(0, 0.15, 0)), isF1 ? 0xef4444 : 0xffffff, isF1 ? 21 : 16, 0.52);
+          for (let bi = 0; bi < (isF1 ? 7 : 5); bi++) {
+            const ba = (bi / (isF1 ? 7 : 5)) * Math.PI * 2;
+            this.spawnConquerorLightning(
+              impactPt.clone().add(new THREE.Vector3(0, 1.8, 0)),
+              impactPt.clone().add(new THREE.Vector3(Math.cos(ba) * 14, 0.5 + (bi % 3) * 2.5, Math.sin(ba) * 14)),
+              { color: bi % 2 === 0 ? 0xffffff : (isF1 ? 0x38bdf8 : 0x93c5fd), thickness: 0.25, life: 0.40, segs: 9, jitter: 1.3 }
+            );
+          }
+          if (this.vfxPool) {
+            this.vfxPool.spawnRadialSparks(impactPt.clone().add(new THREE.Vector3(0, 1.6, 0)), isF1 ? '#38bdf8' : '#ffffff', 30, 1.55);
+            this.vfxPool.spawnImpactFlash(impactPt.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xffffff, true);
+          }
+          sfx.play('heavy_hit');
+          sfx.play('explosion');
+          this.game.addShake(1.6);
+
+          if (m.target && m.target.hp > 0 && fighter.pos.distanceTo(m.target.pos) <= (isF1 ? 20 : 16)) {
+            m.target.blocking = false;
+            this.applyDamage(fighter, m.target, m.totalDmg * 0.40, new THREE.Vector3(0, 14.5, 0), 1.1, true);
+          }
+        }
+      }
+    }
   }
 
   doLeviBladeM1(attacker, target, skill, fwd, dmgScale) {
@@ -10891,123 +11645,230 @@ class CombatEngine {
         const dmg = skill.damage * dmgScale * (isFinisher ? 1.35 : 1.0);
         const kb = fwd.clone().multiplyScalar(isFinisher ? 18 : 6).setY(isFinisher ? 5.5 : 1.2);
         this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.34 : 0.11, isFinisher);
-        this.spawnLeviXSlash(target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), isF1 ? 0x7dd3fc : 0xf8fafc, isFinisher ? 0.95 : 0.58);
+        this.spawnLeviXSlash(target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), isF1 ? 0x7dd3fc : 0xf8fafc, isFinisher ? 1.05 : 0.65);
       }
     }
   }
 
+  // CHIÊU 1: High-speed twin ODM wire zip (NO teleport!) -> Dual-blade cyclone buzzsaw slash!
   doLeviGrapple(attacker, target, fwd, skill, dmgScale) {
     const sfx = window.AnimeArena.sound;
-    sfx.play('teleport');
     const isF1 = (attacker.formIndex || 0) >= 1;
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.50;
-    const startPos = attacker.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
-    const goalPos = (target && target.hp > 0)
+    const startPos = attacker.pos.clone();
+    const maxRange = skill.range || (isF1 ? 46 : 36);
+    const hasLiveTarget = !!(target && target.hp > 0);
+    const rawGoal = hasLiveTarget
       ? target.pos.clone()
-      : attacker.pos.clone().addScaledVector(fwd, Math.min(28, skill.range || 30));
-    const cableCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
-    this.spawnLeviCableLine(startPos.clone().add(new THREE.Vector3(-0.4, 0, 0)), goalPos.clone().add(new THREE.Vector3(-0.8, 1.8, 0)), cableCol, 0.34);
-    this.spawnLeviCableLine(startPos.clone().add(new THREE.Vector3(0.4, 0, 0)), goalPos.clone().add(new THREE.Vector3(0.8, 1.8, 0)), cableCol, 0.34);
-    this.spawnRingWave(new THREE.Vector3(attacker.pos.x, 1.2, attacker.pos.z), 0xe2e8f0, 7.5, 0.32);
-
-    const dir = new THREE.Vector3().subVectors(goalPos, attacker.pos);
-    const dist = Math.max(0.1, dir.length());
+      : attacker.pos.clone().addScaledVector(fwd, Math.min(24, maxRange));
+    const dir = new THREE.Vector3().subVectors(rawGoal, startPos).setY(0);
+    const fullDist = Math.max(0.5, dir.length());
     dir.normalize();
-    const stopDist = Math.max(0, Math.min(skill.range || 36, dist - 2.2));
-    attacker.pos.addScaledVector(dir, stopDist);
+    const travel = Math.min(maxRange, Math.max(1.5, hasLiveTarget ? fullDist - 1.9 : fullDist));
+    const endPos = startPos.clone().addScaledVector(dir, travel);
+    endPos.y = hasLiveTarget ? Math.max(0, target.pos.y) : 0;
+
+    const right = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
+    const anchorL = rawGoal.clone().addScaledVector(right, -1.15).setY(Math.max(1.9, rawGoal.y + 1.95));
+    const anchorR = rawGoal.clone().addScaledVector(right, 1.15).setY(Math.max(1.9, rawGoal.y + 1.95));
+    const zipSpeed = isF1 ? 68 : 58;
+    const zipDur = Math.max(0.16, Math.min(0.48, travel / zipSpeed));
+    const cycloneDur = isF1 ? 0.56 : 0.50;
+    const cableCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
+
+    attacker.anim = 'dash';
+    attacker.animTimer = zipDur + cycloneDur;
     attacker.yaw = Math.atan2(dir.x, dir.z);
 
-    if (this.vfxPool) {
-      this.vfxPool.spawnDustBurst(attacker.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 14, { spread: 2.2, speed: 11, colorHex: 0xe2e8f0, scale: 0.9, duration: 0.42 });
-    }
-    this.spawnLeviXSlash(attacker.pos.clone().addScaledVector(dir, 2.2).add(new THREE.Vector3(0, 1.8, 0)), isF1 ? 0x38bdf8 : 0xffffff, 1.25);
-    this.game.addShake(0.65);
+    // Live twin steel wires pulling Levi smoothly toward the target
+    this.spawnLeviDynamicCable(attacker, () => anchorL, 'left', { colorHex: cableCol, life: zipDur + 0.14, width: isF1 ? 0.044 : 0.036, attachHook: true });
+    this.spawnLeviDynamicCable(attacker, () => anchorR, 'right', { colorHex: cableCol, life: zipDur + 0.14, width: isF1 ? 0.044 : 0.036, attachHook: true });
+    this.spawnLeviGasJet(this.getLeviHipAnchors(attacker).back, dir.clone().negate(), isF1 ? 16 : 12, 1.15);
+    this.spawnRingWave(new THREE.Vector3(startPos.x, 0.35, startPos.z), cableCol, 7.2, 0.32);
+    sfx.playNoise(0.24, 2900, 'highpass', 0.32);
+    sfx.playTone(1250, 340, 0.19, 'triangle', 0.24);
 
-    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 9.5) {
-      sfx.play('slash');
-      this.applyDamage(attacker, target, skill.damage * dmgScale, dir.clone().multiplyScalar(22).setY(8.5), 0.55, true);
-    }
+    attacker.leviMotion = {
+      kind: 'grapple_cyclone',
+      phase: 'zip',
+      isF1,
+      target: hasLiveTarget ? target : null,
+      startPos,
+      endPos,
+      anchorL,
+      anchorR,
+      cycloneCenter: endPos.clone().add(new THREE.Vector3(0, 1.7, 0)),
+      maxRange,
+      elapsed: 0,
+      zipDur,
+      cycloneDur,
+      cycloneHits: isF1 ? 5 : 4,
+      hitsDone: 0,
+      totalDmg: skill.damage * dmgScale,
+      trailAcc: 0
+    };
   }
 
+  // CHIÊU 2: Enhanced Beyblade Sawblade Spin (layered 3D cyclone vortex + dual ribbons + ground steam swirl!)
   doLeviBeyblade(attacker, target, skill, dmgScale) {
     const sfx = window.AnimeArena.sound;
     sfx.play('slash');
+    sfx.playNoise(0.28, 2200, 'bandpass', 0.32);
     const isF1 = (attacker.formIndex || 0) >= 1;
     const hits = skill.count || 5;
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.78;
-    attacker.leviSpinTimer = 0.76;
     const r = skill.range || 16;
+    const totalDur = (hits - 1) * 0.115 + 0.22;
+    attacker.anim = 'skill';
+    attacker.animTimer = totalDur + 0.1;
+    attacker.leviSpinTimer = totalDur + 0.12;
 
-    for (let i = 0; i < hits; i++) {
-      setTimeout(() => {
-        if (!attacker || attacker.hp <= 0) return;
-        const col = (i % 2 === 0) ? (isF1 ? 0x38bdf8 : 0xf8fafc) : (isF1 ? 0x93c5fd : 0xef4444);
-        this.spawnRingWave(attacker.pos.clone().add(new THREE.Vector3(0, 1.45 + (i % 3) * 0.35, 0)), col, r * 0.85, 0.24);
-        this.spawnLeviXSlash(attacker.pos.clone().add(new THREE.Vector3(0, 1.7, 0)), col, 1.05 + (isF1 ? 0.25 : 0));
-        if (i % 2 === 0) sfx.play('slash');
-        if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= r + 2.5) {
-          const push = new THREE.Vector3().subVectors(target.pos, attacker.pos).normalize();
-          if (i === hits - 1) target.blocking = false;
-          this.applyDamage(attacker, target, (skill.damage / hits) * dmgScale, push.multiplyScalar(i === hits - 1 ? 24 : 5).setY(i === hits - 1 ? 9 : 2), i === hits - 1 ? 0.6 : 0.14, i === hits - 1);
-        }
-      }, i * 115);
+    // Initial upward ground steam swirl
+    this.spawnRingWave(new THREE.Vector3(attacker.pos.x, 0.22, attacker.pos.z), isF1 ? 0x38bdf8 : 0xe2e8f0, r * 0.72, 0.38);
+    if (this.vfxPool) {
+      this.vfxPool.spawnDustBurst(new THREE.Vector3(attacker.pos.x, 0.3, attacker.pos.z), 12, {
+        spread: 2.2,
+        speed: 9.5,
+        colorHex: 0xe2e8f0,
+        scale: 1.05,
+        opacity: 0.54,
+        duration: 0.58
+      });
     }
+
+    // Driven inside CombatEngine.effects (frame-synced & auto-cleaned on reset!)
+    const driver = new THREE.Group();
+    this.scene.add(driver);
+    let elapsed = 0;
+    let hitsDone = 0;
+    const tickInterval = 0.115;
+
+    this.effects.push({
+      mesh: driver,
+      life: totalDur + 0.1,
+      maxLife: totalDur + 0.1,
+      update: (e, dt) => {
+        if (!attacker || attacker.hp <= 0) {
+          e.life = 0;
+          return;
+        }
+        elapsed += dt;
+        const targetHits = Math.min(hits, Math.floor(elapsed / tickInterval) + 1);
+        while (hitsDone < targetHits) {
+          const i = hitsDone++;
+          const isLast = i === hits - 1;
+          const col = (i % 2 === 0) ? (isF1 ? 0x38bdf8 : 0xf8fafc) : (isF1 ? 0xef4444 : 0x60a5fa);
+          const accent = (i % 2 === 0) ? 0xffffff : (isF1 ? 0x7dd3fc : 0xe2e8f0);
+          const center = attacker.pos.clone().add(new THREE.Vector3(0, 1.55 + (i % 3) * 0.28, 0));
+
+          // Layered twisting 3D cyclone shells
+          this.spawnLeviCycloneBurst(center, col, accent, (isLast ? r * 0.68 : r * (0.42 + (i / hits) * 0.18)), {
+            duration: isLast ? 0.44 : 0.28,
+            tiltX: (i % 2 === 0 ? 0.26 : -0.30),
+            tiltZ: (i % 3 === 0 ? 0.40 : -0.36),
+            height: isLast ? 4.4 : 2.8,
+            spinRate: isLast ? 28 : 22
+          });
+          // Dual-sword opposing crescent ribbons
+          if (this.vfxPool) {
+            this.vfxPool.spawnRibbon(center, attacker.yaw + i * 1.1, col, { radius: isLast ? 4.4 : 3.2, tiltZ: 0.42, mirror: i % 2 === 0, duration: 0.20, spinRate: 8.5, opacity: 0.90 });
+            this.vfxPool.spawnRibbon(center, attacker.yaw + i * 1.1 + Math.PI, '#ffffff', { radius: isLast ? 3.8 : 2.75, tiltZ: -0.46, mirror: i % 2 !== 0, duration: 0.18, spinRate: -8.5, opacity: 0.85 });
+            this.vfxPool.spawnRadialSparks(center, isF1 ? '#7dd3fc' : '#f8fafc', isLast ? 24 : 9, isLast ? 1.35 : 0.9);
+          }
+          this.spawnLeviXSlash(center, col, isLast ? 1.75 : (1.05 + (isF1 ? 0.22 : 0)), { accentHex: 0xffffff, duration: isLast ? 0.38 : 0.24 });
+          this.spawnRingWave(new THREE.Vector3(attacker.pos.x, 0.28 + (i % 3) * 0.45, attacker.pos.z), col, r * (isLast ? 1.05 : 0.72), isLast ? 0.42 : 0.24);
+          if (i % 2 === 0 || isLast) sfx.play(isLast ? 'heavy_hit' : 'slash');
+          if (isLast) this.game.addShake(0.85);
+
+          if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= r + 2.5) {
+            const push = new THREE.Vector3().subVectors(target.pos, attacker.pos).setY(0);
+            if (push.lengthSq() < 0.01) push.set(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw));
+            push.normalize();
+            if (isLast) target.blocking = false;
+            this.applyDamage(attacker, target, (skill.damage / hits) * dmgScale, push.multiplyScalar(isLast ? 24 : 5).setY(isLast ? 9 : 2), isLast ? 0.62 : 0.14, isLast);
+          }
+        }
+      }
+    });
   }
 
+  // CHIÊU 3: Twin ODM cables tethered onto enemy — swing 2 FULL readable laps while slashing!
   doLeviNapeDash(attacker, target, fwd, skill, dmgScale) {
     const sfx = window.AnimeArena.sound;
-    sfx.play('teleport');
     const isF1 = (attacker.formIndex || 0) >= 1;
-    attacker.anim = 'skill';
-    attacker.animTimer = 0.42;
-    this.spawnRingWave(new THREE.Vector3(attacker.pos.x, 1.0, attacker.pos.z), 0xe2e8f0, 6.5, 0.28);
+    const hasLiveTarget = !!(target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= (skill.range || 32) + 12);
+    const fallbackCenter = attacker.pos.clone().addScaledVector(fwd, 7.5);
+    const center = hasLiveTarget ? target.pos.clone() : fallbackCenter;
+    const centerAnchor = center.clone().add(new THREE.Vector3(0, 1.9, 0));
 
-    if (target && target.hp > 0) {
-      const tFwd = new THREE.Vector3(Math.sin(target.yaw || 0), 0, Math.cos(target.yaw || 0));
-      attacker.pos.copy(target.pos).addScaledVector(tFwd, -2.9);
-      attacker.pos.y = target.pos.y;
-      const toT = new THREE.Vector3().subVectors(target.pos, attacker.pos).normalize();
-      attacker.yaw = Math.atan2(toT.x, toT.z);
-    } else {
-      attacker.pos.addScaledVector(fwd, Math.min(20, skill.range || 24));
-    }
+    const startAng = Math.atan2(attacker.pos.x - center.x, attacker.pos.z - center.z);
+    const startRad = Math.max(2.6, Math.hypot(attacker.pos.x - center.x, attacker.pos.z - center.z));
+    const orbitRad = isF1 ? 5.2 : 5.0;
+    const duration = isF1 ? 1.16 : 1.32; // readable ~0.58-0.66s per full lap!
+    const cableCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
 
-    sfx.play('slash');
-    this.spawnLeviXSlash(attacker.pos.clone().add(new THREE.Vector3(Math.sin(attacker.yaw) * 2.4, 1.9, Math.cos(attacker.yaw) * 2.4)), isF1 ? 0xef4444 : 0xf87171, 1.55);
-    this.game.addShake(0.85);
+    attacker.anim = 'dash';
+    attacker.animTimer = duration + 0.15;
 
-    if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= 9.5) {
-      target.blocking = false; // Guard Break nape execution!
-      const hitDir = new THREE.Vector3().subVectors(target.pos, attacker.pos).normalize();
-      this.applyDamage(attacker, target, skill.damage * dmgScale, hitDir.multiplyScalar(28).setY(10), 0.72, true);
-    }
+    const motion = {
+      kind: 'orbit_slash',
+      isF1,
+      target: hasLiveTarget ? target : null,
+      fallbackCenter,
+      centerAnchor,
+      startAng,
+      startRad,
+      orbitRad,
+      duration,
+      elapsed: 0,
+      totalHits: 8, // 4 slashes per lap across 2 laps!
+      hitsDone: 0,
+      totalDmg: skill.damage * dmgScale,
+      trailAcc: 0
+    };
+    attacker.leviMotion = motion;
+
+    // Live twin cables tethered straight from Levi's hips to the enemy throughout both laps!
+    this.spawnLeviDynamicCable(attacker, () => motion.centerAnchor, 'left', { colorHex: cableCol, life: duration + 0.08, width: isF1 ? 0.044 : 0.036, attachHook: true });
+    this.spawnLeviDynamicCable(attacker, () => motion.centerAnchor, 'right', { colorHex: cableCol, life: duration + 0.08, width: isF1 ? 0.044 : 0.036, attachHook: true });
+    this.spawnLeviGasJet(this.getLeviHipAnchors(attacker).back, fwd.clone().negate(), 12, 1.0);
+    this.spawnRingWave(new THREE.Vector3(center.x, 0.25, center.z), cableCol, orbitRad * 1.45, 0.42);
+    sfx.playNoise(0.24, 2800, 'highpass', 0.30);
+    sfx.playTone(1080, 420, 0.18, 'triangle', 0.22);
   }
 
+  // CHIÊU 4: Thunder Spear Volley (with thruster flames, exhaust smoke & REAL AoE lightning-fireball explosions!)
   doLeviThunderSpear(attacker, target, fwd, skill, dmgScale) {
     const sfx = window.AnimeArena.sound;
+    const isF1 = (attacker.formIndex || 0) >= 1;
     sfx.play('rasengan');
+    sfx.playNoise(0.26, 2600, 'highpass', 0.28);
+    sfx.playTone(320, 980, 0.18, 'sawtooth', 0.16);
     const count = skill.count || 2;
     attacker.anim = 'skill';
-    attacker.animTimer = 0.45;
+    attacker.animTimer = 0.48;
     for (let i = 0; i < count; i++) {
       const spread = (i - (count - 1) * 0.5) * 0.16;
       const dir = new THREE.Vector3(Math.sin(attacker.yaw + spread), 0, Math.cos(attacker.yaw + spread)).normalize();
       const spear = new THREE.Group();
       const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.11, 0.08, 2.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.35 })
+        new THREE.CylinderGeometry(0.11, 0.085, 2.35, 8),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.32 })
       );
       shaft.rotation.x = Math.PI * 0.5;
       const warhead = new THREE.Mesh(
-        new THREE.ConeGeometry(0.22, 0.58, 8),
-        new THREE.MeshBasicMaterial({ color: 0xf97316, toneMapped: false })
+        new THREE.ConeGeometry(0.24, 0.62, 8),
+        new THREE.MeshBasicMaterial({ color: isF1 ? 0xfbbf24 : 0xf97316, toneMapped: false })
       );
       warhead.rotation.x = Math.PI * 0.5;
-      warhead.position.z = 1.25;
-      spear.add(shaft, warhead);
-      spear.position.copy(attacker.pos).add(new THREE.Vector3(dir.x * 1.8 + (i % 2 === 0 ? -0.8 : 0.8), 2.1, dir.z * 1.8));
+      warhead.position.z = 1.32;
+      const thrusterCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.95, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+      );
+      thrusterCone.rotation.x = -Math.PI * 0.5;
+      thrusterCone.position.z = -1.45;
+      spear.add(shaft, warhead, thrusterCone);
+      spear.userData.thrusterCone = thrusterCone;
+      spear.position.copy(attacker.pos).add(new THREE.Vector3(dir.x * 1.8 + (i % 2 === 0 ? -0.85 : 0.85), 2.15 + (i > 1 ? 0.45 : 0), dir.z * 1.8));
       spear.rotation.y = Math.atan2(dir.x, dir.z);
       this.scene.add(spear);
 
@@ -11015,60 +11876,65 @@ class CombatEngine {
         mesh: spear,
         owner: attacker,
         target,
-        vel: dir.clone().multiplyScalar(42),
-        homing: 2.6,
+        vel: dir.clone().multiplyScalar(isF1 ? 46 : 42),
+        homing: 2.8,
         radius: 2.4,
         damage: (skill.damage / count) * dmgScale,
         color: '#f97316',
         life: 1.5,
-        kbForce: 26,
-        explodeRadius: 6.5
+        kbForce: isF1 ? 28 : 26,
+        explodeRadius: isF1 ? 8.5 : 7.0,
+        thunderSpear: true,
+        isAwakened: isF1
       });
     }
   }
 
+  // CHIÊU 5: Iconic ODM multi-angle flurry -> Sky Ascent -> Apex Glint -> Beast Titan Meteor Cleave!
   doLeviHumanityStrongest(attacker, target, fwd, skill, dmgScale, isAwakenedUlt = false) {
     const sfx = window.AnimeArena.sound;
     sfx.play('excalibur');
     this.game.showSkillBanner(isAwakenedUlt ? 'ACKERMAN — VÔ SONG TRẢM!!' : 'CHIẾN THẦN TRINH SÁT!!', '#38bdf8');
+    const flurryCount = isAwakenedUlt ? 8 : 6;
+    const flurrySegDur = 0.095;
+    const ascendDur = 0.30;
+    const hangDur = 0.18;
+    const diveDur = 0.24;
+    const totalDur = flurryCount * flurrySegDur + ascendDur + hangDur + diveDur;
+
     attacker.anim = 'ultimate';
-    attacker.animTimer = 1.35;
-    attacker.leviSpinTimer = 1.25;
-    const slashes = isAwakenedUlt ? 10 : 8;
-    const center = (target && target.hp > 0) ? target.pos.clone() : attacker.pos.clone().addScaledVector(fwd, 12);
+    attacker.animTimer = totalDur + 0.35;
+    attacker.leviSpinTimer = flurryCount * flurrySegDur + 0.2;
+    attacker.invulnerable = Math.max(attacker.invulnerable || 0, totalDur + 0.25);
+
+    const hasLiveTarget = !!(target && target.hp > 0);
+    const fallbackCenter = attacker.pos.clone().addScaledVector(fwd, 12);
+    const center = hasLiveTarget ? target.pos.clone() : fallbackCenter;
 
     this.spawnRingWave(new THREE.Vector3(center.x, 0.25, center.z), 0x38bdf8, isAwakenedUlt ? 24 : 18, 0.9);
-    for (let i = 0; i < slashes; i++) {
-      setTimeout(() => {
-        if (!attacker || attacker.hp <= 0) return;
-        const ang = (i / slashes) * Math.PI * 2;
-        const rad = i === slashes - 1 ? 2.0 : 5.8;
-        const pt = center.clone().add(new THREE.Vector3(Math.cos(ang) * rad, 1.4 + (i % 3) * 1.1, Math.sin(ang) * rad));
-        this.spawnLeviCableLine(pt, center.clone().add(new THREE.Vector3(0, 1.8, 0)), i % 2 === 0 ? 0x38bdf8 : 0xf8fafc, 0.25);
-        this.spawnLeviXSlash(center.clone().add(new THREE.Vector3(0, 1.8, 0)), i === slashes - 1 ? 0xef4444 : (i % 2 === 0 ? 0x38bdf8 : 0xffffff), i === slashes - 1 ? 2.2 : 1.15);
-        sfx.play('slash');
-        attacker.pos.set(pt.x, Math.max(0, pt.y - 1.2), pt.z);
-        attacker.yaw = Math.atan2(center.x - pt.x, center.z - pt.z);
-
-        const isLast = i === slashes - 1;
-        if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= (isAwakenedUlt ? 18 : 14)) {
-          if (isLast) target.blocking = false;
-          this.applyDamage(
-            attacker,
-            target,
-            (skill.damage / slashes) * dmgScale,
-            isLast ? new THREE.Vector3(0, 13, 0) : new THREE.Vector3(0, 2.5, 0),
-            isLast ? 1.0 : 0.14,
-            isLast
-          );
-        }
-        if (isLast) {
-          this.spawnExplosionDome(center.clone().add(new THREE.Vector3(0, 1.8, 0)), isAwakenedUlt ? '#38bdf8' : '#e2e8f0', isAwakenedUlt ? 16 : 12);
-          this.game.addShake(1.45);
-          attacker.pos.y = 0;
-        }
-      }, i * 105);
-    }
+    attacker.leviMotion = {
+      kind: 'beast_titan_ult',
+      phase: 'flurry',
+      isF1: isAwakenedUlt,
+      target: hasLiveTarget ? target : null,
+      fallbackCenter,
+      centerAnchor: center.clone().add(new THREE.Vector3(0, 1.9, 0)),
+      flurryCount,
+      flurrySegDur,
+      ascendDur,
+      hangDur,
+      diveDur,
+      ascendStart: new THREE.Vector3(),
+      apexPos: new THREE.Vector3(),
+      skyAnchorL: new THREE.Vector3(),
+      skyAnchorR: new THREE.Vector3(),
+      diveStart: new THREE.Vector3(),
+      diveEnd: new THREE.Vector3(),
+      elapsed: 0,
+      hitsDone: 0,
+      totalDmg: skill.damage * dmgScale,
+      trailAcc: 0
+    };
   }
 
   // --- SABER: STRIKE AIR WIND WAVE ---
@@ -11761,8 +12627,26 @@ class CombatEngine {
       }
 
       p.mesh.position.addScaledVector(p.vel, dt);
-      if ((p.babylonImpact || p.sjDaggerImpact) && p.vel.lengthSq() > 0.01) {
+      if ((p.babylonImpact || p.sjDaggerImpact || p.thunderSpear) && p.vel.lengthSq() > 0.01) {
         p.mesh.lookAt(p.mesh.position.x + p.vel.x, p.mesh.position.y + p.vel.y, p.mesh.position.z + p.vel.z);
+      }
+      if (p.thunderSpear) {
+        p.spearTrailAcc = (p.spearTrailAcc || 0) + dt;
+        if (p.spearTrailAcc >= 0.028) {
+          p.spearTrailAcc = 0;
+          const rev = p.vel.clone().normalize().negate();
+          const tailPt = p.mesh.position.clone().addScaledVector(rev, 1.35);
+          if (this.vfxPool) {
+            this.vfxPool.spawnHitSparks(tailPt, rev, '#fb923c', 3, 0.85);
+            this.vfxPool.spawnHitSparks(tailPt, rev, '#fef08a', 2, 0.62);
+            this.vfxPool.spawnDustBurst(tailPt, 2, { spread: 0.45, speed: 3.4, colorHex: 0x9ca3af, scale: 0.68, opacity: 0.45, duration: 0.48 });
+          }
+        }
+        // Subtle rocket pulse flicker
+        if (p.mesh.userData && p.mesh.userData.thrusterCone) {
+          const fl = 0.85 + Math.random() * 0.45;
+          p.mesh.userData.thrusterCone.scale.set(1, fl, 1);
+        }
       }
       if (p.mesh.userData && p.mesh.userData.sjMeteorParts) {
         const mp = p.mesh.userData.sjMeteorParts;
@@ -11794,10 +12678,10 @@ class CombatEngine {
         if (p.mesh.position.distanceTo(tCenter) <= p.radius + 1.2) {
           hit = true;
           const kb = p.vel.clone().setY(0).normalize().multiplyScalar(p.kbForce || 10);
-          kb.y = p.giantExplosion ? 10 : 4;
+          kb.y = p.giantExplosion ? 10 : (p.thunderSpear ? 11 : 4);
           this._inProjectileHit = true;
           try {
-            this.applyDamage(p.owner, p.target, p.damage, kb, p.giantExplosion ? 0.8 : 0.25, !!p.giantExplosion);
+            this.applyDamage(p.owner, p.target, p.damage, kb, p.giantExplosion ? 0.8 : (p.thunderSpear ? 0.65 : 0.25), !!(p.giantExplosion || p.thunderSpear));
           } finally {
             this._inProjectileHit = false;
           }
@@ -11807,9 +12691,20 @@ class CombatEngine {
         }
       }
 
-      const groundHit = (p.babylonImpact || p.sjMeteorImpact) && p.mesh.position.y < 0.28;
+      const groundHit = (p.babylonImpact || p.sjMeteorImpact || p.thunderSpear) && p.mesh.position.y < (p.thunderSpear ? 0.42 : 0.28);
       if (hit || groundHit || p.life <= 0 || p.mesh.position.y < -0.5) {
-        if (p.giantExplosion) {
+        if (p.thunderSpear) {
+          this.spawnThunderSpearExplosion(
+            p.mesh.position.clone(),
+            p.explodeRadius || 7.2,
+            !!p.isAwakened,
+            p.owner,
+            p.target,
+            hit,
+            p.damage,
+            p.kbForce || 26
+          );
+        } else if (p.giantExplosion) {
           this.spawnExplosionDome(p.mesh.position.clone(), p.color, p.giantExplosion);
         } else if (p.sjMeteorImpact && (hit || groundHit)) {
           const hitPt = p.mesh.position.clone();

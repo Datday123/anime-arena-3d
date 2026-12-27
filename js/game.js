@@ -1061,6 +1061,10 @@ class AnimeArenaGame {
       dashCooldown: 0,
       dashTimer: 0,
       dashDir: new THREE.Vector3(0, 0, 1),
+      leviMotion: null,
+      leviBankAngle: 0,
+      leviPitchAngle: 0,
+      leviSpinTimer: 0,
       onGround: true,
       jumpsLeft: 2,
       blocking: false,
@@ -1632,7 +1636,7 @@ class AnimeArenaGame {
 
   tryDash(fighter) {
     if (!fighter || !this.inMatch || this.matchOver || fighter.hp <= 0 || fighter.stunTimer > 0) return;
-    if ((fighter.dashCooldown || 0) > 0) return;
+    if ((fighter.dashCooldown || 0) > 0 || fighter.leviMotion) return;
 
     const DASH_COST = 5;
     if (fighter.energy < DASH_COST) {
@@ -1660,17 +1664,20 @@ class AnimeArenaGame {
       dashDir.set(Math.sin(fighter.yaw), 0, Math.cos(fighter.yaw)).normalize();
     }
 
+    const isLevi = fighter.charId === 'levi';
+    const dashDur = isLevi ? 0.24 : 0.18;
     fighter.energy = Math.max(0, fighter.energy - DASH_COST);
     fighter.charging = false;
     fighter.blocking = false;
     fighter.dashCooldown = 0.04;
-    fighter.dashTimer = 0.18;
-    fighter.invulnerable = Math.max(fighter.invulnerable || 0, 0.14);
+    fighter.dashTimer = dashDur;
+    fighter.invulnerable = Math.max(fighter.invulnerable || 0, isLevi ? 0.18 : 0.14);
     if (!fighter.dashDir) fighter.dashDir = new THREE.Vector3(0, 0, 1);
     fighter.dashDir.copy(dashDir);
     fighter.yaw = Math.atan2(dashDir.x, dashDir.z);
     fighter.anim = 'dash';
-    fighter.animTimer = Math.max(fighter.animTimer || 0, 0.18);
+    fighter.animTimer = Math.max(fighter.animTimer || 0, dashDur);
+    if (isLevi) fighter.leviPitchAngle = 0.34;
 
     if (this.combat && typeof this.combat.spawnDashVFX === 'function') {
       this.combat.spawnDashVFX(fighter, dashDir);
@@ -1715,7 +1722,7 @@ class AnimeArenaGame {
       return;
     }
 
-    if (p.stunTimer > 0 || p.blocking) {
+    if (p.stunTimer > 0 || p.blocking || p.leviMotion) {
       if (p.blocking && p.animTimer <= 0) p.anim = 'idle';
       return;
     }
@@ -1822,28 +1829,47 @@ class AnimeArenaGame {
       }
     }
 
-    // Apply velocity & gravity
-    f.vel.y -= 36 * dt;
-    f.pos.addScaledVector(f.vel, dt);
+    // Scripted Levi ODM motion (Chiêu 1 cable zip+cyclone, Chiêu 3 2-lap orbit, Chiêu 5 Beast Titan sky-drop)
+    if (f.leviMotion && this.combat && typeof this.combat.updateLeviMotion === 'function') {
+      this.combat.updateLeviMotion(f, dt);
+      f.pos.y = Math.max(0, f.pos.y);
+      f.onGround = f.pos.y <= 0.05;
+      f.vel.set(0, 0, 0);
+      f.dashTimer = 0;
+    } else {
+      // Apply velocity & gravity
+      f.vel.y -= 36 * dt;
+      f.pos.addScaledVector(f.vel, dt);
 
-    // Apply crisp [Q] Dash burst
-    if ((f.dashTimer || 0) > 0 && f.dashDir) {
-      const dashSpd = 34 * (0.45 + 0.55 * (f.dashTimer / 0.18));
-      f.pos.addScaledVector(f.dashDir, dashSpd * dt);
-      f.dashTimer = Math.max(0, f.dashTimer - dt);
-    }
+      // Apply crisp [Q] Dash burst (Levi uses 0.24s twin-wire ODM skim arc!)
+      if ((f.dashTimer || 0) > 0 && f.dashDir) {
+        const isLeviDash = f.charId === 'levi';
+        const dashDur = isLeviDash ? 0.24 : 0.18;
+        const dashRatio = Math.min(1, f.dashTimer / dashDur);
+        const dashSpd = (isLeviDash ? 32 : 34) * (0.45 + 0.55 * dashRatio);
+        f.pos.addScaledVector(f.dashDir, dashSpd * dt);
+        if (isLeviDash && f.pos.y <= 0.9) {
+          const prog = 1 - dashRatio;
+          f.pos.y = Math.max(f.pos.y, Math.sin(prog * Math.PI) * 0.68);
+        }
+        f.dashTimer = Math.max(0, f.dashTimer - dt);
+        if (isLeviDash && f.dashTimer <= 0) {
+          f.leviPitchAngle = 0;
+        }
+      }
 
-    // Horizontal friction / damping
-    const damp = Math.pow(0.06, dt);
-    f.vel.x *= damp;
-    f.vel.z *= damp;
+      // Horizontal friction / damping
+      const damp = Math.pow(0.06, dt);
+      f.vel.x *= damp;
+      f.vel.z *= damp;
 
-    // Ground collision
-    if (f.pos.y <= 0) {
-      f.pos.y = 0;
-      f.vel.y = 0;
-      f.onGround = true;
-      f.jumpsLeft = 2;
+      // Ground collision
+      if (f.pos.y <= 0) {
+        f.pos.y = 0;
+        f.vel.y = 0;
+        f.onGround = true;
+        f.jumpsLeft = 2;
+      }
     }
 
     // Keep inside Arena boundary circle (extra margin for Giant Azure Dragon's coiled body)
