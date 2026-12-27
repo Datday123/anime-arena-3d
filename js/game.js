@@ -641,14 +641,14 @@ class AnimeArenaGame {
           coolRim.intensity = 1.28;
           warmRim.intensity = 0.78;
         } else if (charId === 'levi') {
-          // Balanced 1:1 close-up anime bust framing showing full two-lobe crown, sharp bangs, face & olive cloak collar!
-          visual.root.rotation.set(0, -0.06, 0);
-          cam.position.set(0.02, 2.38, 1.54);
-          cam.lookAt(0, 2.35, 0);
-          hemi.intensity = 0.80;
-          keyLight.intensity = 0.88;
+          // Exact front-on anime bust framing matching image.png (full rounded crown, center-part bangs, ears & collar!)
+          visual.root.rotation.set(0, -0.02, 0);
+          cam.position.set(0.0, 2.36, 1.50);
+          cam.lookAt(0, 2.34, 0);
+          hemi.intensity = 0.85;
+          keyLight.intensity = 0.86;
           coolRim.color.setHex(0xe2e8f0);
-          coolRim.intensity = 0.50;
+          coolRim.intensity = 0.48;
           warmRim.intensity = 0.36;
         } else if (charId === 'dummy') {
           visual.root.rotation.set(0, -0.18, 0);
@@ -846,7 +846,7 @@ class AnimeArenaGame {
       return !!(refs && refs.f1Head && refs.f1Torso && refs.sword);
     }
     if (charId === 'levi') {
-      return !!(mf && mf.leviFaceImagesReady && ex && ex.faceDecalMesh);
+      return !!(mf && mf.leviFaceImagesReady && mf.leviHairReady && ex && ex.faceDecalMesh);
     }
     return true;
   }
