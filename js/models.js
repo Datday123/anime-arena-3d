@@ -11081,9 +11081,9 @@ class CharacterModelFactory {
     });
 
     this.leviFaceLoadPromise = Promise.all([
-      loadImg(baseDir + 'face_idle.png'),
-      loadImg(baseDir + 'face_attack.png'),
-      loadImg(baseDir + 'face_hurt.png'),
+      loadImg(baseDir + 'face_idle.png?v=69'),
+      loadImg(baseDir + 'face_attack.png?v=69'),
+      loadImg(baseDir + 'face_hurt.png?v=69'),
       loadImg(baseDir + 'wings_emblem.png'),
       loadImg(baseDir + 'hair_front.png?v=58'),
       loadImg(baseDir + 'hair_side.png?v=58'),
