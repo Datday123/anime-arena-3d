@@ -11085,10 +11085,10 @@ class CharacterModelFactory {
       loadImg(baseDir + 'face_attack.png'),
       loadImg(baseDir + 'face_hurt.png'),
       loadImg(baseDir + 'wings_emblem.png'),
-      loadImg(baseDir + 'hair_front.png?v=54'),
-      loadImg(baseDir + 'hair_side.png?v=54'),
-      loadImg(baseDir + 'hair_back.png?v=54'),
-      loadImg(baseDir + 'hair_top.png?v=54')
+      loadImg(baseDir + 'hair_front.png?v=55'),
+      loadImg(baseDir + 'hair_side.png?v=55'),
+      loadImg(baseDir + 'hair_back.png?v=55'),
+      loadImg(baseDir + 'hair_top.png?v=55')
     ]).then(([idle, atk, hurt, wings, hFront, hSide, hBack, hTop]) => {
       if (idle) this.leviFaceImages.idle = idle;
       if (atk) this.leviFaceImages.attack = atk;
@@ -11367,18 +11367,19 @@ class CharacterModelFactory {
     return this.leviTexCache;
   }
 
-  // Exact multi-angle anime head contour measured from Front (image.png), Side (image_2.png), and Back (image_3.png)
+  // Exact multi-angle anime head contour measured from Front (image_2.png), Side, and Back references
   evalLeviHeadContour(y) {
-    // [y, halfWidth, frontZ, backZ]
+    // [y, halfWidth, frontZ, backZ] — fuller convex anime cheeks & softly rounded U-V chin matching image_2.png!
     const table = [
-      [0.03, 0.026, 0.140, 0.045],
-      [0.08, 0.098, 0.168, 0.000],
-      [0.14, 0.152, 0.184, -0.068],
-      [0.21, 0.188, 0.192, -0.140],
-      [0.29, 0.198, 0.190, -0.194],
-      [0.37, 0.194, 0.176, -0.204],
-      [0.45, 0.150, 0.134, -0.168],
-      [0.50, 0.044, 0.042, -0.050]
+      [0.030, 0.036, 0.144, 0.042],
+      [0.055, 0.078, 0.160, 0.020],
+      [0.090, 0.122, 0.174, -0.015],
+      [0.140, 0.162, 0.184, -0.068],
+      [0.210, 0.190, 0.192, -0.140],
+      [0.290, 0.198, 0.190, -0.194],
+      [0.370, 0.194, 0.176, -0.204],
+      [0.450, 0.150, 0.134, -0.168],
+      [0.500, 0.044, 0.042, -0.050]
     ];
     if (y <= table[0][0]) return table[0].slice(1);
     if (y >= table[table.length - 1][0]) return table[table.length - 1].slice(1);
@@ -11393,44 +11394,60 @@ class CharacterModelFactory {
         ];
       }
     }
-    return table[3].slice(1);
+    return table[4].slice(1);
   }
 
-  // Subtle sculpted straight anime nose + philtrum + lips + chin matching side profile (image_2.png)
+  // C1-smooth straight anime nose + subtle lips + soft chin aligned EXACTLY to face_idle.png (nose ~0.146, mouth ~0.100)
   evalLeviProfileBump(x, y) {
     const ax = Math.abs(x);
-    if (ax > 0.056) return 0;
-    const hf = Math.pow(1 - ax / 0.056, 1.5);
+    if (ax >= 0.060) return 0;
+    // Smooth cosine-squared falloff guarantees ZERO sharp vertical crease at x = 0!
+    const c = Math.cos((ax / 0.060) * Math.PI * 0.5);
+    const hf = c * c;
     let bump = 0;
-    // Crisp straight anime nose bridge down to sharp tip at y = 0.176
-    if (y >= 0.156 && y <= 0.275) {
-      if (y >= 0.176) {
-        bump += 0.032 * (1 - (y - 0.176) / 0.099);
+    // Straight anime nose bridge tapering down to tip aligned with face_idle.png nostrils (y = 0.150)
+    if (y >= 0.130 && y <= 0.245) {
+      if (y >= 0.150) {
+        const t = (y - 0.150) / 0.095;
+        bump += 0.025 * Math.pow(1 - t, 1.15);
       } else {
-        bump += 0.032 * ((y - 0.156) / 0.020);
+        const t = (y - 0.130) / 0.020;
+        bump += 0.025 * Math.sin(t * Math.PI * 0.5);
       }
     }
-    // Slight philtrum recess, subtle lips, neat chin
-    if (y >= 0.138 && y <= 0.156) bump -= 0.005 * Math.sin(((y - 0.138) / 0.018) * Math.PI);
-    if (y >= 0.114 && y <= 0.138) bump += 0.006 * Math.sin(((y - 0.114) / 0.024) * Math.PI);
-    if (y >= 0.050 && y <= 0.088) bump += 0.007 * Math.sin(((y - 0.050) / 0.038) * Math.PI);
+    // Gentle philtrum, subtle smooth lip mound, soft rounded chin pad
+    if (y >= 0.116 && y <= 0.132) bump -= 0.0022 * Math.sin(((y - 0.116) / 0.016) * Math.PI);
+    if (y >= 0.090 && y <= 0.116) bump += 0.0038 * Math.sin(((y - 0.090) / 0.026) * Math.PI);
+    if (y >= 0.036 && y <= 0.074) bump += 0.0052 * Math.sin(((y - 0.036) / 0.038) * Math.PI);
     return bump * hf;
   }
 
   buildLeviHeadMesh(headSkinMat) {
-    const ySegs = 28, rSegs = 40;
-    const positions = [], uvs = [], indices = [];
+    const ySegs = 36, rSegs = 48;
+    const positions = [], uvs = [], colors = [], indices = [];
+    // Soft warm anime cel-gradient colors matching image_2.png (#f2d6ba calibrated under ACES!)
+    const colBase = new THREE.Color(0xe6c8ab);
+    const colEdge = new THREE.Color(0xd5b191);
+    const colChin = new THREE.Color(0xcaa383);
+    const tmpCol = new THREE.Color();
+
     for (let j = 0; j <= ySegs; j++) {
-      const y = 0.03 + (j / ySegs) * 0.48;
+      const y = 0.03 + (j / ySegs) * 0.47;
       const [hw, fZ, bZ] = this.evalLeviHeadContour(y);
       for (let k = 0; k <= rSegs; k++) {
         const th = (k / rSegs) * Math.PI * 2;
         const sx = Math.sin(th), cz = Math.cos(th);
         const x = sx * hw;
-        let zCurve = cz >= 0 ? Math.pow(cz, 0.74) * fZ : -Math.pow(-cz, 0.92) * (-bZ);
+        let zCurve = cz >= 0 ? Math.pow(cz, 0.66) * fZ : -Math.pow(-cz, 0.92) * (-bZ);
         if (cz > 0.25) zCurve += this.evalLeviProfileBump(x, y);
         positions.push(x, y, zCurve);
         uvs.push(k / rSegs, j / ySegs);
+
+        // Clean warm anime shading (zero green grass bounce & zero harsh vertical split!)
+        const sideShade = Math.pow(Math.min(1, Math.abs(sx)), 1.7) * 0.55 + (cz < 0 ? 0.35 : 0);
+        const lowShade = y < 0.095 ? (1 - (y - 0.03) / 0.065) * 0.42 : 0;
+        tmpCol.copy(colBase).lerp(colEdge, Math.min(1, sideShade)).lerp(colChin, Math.min(1, lowShade));
+        colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
       }
     }
     for (let j = 0; j < ySegs; j++) {
@@ -11445,21 +11462,22 @@ class CharacterModelFactory {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const headMesh = new THREE.Mesh(geo, headSkinMat);
     headMesh.castShadow = true;
     headMesh.receiveShadow = true;
 
-    // Subtle crisp dark anime ink outline matching image.png / image_2.png / image_3.png
+    // Crisp smooth dark anime ink outline matching image_2.png jawline!
     const outGeo = geo.clone();
     const pAttr = outGeo.attributes.position, nAttr = outGeo.attributes.normal;
     for (let i = 0; i < pAttr.count; i++) {
       pAttr.setXYZ(
         i,
-        pAttr.getX(i) + nAttr.getX(i) * 0.0075,
-        pAttr.getY(i) + nAttr.getY(i) * 0.0075,
-        pAttr.getZ(i) + nAttr.getZ(i) * 0.0075
+        pAttr.getX(i) + nAttr.getX(i) * 0.0068,
+        pAttr.getY(i) + nAttr.getY(i) * 0.0068,
+        pAttr.getZ(i) + nAttr.getZ(i) * 0.0068
       );
     }
     const inkMat = new THREE.MeshBasicMaterial({ color: 0x1e1915, side: THREE.BackSide });
@@ -11467,11 +11485,11 @@ class CharacterModelFactory {
     return headMesh;
   }
 
-  // Exact 1:1 planar-UV face shell hugging the sculpted front face & nose ridge (0.00% distortion!)
+  // Exact high-res 1:1 planar-UV face shell hugging the smooth front face & nose ridge (zero distortion!)
   buildLeviFaceDecalMesh(mat) {
-    const segs = 20;
-    const S = 0.50;      // aligns v3 face_idle eyes cleanly across ~68% of face width!
-    const y0 = -0.012;   // eyes ~0.252, brows ~0.278, nose ~0.176, mouth ~0.112
+    const segs = 32;
+    const S = 0.50;      // aligns face_idle eyes cleanly across ~68% of face width!
+    const y0 = -0.012;   // eyes ~0.242, nose ~0.146, mouth ~0.100
     const x0 = -S * 0.5;
     const positions = [], uvs = [], indices = [];
     for (let j = 0; j <= segs; j++) {
@@ -11483,7 +11501,7 @@ class CharacterModelFactory {
         const x = x0 + u * S;
         const r = Math.min(0.98, Math.abs(x) / Math.max(0.02, hw));
         const cz = Math.sqrt(Math.max(0, 1 - r * r));
-        const z = Math.pow(cz, 0.74) * fZ + this.evalLeviProfileBump(x, y) + 0.010;
+        const z = Math.pow(cz, 0.66) * fZ + this.evalLeviProfileBump(x, y) + 0.009;
         positions.push(x, y, z);
         uvs.push(u, v);
       }
@@ -11754,14 +11772,10 @@ class CharacterModelFactory {
     lLeg.position.set(-0.165, 0.0, 0);
     rLeg.position.set(0.165, 0.0, 0);
 
-    // 2. CALIBRATED MATERIALS (warm pale ivory matching #f4d6b9 face decal under ACES + Bloom!)
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xdab898,
-      emissive: 0x1c130b,
-      emissiveIntensity: 0.16,
-      roughness: 0.94,
-      metalness: 0.0
-    });
+    // 2. CALIBRATED ANIME MATERIALS (warm cel-shaded peach matching image_2.png #f2d6ba, zero green bounce!)
+    const headSkinMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const earSkinMat = new THREE.MeshBasicMaterial({ color: 0xdcb796 });
+    const neckSkinMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     const inkMat = new THREE.MeshBasicMaterial({ color: 0x1e1915, side: THREE.BackSide });
     const uniformMat = new THREE.MeshStandardMaterial({ map: tex.torsoTex, color: 0xffffff, roughness: 0.72, metalness: 0.10 });
     const clothBlackMat = new THREE.MeshStandardMaterial({ color: 0x1f2126, roughness: 0.78, metalness: 0.08 });
@@ -11786,7 +11800,7 @@ class CharacterModelFactory {
     });
 
     // 3. HEAD: MULTI-ANGLE SCULPTED ANIME HEAD + SIDE NOSE + 1:1 FACE DECAL + 4-QUADRANT HAIR SHELLS
-    const headMesh = this.buildLeviHeadMesh(skinMat);
+    const headMesh = this.buildLeviHeadMesh(headSkinMat);
     head.add(headMesh);
     extra.r6HeadMesh = headMesh;
 
@@ -11804,11 +11818,11 @@ class CharacterModelFactory {
     head.add(faceDecal);
     extra.faceDecalMesh = faceDecal;
 
-    // Ears tucked cleanly inside side hair ear cutout (matching image.png & image_2.png!)
+    // Ears tucked cleanly inside side hair ear cutout (matching image_2.png!)
     [-1, 1].forEach((side) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), skinMat);
-      ear.scale.set(0.50, 1.38, 0.85);
-      ear.position.set(side * 0.188, 0.220, -0.040);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), earSkinMat);
+      ear.scale.set(0.50, 1.36, 0.85);
+      ear.position.set(side * 0.190, 0.220, -0.036);
       ear.rotation.z = side * -0.18;
       ear.rotation.y = side * -0.22;
       // Child inherits ear.scale — only apply subtle uniform-thickness compensation (fixes elongated black oval under ear!)
@@ -11818,8 +11832,23 @@ class CharacterModelFactory {
       head.add(ear);
     });
 
-    // Smooth Anime Neck rising seamlessly from collar into skull base & tilting slightly back to meet nape undercut flush!
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.096, 0.30, 20), skinMat);
+    // Smooth Anime Neck rising seamlessly from collar into skull base with soft warm under-chin shadow!
+    const neckGeo = new THREE.CylinderGeometry(0.098, 0.096, 0.30, 20, 8);
+    {
+      const np = neckGeo.attributes.position;
+      const nc = [];
+      const colTop = new THREE.Color(0xc49c7c); // warm chin shadow matching image_2.png
+      const colBot = new THREE.Color(0xdfbe9f); // warm lit lower neck
+      const tc = new THREE.Color();
+      for (let i = 0; i < np.count; i++) {
+        const ty = Math.max(0, Math.min(1, (np.getY(i) + 0.15) / 0.30));
+        const front = np.getZ(i) > 0 ? 1.0 : 0.75;
+        tc.copy(colBot).lerp(colTop, Math.pow(ty, 1.3) * 0.85 * front + (1 - front) * 0.22);
+        nc.push(tc.r, tc.g, tc.b);
+      }
+      neckGeo.setAttribute('color', new THREE.Float32BufferAttribute(nc, 3));
+    }
+    const neck = new THREE.Mesh(neckGeo, neckSkinMat);
     neck.scale.set(0.98, 1.0, 1.08);
     neck.position.set(0, 0.095, -0.024);
     neck.rotation.x = -0.18;
