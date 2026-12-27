@@ -13163,13 +13163,19 @@ class CharacterModelFactory {
           visual.extra.leviSteamRing.rotation.z += dt * (isF1 ? 3.2 : 1.4);
         }
       }
-      // Beyblade sawblade spin during skill spin timer!
-      if ((state.leviSpinTimer || 0) > 0 && visual.rigRoot) {
-        visual.rigRoot.rotation.y += dt * 28.0;
-        visual.rigRoot.rotation.z = Math.sin(elapsed * 18) * 0.22;
-      } else if (visual.rigRoot) {
-        visual.rigRoot.rotation.y *= Math.max(0, 1 - dt * 18);
-        visual.rigRoot.rotation.z *= Math.max(0, 1 - dt * 18);
+      // Beyblade sawblade spin + ODM banking lean (orbit) & pitch (grapple zip / Beast Titan dive)!
+      if (visual.rigRoot) {
+        const bankTgt = state.leviBankAngle || 0;
+        const pitchTgt = state.leviPitchAngle || 0;
+        if ((state.leviSpinTimer || 0) > 0) {
+          visual.rigRoot.rotation.y += dt * 28.0;
+          visual.rigRoot.rotation.z = Math.sin(elapsed * 18) * 0.22 + bankTgt * 0.6;
+          visual.rigRoot.rotation.x += (pitchTgt - visual.rigRoot.rotation.x) * Math.min(1, dt * 16);
+        } else {
+          visual.rigRoot.rotation.y *= Math.max(0, 1 - dt * 18);
+          visual.rigRoot.rotation.z += (bankTgt - visual.rigRoot.rotation.z) * Math.min(1, dt * 14);
+          visual.rigRoot.rotation.x += (pitchTgt - visual.rigRoot.rotation.x) * Math.min(1, dt * 14);
+        }
       }
     }
 
