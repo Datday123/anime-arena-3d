@@ -11371,15 +11371,15 @@ class CharacterModelFactory {
   evalLeviHeadContour(y) {
     // [y, halfWidth, frontZ, backZ] — soft rounded anime chin (no sharp spear point or sunken V-jaw!)
     const table = [
-      [0.018, 0.036, 0.145, 0.062],
-      [0.030, 0.058, 0.156, 0.048],
-      [0.056, 0.088, 0.165, 0.026],
-      [0.092, 0.118, 0.173, -0.004],
-      [0.142, 0.149, 0.180, -0.058],
-      [0.210, 0.172, 0.184, -0.136],
-      [0.290, 0.182, 0.186, -0.190],
-      [0.370, 0.178, 0.172, -0.200],
-      [0.450, 0.140, 0.130, -0.166],
+      [0.018, 0.032, 0.145, 0.062],
+      [0.030, 0.052, 0.156, 0.048],
+      [0.056, 0.077, 0.165, 0.026],
+      [0.092, 0.105, 0.173, -0.004],
+      [0.142, 0.134, 0.180, -0.058],
+      [0.210, 0.158, 0.184, -0.136],
+      [0.290, 0.172, 0.186, -0.190],
+      [0.370, 0.172, 0.172, -0.200],
+      [0.450, 0.138, 0.130, -0.166],
       [0.500, 0.042, 0.042, -0.050]
     ];
     if (y <= table[0][0]) return table[0].slice(1);
@@ -11846,7 +11846,7 @@ class CharacterModelFactory {
     [-1, 1].forEach((side) => {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.050, 12, 10), earSkinMat);
       ear.scale.set(0.46, 1.32, 0.84);
-      ear.position.set(side * 0.172, 0.214, -0.042);
+      ear.position.set(side * 0.158, 0.214, -0.042);
       ear.rotation.z = side * -0.16;
       ear.rotation.y = side * -0.20;
       const earInk = new THREE.Mesh(new THREE.SphereGeometry(0.0535, 12, 10), inkMat);
