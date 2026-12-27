@@ -2614,7 +2614,9 @@ class CombatEngine {
       });
 
       if (window.AnimeArena && window.AnimeArena.sound) {
-        window.AnimeArena.sound.play('odm_zip');
+        window.AnimeArena.sound.playNoise(0.22, 2900, 'highpass', 0.30);
+        window.AnimeArena.sound.playTone(1180, 360, 0.16, 'triangle', 0.22);
+        window.AnimeArena.sound.playTone(320, 740, 0.10, 'sine', 0.14, 0.02);
       }
       return;
     }
@@ -11151,11 +11153,8 @@ class CombatEngine {
       }
     });
 
-    // Main fireball dome + crater + rocks + smoke + dedicated Thunder Spear boom audio + camera shake
-    if (window.AnimeArena && window.AnimeArena.sound) {
-      window.AnimeArena.sound.play('thunder_spear_boom');
-    }
-    this.spawnExplosionDome(blastPos, isF1 ? '#fb923c' : '#f97316', radius, { silent: true });
+    // Main fireball dome + crater + rocks + smoke + boom audio + camera shake
+    this.spawnExplosionDome(blastPos, isF1 ? '#fb923c' : '#f97316', radius);
 
     // Secondary fiery tilted shockwave rings
     if (this.vfxPool) {
@@ -11478,7 +11477,8 @@ class CombatEngine {
           this.spawnLeviDynamicCable(fighter, () => m.skyAnchorR, 'right', { colorHex: primaryHex, life: 0.50, width: 0.044, attachHook: true });
           this.spawnLeviGasJet(fighter.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), new THREE.Vector3(0, -1, 0), 14, 1.35);
           this.spawnRingWave(new THREE.Vector3(fighter.pos.x, 0.2, fighter.pos.z), primaryHex, 12, 0.4);
-          sfx.play('odm_zip');
+          sfx.playNoise(0.28, 3000, 'highpass', 0.34);
+          sfx.playTone(420, 1180, 0.28, 'triangle', 0.24);
         }
       } else if (m.phase === 'ascend') {
         const t = Math.min(1, m.elapsed / m.ascendDur);
@@ -11522,7 +11522,8 @@ class CombatEngine {
           m.diveStart.copy(fighter.pos);
           m.diveEnd.set(center.x, 0, center.z);
           fighter.leviSpinTimer = 0.62;
-          sfx.play('odm_gas_boost');
+          sfx.playNoise(0.32, 2200, 'bandpass', 0.38);
+          sfx.playTone(1240, 180, 0.26, 'sawtooth', 0.24);
         }
       } else if (m.phase === 'dive') {
         const t = Math.min(1, m.elapsed / m.diveDur);
@@ -11683,7 +11684,8 @@ class CombatEngine {
     this.spawnLeviDynamicCable(attacker, () => anchorR, 'right', { colorHex: cableCol, life: zipDur + 0.14, width: isF1 ? 0.044 : 0.036, attachHook: true });
     this.spawnLeviGasJet(this.getLeviHipAnchors(attacker).back, dir.clone().negate(), isF1 ? 16 : 12, 1.15);
     this.spawnRingWave(new THREE.Vector3(startPos.x, 0.35, startPos.z), cableCol, 7.2, 0.32);
-    sfx.play('odm_zip');
+    sfx.playNoise(0.24, 2900, 'highpass', 0.32);
+    sfx.playTone(1250, 340, 0.19, 'triangle', 0.24);
 
     attacker.leviMotion = {
       kind: 'grapple_cyclone',
@@ -11710,7 +11712,7 @@ class CombatEngine {
   doLeviBeyblade(attacker, target, skill, dmgScale) {
     const sfx = window.AnimeArena.sound;
     sfx.play('slash');
-    sfx.play('odm_gas_boost');
+    sfx.playNoise(0.28, 2200, 'bandpass', 0.32);
     const isF1 = (attacker.formIndex || 0) >= 1;
     const hits = skill.count || 5;
     const r = skill.range || 16;
@@ -11829,14 +11831,17 @@ class CombatEngine {
     this.spawnLeviDynamicCable(attacker, () => motion.centerAnchor, 'right', { colorHex: cableCol, life: duration + 0.08, width: isF1 ? 0.044 : 0.036, attachHook: true });
     this.spawnLeviGasJet(this.getLeviHipAnchors(attacker).back, fwd.clone().negate(), 12, 1.0);
     this.spawnRingWave(new THREE.Vector3(center.x, 0.25, center.z), cableCol, orbitRad * 1.45, 0.42);
-    sfx.play('odm_zip');
+    sfx.playNoise(0.24, 2800, 'highpass', 0.30);
+    sfx.playTone(1080, 420, 0.18, 'triangle', 0.22);
   }
 
   // CHIÊU 4: Thunder Spear Volley (with thruster flames, exhaust smoke & REAL AoE lightning-fireball explosions!)
   doLeviThunderSpear(attacker, target, fwd, skill, dmgScale) {
     const sfx = window.AnimeArena.sound;
     const isF1 = (attacker.formIndex || 0) >= 1;
-    sfx.play('thunder_spear_launch');
+    sfx.play('rasengan');
+    sfx.playNoise(0.26, 2600, 'highpass', 0.28);
+    sfx.playTone(320, 980, 0.18, 'sawtooth', 0.16);
     const count = skill.count || 2;
     attacker.anim = 'skill';
     attacker.animTimer = 0.48;
@@ -12246,8 +12251,8 @@ class CombatEngine {
     });
   }
 
-  spawnExplosionDome(pos, colorStr, radius, opts = {}) {
-    if (!opts.silent) window.AnimeArena.sound.play('explosion');
+  spawnExplosionDome(pos, colorStr, radius) {
+    window.AnimeArena.sound.play('explosion');
     this.game.addShake(0.75);
     const colHex = new THREE.Color(colorStr).getHex();
     this.spawnCrater(pos, Math.min(12, radius * 0.75), colHex);
