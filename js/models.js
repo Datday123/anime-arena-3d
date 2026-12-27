@@ -11367,14 +11367,15 @@ class CharacterModelFactory {
     return this.leviTexCache;
   }
 
-  // Exact slim angular anime head contour (front matches v56 image_2.png; side fZ/bZ sculpted to image_2.png profile!)
+  // Exact v58 head contour with softened, fuller lower jaw/chin matching Screenshot_2026-12-27_101247.png!
   evalLeviHeadContour(y) {
-    // [y, halfWidth, frontZ, backZ] — crisp angular jaw corner & firm forward chin above recessed throat!
+    // [y, halfWidth, frontZ, backZ] — soft rounded anime chin (no sharp spear point or sunken V-jaw!)
     const table = [
-      [0.018, 0.022, 0.148, 0.056],
-      [0.048, 0.056, 0.160, 0.034],
-      [0.088, 0.098, 0.171, 0.002],
-      [0.140, 0.142, 0.180, -0.058],
+      [0.018, 0.036, 0.145, 0.062],
+      [0.030, 0.058, 0.156, 0.048],
+      [0.056, 0.088, 0.165, 0.026],
+      [0.092, 0.118, 0.173, -0.004],
+      [0.142, 0.149, 0.180, -0.058],
       [0.210, 0.172, 0.184, -0.136],
       [0.290, 0.182, 0.186, -0.190],
       [0.370, 0.178, 0.172, -0.200],
