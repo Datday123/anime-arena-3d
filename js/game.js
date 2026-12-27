@@ -641,14 +641,14 @@ class AnimeArenaGame {
           coolRim.intensity = 1.28;
           warmRim.intensity = 0.78;
         } else if (charId === 'levi') {
-          // Balanced 1:1 close-up anime bust framing showing full hair crown, face & olive cloak collar!
-          visual.root.rotation.set(0, -0.04, 0);
-          cam.position.set(0.01, 2.34, 1.38);
-          cam.lookAt(0, 2.31, 0);
+          // Balanced 1:1 close-up anime bust framing showing full two-lobe crown, sharp bangs, face & olive cloak collar!
+          visual.root.rotation.set(0, -0.06, 0);
+          cam.position.set(0.02, 2.38, 1.54);
+          cam.lookAt(0, 2.35, 0);
           hemi.intensity = 0.80;
-          keyLight.intensity = 0.86;
+          keyLight.intensity = 0.88;
           coolRim.color.setHex(0xe2e8f0);
-          coolRim.intensity = 0.48;
+          coolRim.intensity = 0.50;
           warmRim.intensity = 0.36;
         } else if (charId === 'dummy') {
           visual.root.rotation.set(0, -0.18, 0);

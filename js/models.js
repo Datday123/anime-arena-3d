@@ -11436,45 +11436,259 @@ class CharacterModelFactory {
     return mesh;
   }
 
-  // Smooth tapered curved anime hair strand ribbon (zero boxy wedges!)
-  createHairRibbon(pts, wStart, wEnd, thick, mat) {
+  // Silky dark espresso-charcoal hair strand texture matching reference figurine sheen & grooves
+  getLeviHairTexture() {
+    if (this.leviHairTex) return this.leviHairTex;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.00, '#14110f');
+    grad.addColorStop(0.22, '#2d2621');
+    grad.addColorStop(0.38, '#4a3f36'); // satin arch highlight band across crown!
+    grad.addColorStop(0.56, '#231e1b');
+    grad.addColorStop(1.00, '#100e0d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    // Fine longitudinal hair grooves & silky sheen streaks along V
+    for (let x = 0; x < 256; x += 4) {
+      const dark = (x % 12 === 0);
+      ctx.fillStyle = dark ? 'rgba(6,5,5,0.52)' : ((x % 8 === 0) ? 'rgba(130,115,100,0.20)' : 'rgba(255,240,225,0.06)');
+      ctx.fillRect(x, 0, dark ? 2 : 1, 256);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    this.setSRGB(tex);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = 8;
+    this.leviHairTex = tex;
+    return tex;
+  }
+
+  // Sculpted UV-mapped curved hair lock oriented radially outward from head center (zero twist, sharp pointed tips!)
+  createSculptedHairLock(pts, wStart, wPeak, wEnd, thick, mat, segs = 16) {
     const curve = new THREE.CatmullRomCurve3(pts);
-    const segs = 12;
-    const positions = [], indices = [];
-    const upRef = new THREE.Vector3(0, 0, 1);
+    const center = new THREE.Vector3(0, 0.29, -0.02);
+    const positions = [], uvs = [], indices = [];
+    // 6-point sculpted ridge cross-section: flat inner hug + rounded proud outer ridge + crisp tapered sides
+    const ringPts = 6;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const p = curve.getPoint(t);
       const tan = curve.getTangent(t).normalize();
-      let right = new THREE.Vector3().crossVectors(tan, upRef);
-      if (right.lengthSq() < 0.01) right = new THREE.Vector3(1, 0, 0);
-      right.normalize();
-      const norm = new THREE.Vector3().crossVectors(right, tan).normalize();
-      const w = wStart * (1 - t) + wEnd * t;
-      const th = thick * (1 - t * 0.72);
-      // 4-point diamond/elliptical blade cross-section for crisp anime strand shading
-      const ring = [
-        p.clone().addScaledVector(right, -w),
-        p.clone().addScaledVector(norm, th),
-        p.clone().addScaledVector(right, w),
-        p.clone().addScaledVector(norm, -th * 0.5)
+      let out = p.clone().sub(center);
+      // Remove component along tangent so outward normal stays cleanly perpendicular
+      out.addScaledVector(tan, -out.dot(tan));
+      if (out.lengthSq() < 1e-4) out.set(0, 0, 1);
+      out.normalize();
+      const side = new THREE.Vector3().crossVectors(out, tan).normalize();
+
+      // Smooth bulge-then-needle-taper width & thickness profiles
+      let w;
+      if (t < 0.30) {
+        const k = t / 0.30;
+        w = wStart + (wPeak - wStart) * Math.sin(k * Math.PI * 0.5);
+      } else {
+        const k = (t - 0.30) / 0.70;
+        w = wPeak * (1 - Math.pow(k, 1.45)) + wEnd * Math.pow(k, 1.45);
+      }
+      const th = thick * (0.65 + 0.55 * Math.sin(Math.min(1, t * 1.15) * Math.PI)) * (1 - Math.pow(t, 2.0) * 0.92);
+
+      // Build 6 verts around cross-section (inner left -> outer left -> outer ridge -> outer right -> inner right -> inner back)
+      const prof = [
+        [-w, -th * 0.25, 0.0],
+        [-w * 0.55, th * 0.72, 0.22],
+        [0, th * 1.05, 0.50],
+        [w * 0.55, th * 0.72, 0.78],
+        [w, -th * 0.25, 1.0],
+        [0, -th * 0.50, 0.50]
       ];
-      ring.forEach((v) => positions.push(v.x, v.y, v.z));
+      for (let k = 0; k < ringPts; k++) {
+        const vx = p.x + side.x * prof[k][0] + out.x * prof[k][1];
+        const vy = p.y + side.y * prof[k][0] + out.y * prof[k][1];
+        const vz = p.z + side.z * prof[k][0] + out.z * prof[k][1];
+        positions.push(vx, vy, vz);
+        uvs.push(prof[k][2], 1.0 - t);
+      }
     }
     for (let i = 0; i < segs; i++) {
-      for (let k = 0; k < 4; k++) {
-        const kn = (k + 1) % 4;
-        const a = i * 4 + k, b = i * 4 + kn, c = (i + 1) * 4 + k, d = (i + 1) * 4 + kn;
+      for (let k = 0; k < ringPts; k++) {
+        const kn = (k + 1) % ringPts;
+        const a = i * ringPts + k;
+        const b = i * ringPts + kn;
+        const c = (i + 1) * ringPts + k;
+        const d = (i + 1) * ringPts + kn;
         indices.push(a, c, d, a, d, b);
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true;
     return m;
+  }
+
+  // Exact Levi Ackerman two-lobe center-parted undercut figurine hair (matches uploaded reference image.png!)
+  buildLeviSculptedHair(head, extra) {
+    const hairTex = this.getLeviHairTexture();
+    const hairMat = new THREE.MeshStandardMaterial({
+      map: hairTex,
+      color: 0xffffff,
+      roughness: 0.44,
+      metalness: 0.08,
+      side: THREE.DoubleSide
+    });
+    const grooveMat = new THREE.MeshStandardMaterial({
+      color: 0x0c0a09,
+      roughness: 0.88,
+      metalness: 0.02
+    });
+    const undercutMat = new THREE.MeshStandardMaterial({
+      color: 0x201d1b,
+      roughness: 0.94,
+      metalness: 0.0
+    });
+
+    // 1. Dark shaved undercut nape & sides strictly behind ears (phi 0.90π..2.10π — ZERO front face overlap!)
+    const undercut = new THREE.Mesh(
+      new THREE.SphereGeometry(0.192, 28, 18, Math.PI * 0.90, Math.PI * 1.20, Math.PI * 0.28, Math.PI * 0.56),
+      undercutMat
+    );
+    undercut.scale.set(1.01, 1.05, 1.06);
+    undercut.position.set(0, 0.295, -0.022);
+    head.add(undercut);
+    const napeShave = new THREE.Mesh(new THREE.CylinderGeometry(0.154, 0.100, 0.22, 18), undercutMat);
+    napeShave.position.set(0, 0.195, -0.092);
+    napeShave.rotation.x = 0.22;
+    head.add(napeShave);
+
+    // 2. Deep shadow inner scalp base strictly above forehead hairline & rear (prevents any skin peek between locks!)
+    const innerScalp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.198, 28, 18, Math.PI * 0.86, Math.PI * 1.28, Math.PI * 0.0, Math.PI * 0.62),
+      grooveMat
+    );
+    innerScalp.scale.set(1.02, 1.02, 1.05);
+    innerScalp.position.set(0, 0.308, -0.022);
+    head.add(innerScalp);
+    const upperCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.196, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.36),
+      grooveMat
+    );
+    upperCap.scale.set(1.00, 0.92, 1.04);
+    upperCap.position.set(0, 0.312, -0.018);
+    head.add(upperCap);
+
+    // 3. Twin Swept-Up Center-Parted Crown Lobes (iconic puffy heart/M silhouette with deep center crease!)
+    [-1, 1].forEach((s) => {
+      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.168, 24, 18), hairMat);
+      lobe.scale.set(0.86, 0.84, 1.26);
+      lobe.position.set(s * 0.096, 0.422, -0.008);
+      lobe.rotation.z = s * -0.22;
+      lobe.rotation.y = s * -0.08;
+      lobe.castShadow = true;
+      head.add(lobe);
+      extra.hairMeshes.push(lobe);
+    });
+
+    // Deep dark recessed crease along the sharp center part valley!
+    const partCrease = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.055, 0.28), grooveMat);
+    partCrease.position.set(0, 0.478, 0.02);
+    partCrease.rotation.x = 0.22;
+    head.add(partCrease);
+
+    // 4. Layered Sculpted Front Curtain, Sharp Tapered Bangs & Crown Arch Strands (both sides!)
+    [-1, 1].forEach((s) => {
+      // Subtle asymmetry for natural anime figurine look (right side dips slightly lower over inner brow)
+      const asym = s < 0 ? -0.010 : 0.0;
+
+      // (a) Inner center-part fine wispy needle lock dipping steeply along the narrow V-forehead triangle
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(s * 0.008, 0.472, 0.082),
+        new THREE.Vector3(s * 0.028, 0.515, 0.140),
+        new THREE.Vector3(s * 0.042, 0.425, 0.180),
+        new THREE.Vector3(s * 0.036, 0.342, 0.186),
+        new THREE.Vector3(s * 0.026, 0.294 + asym, 0.184)
+      ], 0.016, 0.022, 0.002, 0.020, hairMat, 14));
+
+      // (b) Mid-inner curtain bang plunging cleanly to eyebrow ridge (keeps steel-grey iris 100% open!)
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(s * 0.014, 0.482, 0.068),
+        new THREE.Vector3(s * 0.058, 0.538, 0.130),
+        new THREE.Vector3(s * 0.078, 0.440, 0.172),
+        new THREE.Vector3(s * 0.078, 0.352, 0.180),
+        new THREE.Vector3(s * 0.066, 0.286 + asym, 0.176)
+      ], 0.024, 0.032, 0.002, 0.024, hairMat, 16));
+
+      // (c) Mid-outer main sweeping bang (stops right along outer brow tip)
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(s * 0.020, 0.490, 0.045),
+        new THREE.Vector3(s * 0.095, 0.548, 0.112),
+        new THREE.Vector3(s * 0.126, 0.436, 0.158),
+        new THREE.Vector3(s * 0.126, 0.340, 0.168),
+        new THREE.Vector3(s * 0.112, 0.278, 0.162)
+      ], 0.028, 0.038, 0.002, 0.026, hairMat, 16));
+
+      // (d) Outer eyebrow-tail framing lock (plumps out upper curve, tapers razor-sharp)
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(s * 0.024, 0.494, 0.018),
+        new THREE.Vector3(s * 0.138, 0.542, 0.088),
+        new THREE.Vector3(s * 0.176, 0.422, 0.132),
+        new THREE.Vector3(s * 0.172, 0.312, 0.144),
+        new THREE.Vector3(s * 0.148, 0.242, 0.136)
+      ], 0.030, 0.042, 0.003, 0.028, hairMat, 16));
+
+      // (e) Iconic wide puffed cheekbone curtain curving cleanly INWARD toward jaw corner!
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(s * 0.028, 0.498, -0.015),
+        new THREE.Vector3(s * 0.176, 0.525, 0.052),
+        new THREE.Vector3(s * 0.236, 0.402, 0.088),
+        new THREE.Vector3(s * 0.228, 0.285, 0.098),
+        new THREE.Vector3(s * 0.184, 0.176, 0.082)
+      ], 0.034, 0.050, 0.003, 0.032, hairMat, 18));
+
+      // (f) Wide side temple lock sweeping down cleanly past ear top
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(s * 0.032, 0.494, -0.052),
+        new THREE.Vector3(s * 0.194, 0.500, 0.002),
+        new THREE.Vector3(s * 0.246, 0.382, 0.018),
+        new THREE.Vector3(s * 0.234, 0.278, 0.024),
+        new THREE.Vector3(s * 0.198, 0.192, 0.018)
+      ], 0.036, 0.052, 0.004, 0.032, hairMat, 16));
+
+      // (g) Rear-side undercut overhang lock sealing behind ear cleanly
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(s * 0.030, 0.486, -0.085),
+        new THREE.Vector3(s * 0.188, 0.470, -0.068),
+        new THREE.Vector3(s * 0.236, 0.352, -0.072),
+        new THREE.Vector3(s * 0.214, 0.252, -0.086),
+        new THREE.Vector3(s * 0.180, 0.205, -0.096)
+      ], 0.036, 0.052, 0.005, 0.032, hairMat, 14));
+
+      // (h) High ribbed crown arch accent locks giving sculpted figurine ridges along top silhouette!
+      [0.055, -0.010, -0.075].forEach((cz, idx) => {
+        head.add(this.createSculptedHairLock([
+          new THREE.Vector3(s * 0.010, 0.476, cz + 0.03),
+          new THREE.Vector3(s * 0.072, 0.558 - idx * 0.012, cz + 0.02),
+          new THREE.Vector3(s * 0.154, 0.516 - idx * 0.018, cz - 0.005),
+          new THREE.Vector3(s * 0.214, 0.405 - idx * 0.020, cz - 0.018)
+        ], 0.020, 0.032, 0.010, 0.024, hairMat, 12));
+      });
+    });
+
+    // 5. Full Layered Back Overhang Curtain (sweeping cleanly over the shaved undercut nape!)
+    [-0.16, -0.11, -0.06, -0.02, 0.02, 0.06, 0.11, 0.16].forEach((bx) => {
+      const sideScale = 1.0 - Math.abs(bx) * 0.85;
+      head.add(this.createSculptedHairLock([
+        new THREE.Vector3(bx * 0.42, 0.482, -0.068),
+        new THREE.Vector3(bx * 1.08, 0.468, -0.172 * sideScale - 0.045),
+        new THREE.Vector3(bx * 1.24, 0.345, -0.228 * sideScale - 0.040),
+        new THREE.Vector3(bx * 1.12, 0.242, -0.208 * sideScale - 0.032),
+        new THREE.Vector3(bx * 0.96, 0.198, -0.184 * sideScale - 0.025)
+      ], 0.034, 0.048, 0.006, 0.028, hairMat, 14));
+    });
   }
 
   dressLeviAnime(torso, head, lArm, rArm, lLeg, rLeg, extra, root, rigRoot) {
@@ -11502,8 +11716,6 @@ class CharacterModelFactory {
       roughness: 0.96,
       metalness: 0.0
     });
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.86, metalness: 0.02 });
-    const undercutMat = new THREE.MeshStandardMaterial({ color: 0x26282e, roughness: 0.94, metalness: 0.0 });
     const uniformMat = new THREE.MeshStandardMaterial({ map: tex.torsoTex, color: 0xffffff, roughness: 0.72, metalness: 0.10 });
     const clothBlackMat = new THREE.MeshStandardMaterial({ color: 0x1f2126, roughness: 0.78, metalness: 0.08 });
     const bootMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.56, metalness: 0.18 });
@@ -11526,7 +11738,7 @@ class CharacterModelFactory {
       toneMapped: false
     });
 
-    // 3. HEAD: SCULPTED ANIME FACE + 0%-DISTORTION PLANAR FACE DECAL + EARS + UNDERCUT HAIR
+    // 3. HEAD: SCULPTED ANIME FACE + 0%-DISTORTION PLANAR FACE DECAL + EARS + FIGURINE TWO-LOBE HAIR
     const headMesh = this.buildLeviHeadMesh(skinMat);
     head.add(headMesh);
     extra.r6HeadMesh = headMesh;
@@ -11560,99 +11772,8 @@ class CharacterModelFactory {
     neck.position.set(0, 0.0, -0.01);
     head.add(neck);
 
-    // Undercut shaved nape & lower sides — STRICTLY behind ears (phi 0.90π..2.10π), overlapping high into backHair (ZERO skin gap!)
-    const undercut = new THREE.Mesh(
-      new THREE.SphereGeometry(0.194, 28, 18, Math.PI * 0.90, Math.PI * 1.20, Math.PI * 0.26, Math.PI * 0.58),
-      undercutMat
-    );
-    undercut.scale.set(1.01, 1.06, 1.07);
-    undercut.position.set(0, 0.295, -0.022);
-    head.add(undercut);
-    const napeShave = new THREE.Mesh(new THREE.CylinderGeometry(0.156, 0.102, 0.22, 18), undercutMat);
-    napeShave.position.set(0, 0.195, -0.092);
-    napeShave.rotation.x = 0.22;
-    head.add(napeShave);
-
-    // Upper Raven-Black Hair Crown Dome (rounded full silhouette above forehead: theta 0..0.34π -> y >= 0.405!)
-    const crownDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.218, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.34),
-      hairMat
-    );
-    crownDome.scale.set(1.05, 0.94, 1.10);
-    crownDome.position.set(0, 0.312, -0.020);
-    crownDome.castShadow = true;
-    head.add(crownDome);
-    extra.hairMeshes.push(crownDome);
-
-    // Side & Back Hair Overhang Shell (phi 0.84π..2.16π, overlaps undercut deeply — ZERO skin crescent gap!)
-    const backHair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.218, 28, 18, Math.PI * 0.84, Math.PI * 1.32, Math.PI * 0.18, Math.PI * 0.48),
-      hairMat
-    );
-    backHair.scale.set(1.05, 1.06, 1.09);
-    backHair.position.set(0, 0.305, -0.022);
-    backHair.castShadow = true;
-    head.add(backHair);
-
-    // Rounded upper forehead parted volume lobes (matches lush rounded top of head_inset.png, stops above brows!)
-    [-1, 1].forEach((s) => {
-      const topSideCap = new THREE.Mesh(
-        new THREE.SphereGeometry(0.145, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.54),
-        hairMat
-      );
-      topSideCap.scale.set(1.04, 0.78, 1.04);
-      topSideCap.position.set(s * 0.095, 0.398, 0.062);
-      topSideCap.rotation.z = s * -0.26;
-      head.add(topSideCap);
-    });
-
-    // Signature Center-Parted Front Curtains (lush straight sleek locks framing temples & upper forehead, NEVER blocking eyes!)
-    [-1, 1].forEach((s) => {
-      // Main lush outer curtain framing cheekbones down past ear level
-      head.add(this.createHairRibbon([
-        new THREE.Vector3(s * 0.016, 0.494, 0.055),
-        new THREE.Vector3(s * 0.106, 0.452, 0.148),
-        new THREE.Vector3(s * 0.176, 0.368, 0.146),
-        new THREE.Vector3(s * 0.204, 0.278, 0.102),
-        new THREE.Vector3(s * 0.190, 0.195, 0.056)
-      ], 0.052, 0.010, 0.026, hairMat));
-      // Secondary outer volume lock behind main curtain
-      head.add(this.createHairRibbon([
-        new THREE.Vector3(s * 0.026, 0.490, 0.008),
-        new THREE.Vector3(s * 0.136, 0.438, 0.100),
-        new THREE.Vector3(s * 0.212, 0.348, 0.082),
-        new THREE.Vector3(s * 0.228, 0.262, 0.040),
-        new THREE.Vector3(s * 0.210, 0.190, 0.006)
-      ], 0.054, 0.012, 0.028, hairMat));
-      // Forehead side curtain sweeping cleanly above outer eyebrow tail (y >= 0.312!)
-      head.add(this.createHairRibbon([
-        new THREE.Vector3(s * 0.014, 0.494, 0.082),
-        new THREE.Vector3(s * 0.072, 0.436, 0.168),
-        new THREE.Vector3(s * 0.128, 0.370, 0.168),
-        new THREE.Vector3(s * 0.146, 0.308, 0.152)
-      ], 0.036, 0.006, 0.018, hairMat));
-      // Iconic center-part hanging wispy strand framing forehead center V-gap (stops cleanly at y=0.318!)
-      head.add(this.createHairRibbon([
-        new THREE.Vector3(s * 0.006, 0.492, 0.088),
-        new THREE.Vector3(s * 0.032, 0.432, 0.175),
-        new THREE.Vector3(s * 0.058, 0.368, 0.178),
-        new THREE.Vector3(s * 0.068, 0.318, 0.170)
-      ], 0.024, 0.005, 0.014, hairMat));
-      // Rear-side undercut overhang locks (sealing side temple down over undercut!)
-      head.add(this.createHairRibbon([
-        new THREE.Vector3(s * 0.135, 0.445, -0.05),
-        new THREE.Vector3(s * 0.218, 0.34, -0.05),
-        new THREE.Vector3(s * 0.210, 0.225, -0.08)
-      ], 0.064, 0.016, 0.030, hairMat));
-    });
-    // Back tapered overhang fringe
-    [-0.14, -0.07, 0.0, 0.07, 0.14].forEach((bx) => {
-      head.add(this.createHairRibbon([
-        new THREE.Vector3(bx, 0.46, -0.095),
-        new THREE.Vector3(bx * 1.12, 0.33, -0.228),
-        new THREE.Vector3(bx * 1.04, 0.205, -0.210)
-      ], 0.056, 0.016, 0.026, hairMat));
-    });
+    // Sculpted two-lobe center-parted undercut hair matching uploaded Levi figurine reference!
+    this.buildLeviSculptedHair(head, extra);
 
     // 4. SLEEK ANIME TORSO (Athletic V-taper + high turtle-neck collar + brown harness + waist sash)
     const torsoPts = [
