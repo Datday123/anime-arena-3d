@@ -509,6 +509,136 @@ class CharacterModelFactory {
     return this.astaTexCache;
   }
 
+  // Cached real Roblox Studio PNG textures for Gilgamesh Form 2 (Form2newmodel — Caster Gilgamesh!)
+  getGilgameshF2Textures() {
+    if (this.gilF2TexCache) return this.gilF2TexCache;
+    const loader = new THREE.TextureLoader();
+    const loadGlbTex = (fileName, isData = false) => {
+      const tex = loader.load('assets/models/gilgamesh/Form2newmodel/' + fileName, () => {
+        if (tex.image) tex.needsUpdate = true;
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'gilgamesh', source: 'f2_' + fileName } }));
+        }
+      });
+      tex.flipY = false;
+      tex.anisotropy = 8;
+      if (!isData) this.setSRGB(tex);
+      return tex;
+    };
+    this.gilF2TexCache = {
+      body: loadGlbTex('1_diff.png'),
+      hair: loadGlbTex('GilgaHair1_diff.png'),
+      hat: loadGlbTex('Casterhat1_diff.png'),
+      gemHolder: loadGlbTex('Castergemholder1_diff.png'),
+      gemHolderNmap: loadGlbTex('Castergemholder1_nmap.png', true),
+      earring: loadGlbTex('Casterearring1_diff.png'),
+      book: loadGlbTex('Gilgabook1_diff.png'),
+      ea11: loadGlbTex('11_diff.png'),
+      ea21: loadGlbTex('21_diff.png'),
+      ea31: loadGlbTex('31_diff.png'),
+      eaBlack: loadGlbTex('Eablack11_diff.png'),
+      eaHandle: loadGlbTex('Handle1_diff.png'),
+      eaEnd: loadGlbTex('End1_diff.png'),
+      eaEndNmap: loadGlbTex('End1_nmap.png', true)
+    };
+    return this.gilF2TexCache;
+  }
+
+  // Load & cache one articulated GLB part from assets/models/gilgamesh/Form2newmodel/ with authentic PBR textures!
+  loadGilgameshF2GlbPart(fileName) {
+    if (!this.gilF2GlbCache) this.gilF2GlbCache = {};
+    if (!this.gilF2GlbCache[fileName]) {
+      this.gilF2GlbCache[fileName] = new Promise((resolve) => {
+        if (!THREE.GLTFLoader) { resolve(null); return; }
+        const loader = new THREE.GLTFLoader();
+        const url = 'assets/models/gilgamesh/Form2newmodel/' + fileName;
+        loader.load(url, (gltf) => {
+          const root = gltf && gltf.scene ? gltf.scene : null;
+          if (!root) { resolve(null); return; }
+          const tex = this.getGilgameshF2Textures();
+          root.traverse((ch) => {
+            if (!ch.isMesh) return;
+            ch.castShadow = true;
+            ch.receiveShadow = true;
+            const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+            mats.forEach((m) => {
+              if (!m) return;
+              const nm = m.name || '';
+              if (nm === '1Mtl') {
+                m.map = tex.body;
+                m.roughness = 0.50;
+                m.metalness = 0.08;
+                m.envMapIntensity = 0.65;
+              } else if (nm === 'GilgaHair1Mtl') {
+                m.map = tex.hair;
+                m.roughness = 0.36;
+                m.metalness = 0.16;
+                m.envMapIntensity = 0.90;
+              } else if (nm === 'Casterhat1Mtl' || nm === 'Casterribbon1Mtl' || nm === 'Casterhorn1Mtl') {
+                m.map = tex.hat;
+                m.roughness = nm === 'Casterhorn1Mtl' ? 0.28 : 0.44;
+                m.metalness = nm === 'Casterhorn1Mtl' ? 0.38 : 0.12;
+                m.envMapIntensity = 0.85;
+              } else if (nm === 'Castergemholder1Mtl' || nm === 'Castergem1Mtl') {
+                m.map = tex.gemHolder;
+                m.normalMap = tex.gemHolderNmap;
+                m.roughness = nm === 'Castergem1Mtl' ? 0.14 : 0.22;
+                m.metalness = nm === 'Castergem1Mtl' ? 0.28 : 0.82;
+                if (nm === 'Castergem1Mtl') {
+                  m.emissive = new THREE.Color(0x4f46e5);
+                  m.emissiveIntensity = 1.25;
+                }
+              } else if (nm === 'Casterearring1Mtl') {
+                m.map = tex.earring;
+                m.roughness = 0.22;
+                m.metalness = 0.84;
+              } else if (nm === 'Gilgabook1Mtl' || nm === 'Gilgaaxe1Mtl') {
+                m.map = tex.book;
+                m.roughness = nm === 'Gilgaaxe1Mtl' ? 0.28 : 0.40;
+                m.metalness = nm === 'Gilgaaxe1Mtl' ? 0.68 : 0.20;
+                if (nm === 'Gilgabook1Mtl') {
+                  m.emissive = new THREE.Color(0x0284c7);
+                  m.emissiveIntensity = 0.35;
+                }
+              } else if (nm === '11Mtl') {
+                m.map = tex.ea11;
+                m.roughness = 0.24;
+                m.metalness = 0.82;
+              } else if (nm === '21Mtl') {
+                m.map = tex.ea21;
+                m.roughness = 0.24;
+                m.metalness = 0.82;
+              } else if (nm === '31Mtl') {
+                m.map = tex.ea31;
+                m.roughness = 0.24;
+                m.metalness = 0.82;
+              } else if (nm === 'Eablack11Mtl') {
+                m.map = tex.eaBlack;
+                m.emissive = new THREE.Color(0x991b1b);
+                m.emissiveIntensity = 0.36;
+                m.roughness = 0.30;
+                m.metalness = 0.68;
+              } else if (nm === 'Handle1Mtl') {
+                m.map = tex.eaHandle;
+                m.roughness = 0.26;
+                m.metalness = 0.80;
+              } else if (nm === 'End1Mtl') {
+                m.map = tex.eaEnd;
+                m.normalMap = tex.eaEndNmap;
+                m.roughness = 0.24;
+                m.metalness = 0.84;
+              }
+              m.side = THREE.DoubleSide;
+              m.needsUpdate = true;
+            });
+          });
+          resolve(root);
+        }, undefined, () => resolve(null));
+      });
+    }
+    return this.gilF2GlbCache[fileName].then((tpl) => (tpl ? tpl.clone(true) : null));
+  }
+
   // Cached procedural 5-Leaf Clover Devil Sigil & Base Anti-Magic Ground Ring textures for Asta!
   getAstaSigilTextures() {
     if (this.astaSigilTexCache) return this.astaSigilTexCache;
@@ -1462,41 +1592,51 @@ class CharacterModelFactory {
     if (!ex) return;
     const awakened = formIndex >= 1;
     const refs = ex.gilObjRefs || {};
+    const hasF2Model = !!(refs.f2Head && refs.f2Torso);
+    const useNewF2 = awakened && hasF2Model;
 
-    // Head: real Roblox rounded head.obj (517 verts) replaces procedural cylinder+domes while keeping curved 4-expression face decal!
+    // Form 2 New Model (Caster Gilgamesh — Form2newmodel articulated 9-part GLB rig!)
+    if (refs.f2Head) refs.f2Head.visible = useNewF2;
+    if (refs.f2Torso) refs.f2Torso.visible = useNewF2;
+    if (refs.f2Book) refs.f2Book.visible = useNewF2;
+    if (refs.f2RightArm) refs.f2RightArm.visible = useNewF2;
+    if (refs.f2Ea) refs.f2Ea.visible = useNewF2;
+    if (refs.f2LeftArm) refs.f2LeftArm.visible = useNewF2;
+    if (refs.f2Axe) refs.f2Axe.visible = useNewF2;
+    if (refs.f2RightLeg) refs.f2RightLeg.visible = useNewF2;
+    if (refs.f2LeftLeg) refs.f2LeftLeg.visible = useNewF2;
+
+    // Head: Form 1 uses real Roblox rounded head.obj; Form 2 uses Caster Gilgamesh f2Head (both keep enlarged curved 4-expression face decal!)
     if (refs.headObj) {
-      refs.headObj.visible = true;
+      refs.headObj.visible = !useNewF2;
       if (ex.r6HeadMesh) ex.r6HeadMesh.visible = false;
       if (ex.gilHeadTopDome) ex.gilHeadTopDome.visible = false;
       if (ex.gilHeadBotDome) ex.gilHeadBotDome.visible = false;
     }
 
-    // Hair: real hair.obj stays visible in BOTH Form 1 & Form 2 once loaded!
+    // Hair: Form 1 uses snug hair.obj; Form 2 uses Caster Gilgamesh's crown + GilgaHair1 inside f2Head!
     if (refs.hair) {
-      refs.hair.visible = true;
+      refs.hair.visible = !useNewF2;
       if (ex.gilProcHair) ex.gilProcHair.visible = false;
       if (ex.gilHeadTopDome) ex.gilHeadTopDome.visible = false;
     }
 
-    // Real Roblox 3D skirt/Torso.obj:
-    // - Form 1: ALL 3 groups (Armor1 waist/belt/skirt + Armor2/Armor3 upper chest/collar gold trim) visible!
-    // - Form 2: Armor1 (golden waist belt, rune tabard, tassels & crimson velvet skirt) STAYS VISIBLE,
-    //           while ONLY Armor2 & Armor3 (upper chest/collar trim) are hidden!
+    // Real Roblox 3D skirt/Torso.obj: visible in Form 1 (and fallback Form 2 only if Form2newmodel isn't loaded)
     const hasArmorSkirtObj = !!refs.armorSkirt;
     if (refs.armorSkirt) {
-      refs.armorSkirt.visible = true;
+      refs.armorSkirt.visible = !useNewF2;
       refs.armorSkirt.traverse((ch) => {
         if (!ch.isMesh) return;
         const nm = (ch.name || '').toLowerCase();
         if (nm.includes('armor2') || nm.includes('armor3')) {
           ch.visible = !awakened;
         } else {
-          ch.visible = true;
+          ch.visible = !useNewF2;
         }
       });
     }
     if (ex.gilForm1Collar) ex.gilForm1Collar.visible = !awakened && !hasArmorSkirtObj;
-    if (ex.gilRoyalLower) ex.gilRoyalLower.visible = !hasArmorSkirtObj;
+    if (ex.gilRoyalLower) ex.gilRoyalLower.visible = !useNewF2 && !hasArmorSkirtObj;
 
     const hasPauldronsObj = !!(refs.pauldronRight && refs.pauldronLeft);
     if (refs.pauldronRight) refs.pauldronRight.visible = !awakened;
@@ -1505,39 +1645,39 @@ class CharacterModelFactory {
       ex.gilForm1Pauldrons.forEach((p) => { p.visible = !awakened && !hasPauldronsObj; });
     }
 
-    // Form 1 Roblox R6 body armor meshes (TO.obj, rightarrm.obj, leftarm.obj) vs Form 2 shirtless procedural tattoo meshes!
+    // Form 1 Roblox R6 body armor meshes vs Form 2 Caster Gilgamesh GLB (fallback procedural shirtless only if GLB absent)
     const hasTorsoBodyObj = !!refs.torsoBody;
     if (refs.torsoBody) refs.torsoBody.visible = !awakened;
-    if (ex.r6TorsoMesh) ex.r6TorsoMesh.visible = awakened || !hasTorsoBodyObj;
+    if (ex.r6TorsoMesh) ex.r6TorsoMesh.visible = !useNewF2 && (awakened || !hasTorsoBodyObj);
 
     const hasArmBodyObj = !!(refs.rightArmBody && refs.leftArmBody);
     if (refs.rightArmBody) refs.rightArmBody.visible = !awakened;
     if (refs.leftArmBody) refs.leftArmBody.visible = !awakened;
     if (ex.armMeshes && ex.armMeshes.length >= 2) {
-      ex.armMeshes[0].visible = awakened || !hasArmBodyObj;
-      ex.armMeshes[1].visible = awakened || !hasArmBodyObj;
+      ex.armMeshes[0].visible = !useNewF2 && (awakened || !hasArmBodyObj);
+      ex.armMeshes[1].visible = !useNewF2 && (awakened || !hasArmBodyObj);
     }
 
-    // Golden armored greave legs (rightleg.obj & leftleg.obj): visible in BOTH Form 1 & Form 2!
+    // Golden armored greave legs (Form 1) vs Caster Gilgamesh purple-crimson robed legs (Form 2)
     const hasLegBodyObj = !!(refs.rightLegBody && refs.leftLegBody);
-    if (refs.rightLegBody) refs.rightLegBody.visible = true;
-    if (refs.leftLegBody) refs.leftLegBody.visible = true;
+    if (refs.rightLegBody) refs.rightLegBody.visible = !useNewF2;
+    if (refs.leftLegBody) refs.leftLegBody.visible = !useNewF2;
     if (ex.legMeshes && ex.legMeshes.length >= 2) {
-      ex.legMeshes[0].visible = !hasLegBodyObj;
-      ex.legMeshes[1].visible = !hasLegBodyObj;
+      ex.legMeshes[0].visible = !useNewF2 && !hasLegBodyObj;
+      ex.legMeshes[1].visible = !useNewF2 && !hasLegBodyObj;
     }
 
-    // Form 2 Sword of Rupture â€” EA.obj (replaces procedural Ea once loaded!)
+    // Form 2 EA Sword: Form2newmodel's f2Ea replaces old EA.obj & procedural Ea!
     if (refs.ea) {
-      refs.ea.visible = awakened;
+      refs.ea.visible = awakened && !useNewF2;
       if (ex.eaWeapon) ex.eaWeapon.visible = false;
     } else if (ex.eaWeapon) {
-      ex.eaWeapon.visible = awakened;
+      ex.eaWeapon.visible = awakened && !useNewF2;
     }
 
-    // Form 2 overlays
-    if (ex.gilForm2Collar) ex.gilForm2Collar.visible = awakened;
-    if (ex.gilForm2Chains) ex.gilForm2Chains.visible = awakened;
+    // Hide old shirtless Form 2 chains/collar once Caster Gilgamesh Form2newmodel is active!
+    if (ex.gilForm2Collar) ex.gilForm2Collar.visible = awakened && !useNewF2;
+    if (ex.gilForm2Chains) ex.gilForm2Chains.visible = awakened && !useNewF2;
   }
 
   // Synchronize Sung Jin-Woo's 17 real Roblox Studio OBJ/MTL meshes + raised 3D Monarch armor & fallback meshes across all 3 forms!
@@ -2492,43 +2632,48 @@ class CharacterModelFactory {
     ectx.fillStyle = '#000000';
     ectx.fillRect(0, 0, 512, 512);
 
-    // Aspect-compensated framing on curved cylinder (arcWidth 0.8011 vs height 0.54 -> 0.674 horizontal factor)
-    // drawW=345, drawH=512 preserves exact 1:1 physical proportions; drawY=+18 keeps brows cleanly below hair.obj widow's peak!
-    const drawH = 512;
-    const drawW = 345;
+    // Sample pure uniform skin background RGB from 4 corners of the ORIGINAL uncropped JPG first!
+    const sampleC = document.createElement('canvas');
+    sampleC.width = 64; sampleC.height = 64;
+    const sctx = sampleC.getContext('2d');
+    sctx.drawImage(img, 0, 0, 64, 64);
+    const sd = sctx.getImageData(0, 0, 64, 64).data;
+    const cornerPts = [[2, 2], [61, 2], [2, 61], [61, 61]];
+    let bgR = 0, bgG = 0, bgB = 0;
+    for (let i = 0; i < cornerPts.length; i++) {
+      const pIdx = (cornerPts[i][1] * 64 + cornerPts[i][0]) * 4;
+      bgR += sd[pIdx];
+      bgG += sd[pIdx + 1];
+      bgB += sd[pIdx + 2];
+    }
+    bgR /= cornerPts.length;
+    bgG /= cornerPts.length;
+    bgB /= cornerPts.length;
+
+    // Balanced natural anime face framing (~1.18x fuller than base, 1:1 physical aspect ratio — never oversized or stretched!)
+    const iw = img.naturalWidth || img.width || 1024;
+    const ih = img.naturalHeight || img.height || 1024;
+    const sx = Math.round(iw * 0.06);
+    const sy = Math.round(ih * 0.14);
+    const sw = Math.round(iw * 0.88);
+    const sh = Math.round(ih * 0.82);
+    const drawW = 364;
+    const drawH = 486;
     const drawX = Math.round((512 - drawW) * 0.5);
     const drawY = 18;
-    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    ctx.drawImage(img, sx, sy, sw, sh, drawX, drawY, drawW, drawH);
 
     const imgData = ctx.getImageData(0, 0, 512, 512);
     const d = imgData.data;
     const emData = ectx.createImageData(512, 512);
     const ed = emData.data;
 
-    // Sample uniform skin background RGB from 4 clean margin corners inside the drawn face rect
-    const samplePts = [
-      [drawX + 4, drawY + 4],
-      [drawX + drawW - 5, drawY + 4],
-      [drawX + 4, Math.min(507, drawY + drawH - 24)],
-      [drawX + drawW - 5, Math.min(507, drawY + drawH - 24)]
-    ];
-    let bgR = 0, bgG = 0, bgB = 0;
-    for (let i = 0; i < samplePts.length; i++) {
-      const pIdx = (samplePts[i][1] * 512 + samplePts[i][0]) * 4;
-      bgR += d[pIdx];
-      bgG += d[pIdx + 1];
-      bgB += d[pIdx + 2];
-    }
-    bgR /= samplePts.length;
-    bgG /= samplePts.length;
-    bgB /= samplePts.length;
-
     const halfW = drawW * 0.5;
     const halfH = drawH * 0.5;
     const midX = drawX + halfW;
     const midY = drawY + halfH;
-    const eyeBandTop = drawY + drawH * 0.34;
-    const eyeBandBot = drawY + drawH * 0.54;
+    const eyeBandTop = drawY + drawH * 0.18;
+    const eyeBandBot = drawY + drawH * 0.50;
     const drawRight = drawX + drawW;
     const drawBot = Math.min(512, drawY + drawH);
     let emissiveCount = 0;
@@ -2890,42 +3035,48 @@ class CharacterModelFactory {
     ectx.fillStyle = '#000000';
     ectx.fillRect(0, 0, 512, 512);
 
-    // Exact 1:1 physical aspect ratio on curved cylinder (0.54 / 0.8011 = 0.674 -> 345x512)
-    const drawH = 512;
-    const drawW = 345;
+    // Sample pure uniform skin background RGB from 4 corners of the ORIGINAL uncropped JPG first!
+    const sampleC = document.createElement('canvas');
+    sampleC.width = 64; sampleC.height = 64;
+    const sctx = sampleC.getContext('2d');
+    sctx.drawImage(img, 0, 0, 64, 64);
+    const sd = sctx.getImageData(0, 0, 64, 64).data;
+    const cornerPts = [[2, 2], [61, 2], [2, 61], [61, 61]];
+    let bgR = 0, bgG = 0, bgB = 0;
+    for (let i = 0; i < cornerPts.length; i++) {
+      const pIdx = (cornerPts[i][1] * 64 + cornerPts[i][0]) * 4;
+      bgR += sd[pIdx];
+      bgG += sd[pIdx + 1];
+      bgB += sd[pIdx + 2];
+    }
+    bgR /= cornerPts.length;
+    bgG /= cornerPts.length;
+    bgB /= cornerPts.length;
+
+    // Tighter feature crop (~1.42x enlarged!) so Sung Jin-Woo's anime eyes, brows, nose & mouth fill his head proportionally!
+    const iw = img.naturalWidth || img.width || 1024;
+    const ih = img.naturalHeight || img.height || 1024;
+    const sx = Math.round(iw * 0.11);
+    const sy = Math.round(ih * 0.22);
+    const sw = Math.round(iw * 0.78);
+    const sh = Math.round(ih * 0.73);
+    const drawW = 436;
+    const drawH = 496;
     const drawX = Math.round((512 - drawW) * 0.5);
-    const drawY = 14;
-    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    const drawY = 12;
+    ctx.drawImage(img, sx, sy, sw, sh, drawX, drawY, drawW, drawH);
 
     const imgData = ctx.getImageData(0, 0, 512, 512);
     const d = imgData.data;
     const emData = ectx.createImageData(512, 512);
     const ed = emData.data;
 
-    // 4-corner uniform #f0c097 skin background sampling
-    const samplePts = [
-      [drawX + 4, drawY + 4],
-      [drawX + drawW - 5, drawY + 4],
-      [drawX + 4, Math.min(507, drawY + drawH - 20)],
-      [drawX + drawW - 5, Math.min(507, drawY + drawH - 20)]
-    ];
-    let bgR = 0, bgG = 0, bgB = 0;
-    for (let i = 0; i < samplePts.length; i++) {
-      const pIdx = (samplePts[i][1] * 512 + samplePts[i][0]) * 4;
-      bgR += d[pIdx];
-      bgG += d[pIdx + 1];
-      bgB += d[pIdx + 2];
-    }
-    bgR /= samplePts.length;
-    bgG /= samplePts.length;
-    bgB /= samplePts.length;
-
     const halfW = drawW * 0.5;
     const halfH = drawH * 0.5;
     const midX = drawX + halfW;
     const midY = drawY + halfH;
-    const eyeBandTop = drawY + drawH * 0.34;
-    const eyeBandBot = drawY + drawH * 0.56;
+    const eyeBandTop = drawY + drawH * 0.18;
+    const eyeBandBot = drawY + drawH * 0.52;
     const drawRight = drawX + drawW;
     const drawBot = Math.min(512, drawY + drawH);
     const isMonarchGlow = (tier === 'monarch' || state === 'attack');
@@ -7131,8 +7282,12 @@ class CharacterModelFactory {
     });
     const tabardMat = this.createGilgameshRuneTabardMaterial();
 
-    // 1. Standardized Flush Roblox R6 Domed Head + Curved-Plane Gilgamesh Face Decal!
+    // 1. Standardized Flush Roblox R6 Domed Head + Balanced Curved-Plane Gilgamesh Face Decal!
     const headParts = this.buildR6Head(head, skinMat, blondeMat, extra);
+    if (headParts && headParts.faceOverlay) {
+      headParts.faceOverlay.scale.set(1.0, 1.0, 1.0);
+      headParts.faceOverlay.position.y = 0.295;
+    }
     extra.gilHeadTopDome = headParts.topDome;
     extra.gilHeadBotDome = headParts.botDome;
     extra.gilSkinMat = skinMat;
@@ -7776,8 +7931,20 @@ class CharacterModelFactory {
       this.loadRobloxObjPart('assets/textures/gilgamesh/right_leg/', 'rightleg.obj', 'rightleg.mtl', { style: 'body' }),
       this.loadRobloxObjPart('assets/textures/gilgamesh/left_leg/', 'leftleg.obj', 'leftleg.mtl', { style: 'body' }),
       this.loadRobloxObjPart('assets/textures/gilgamesh/face/', 'head.obj', 'head.mtl', { style: 'head' }),
-      this.loadGilgameshFaceImages()
-    ]).then(([hairObj, paulRObj, paulLObj, armorSkirtObj, eaObj, torsoBodyObj, rArmBodyObj, lArmBodyObj, rLegBodyObj, lLegBodyObj, headObj]) => {
+      this.loadGilgameshFaceImages(),
+      this.loadGilgameshF2GlbPart('f2_head.glb'),
+      this.loadGilgameshF2GlbPart('f2_torso.glb'),
+      this.loadGilgameshF2GlbPart('f2_book.glb'),
+      this.loadGilgameshF2GlbPart('f2_right_arm.glb'),
+      this.loadGilgameshF2GlbPart('f2_ea.glb'),
+      this.loadGilgameshF2GlbPart('f2_left_arm.glb'),
+      this.loadGilgameshF2GlbPart('f2_axe.glb'),
+      this.loadGilgameshF2GlbPart('f2_right_leg.glb'),
+      this.loadGilgameshF2GlbPart('f2_left_leg.glb')
+    ]).then(([
+      hairObj, paulRObj, paulLObj, armorSkirtObj, eaObj, torsoBodyObj, rArmBodyObj, lArmBodyObj, rLegBodyObj, lLegBodyObj, headObj,
+      _faces, f2Head, f2Torso, f2Book, f2RightArm, f2Ea, f2LeftArm, f2Axe, f2RightLeg, f2LeftLeg
+    ]) => {
       if (headObj) {
         // Keep real Roblox head.mtl peach-tan skin texture (#e6b993) + curved-plane 4-expression face overlay cleanly on top!
         headObj.scale.setScalar(0.60);
@@ -7787,12 +7954,52 @@ class CharacterModelFactory {
         extra.gilObjRefs.headObj = headObj;
       }
       if (hairObj) {
-        hairObj.scale.setScalar(0.58);
+        // Tightened Form 1 hair fit: hugs Gilgamesh's head snugly on sides, crown & back with zero overhang gap!
+        hairObj.scale.set(0.46, 0.49, 0.44);
         hairObj.rotation.y = Math.PI;
-        hairObj.position.set(0, 0.49, -0.035);
+        hairObj.position.set(0, 0.425, -0.015);
         head.add(hairObj);
         extra.gilObjRefs.hair = hairObj;
       }
+      // Form 2 New Model (Caster Gilgamesh — 9 articulated real Roblox GLB parts, pre-pivoted & scaled cleanly!)
+      if (f2Head) {
+        // Hair & crown are already pre-lifted (+0.096u) in f2_head.glb; tiny -0.025 z tuck keeps bangs clear of curved eyes!
+        f2Head.traverse((ch) => {
+          if (!ch.isMesh || !ch.material) return;
+          const nm = Array.isArray(ch.material) ? (ch.material[0] && ch.material[0].name) : ch.material.name;
+          if (nm === 'GilgaHair1Mtl') {
+            ch.position.y += 0.02;
+            ch.position.z -= 0.03;
+          }
+        });
+        f2Head.visible = false;
+        head.add(f2Head);
+        extra.gilObjRefs.f2Head = f2Head;
+      }
+      if (f2Torso) { f2Torso.visible = false; torso.add(f2Torso); extra.gilObjRefs.f2Torso = f2Torso; }
+      if (f2Book) {
+        // f2_book.glb is pre-centered at (0,0,0) & scaled cleanly (~0.84u tall); mount hovering beside right shoulder!
+        f2Book.scale.setScalar(0.72);
+        f2Book.position.set(-1.02, 1.02, 0.28);
+        f2Book.rotation.set(0.10, 0.32, -0.08);
+        f2Book.userData.baseY = 1.02;
+        f2Book.visible = false;
+        torso.add(f2Book);
+        extra.gilObjRefs.f2Book = f2Book;
+      }
+      if (f2RightArm) { f2RightArm.visible = false; lArm.add(f2RightArm); extra.gilObjRefs.f2RightArm = f2RightArm; }
+      if (f2Ea) { f2Ea.visible = false; lArm.add(f2Ea); extra.gilObjRefs.f2Ea = f2Ea; }
+      if (f2LeftArm) { f2LeftArm.visible = false; rArm.add(f2LeftArm); extra.gilObjRefs.f2LeftArm = f2LeftArm; }
+      if (f2Axe) {
+        // f2_axe.glb is pre-pivoted at the left-hand grip (0,0,0) & scaled cleanly; angle forward-up so blade clears floor!
+        f2Axe.position.set(-0.02, -0.96, 0.14);
+        f2Axe.rotation.set(-0.38, 0.12, -0.14);
+        f2Axe.visible = false;
+        rArm.add(f2Axe);
+        extra.gilObjRefs.f2Axe = f2Axe;
+      }
+      if (f2RightLeg) { f2RightLeg.visible = false; lLeg.add(f2RightLeg); extra.gilObjRefs.f2RightLeg = f2RightLeg; }
+      if (f2LeftLeg) { f2LeftLeg.visible = false; rLeg.add(f2LeftLeg); extra.gilObjRefs.f2LeftLeg = f2LeftLeg; }
       if (paulRObj) {
         paulRObj.scale.set(0.52, 0.53, 0.52);
         paulRObj.rotation.y = Math.PI;
@@ -8608,6 +8815,10 @@ class CharacterModelFactory {
     });
 
     const headParts = this.buildR6Head(head, skinMat, blackHairMat, extra);
+    if (headParts && headParts.faceOverlay) {
+      headParts.faceOverlay.scale.set(1.0, 1.15, 1.0);
+      headParts.faceOverlay.position.y = 0.285;
+    }
     extra.sjHeadTopDome = headParts.topDome;
 
     // Custom flat tapered ribbon-sheet blade builder (flatZ ~ 0.18-0.24 â€” razor-sharp anime hair sheets!)
@@ -12524,6 +12735,14 @@ class CharacterModelFactory {
         }
         return;
       }
+    }
+
+    // Gilgamesh Form 2 (Caster Gilgamesh) floating Tablet of Destinies / Grimoire hover bob!
+    if (visual.charId === 'gilgamesh' && visual.extra && visual.extra.gilObjRefs && visual.extra.gilObjRefs.f2Book && visual.extra.gilObjRefs.f2Book.visible) {
+      const bk = visual.extra.gilObjRefs.f2Book;
+      const baseY = (bk.userData && bk.userData.baseY !== undefined) ? bk.userData.baseY : 1.02;
+      bk.position.y = baseY + Math.sin(elapsed * 2.6) * 0.07;
+      bk.rotation.y = 0.32 + Math.sin(elapsed * 1.4) * 0.10;
     }
 
     // Asta (Black Clover / ABA) Dynamic Devil Wings, Devil Tail, Black Divider Sword Scale & Anti-Magic Auras!
