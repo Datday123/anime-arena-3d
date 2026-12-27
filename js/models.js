@@ -11367,19 +11367,22 @@ class CharacterModelFactory {
     return this.leviTexCache;
   }
 
-  // Shortened sleek anime V-line chin (y=0.042) + v66 slim cheekbones matching Screenshot_2026-12-27_101247.png!
+  // Isotropic 1:1 contour measured from Screenshot_2026-12-27_101247.png:
+  // Sleek nearly-vertical cheeks dropping to TRUE jawline corner at y=0.122 (mouth level), then crisp V-line to y=0.044!
   evalLeviHeadContour(y) {
-    // [y, halfWidth, frontZ, backZ] — compact soft V-line chin (never long or spear-point!)
+    // [y, halfWidth, frontZ, backZ]
     const table = [
-      [0.042, 0.028, 0.148, 0.046],
-      [0.056, 0.054, 0.158, 0.032],
-      [0.084, 0.089, 0.169, 0.008],
-      [0.118, 0.118, 0.177, -0.030],
-      [0.148, 0.138, 0.181, -0.064],
-      [0.210, 0.158, 0.184, -0.136],
-      [0.290, 0.172, 0.186, -0.190],
-      [0.370, 0.172, 0.172, -0.200],
-      [0.450, 0.138, 0.130, -0.166],
+      [0.044, 0.018, 0.148, 0.046],
+      [0.056, 0.038, 0.157, 0.034],
+      [0.080, 0.070, 0.167, 0.012],
+      [0.108, 0.098, 0.175, -0.018],
+      [0.122, 0.110, 0.178, -0.036],
+      [0.149, 0.122, 0.181, -0.068],
+      [0.204, 0.138, 0.184, -0.134],
+      [0.237, 0.142, 0.185, -0.162],
+      [0.290, 0.148, 0.186, -0.190],
+      [0.370, 0.156, 0.172, -0.200],
+      [0.450, 0.132, 0.130, -0.166],
       [0.500, 0.042, 0.042, -0.050]
     ];
     if (y <= table[0][0]) return table[0].slice(1);
@@ -11847,7 +11850,7 @@ class CharacterModelFactory {
     [-1, 1].forEach((side) => {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.050, 12, 10), earSkinMat);
       ear.scale.set(0.46, 1.32, 0.84);
-      ear.position.set(side * 0.158, 0.214, -0.042);
+      ear.position.set(side * 0.140, 0.214, -0.042);
       ear.rotation.z = side * -0.16;
       ear.rotation.y = side * -0.20;
       const earInk = new THREE.Mesh(new THREE.SphereGeometry(0.0535, 12, 10), inkMat);
