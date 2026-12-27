@@ -11085,10 +11085,10 @@ class CharacterModelFactory {
       loadImg(baseDir + 'face_attack.png'),
       loadImg(baseDir + 'face_hurt.png'),
       loadImg(baseDir + 'wings_emblem.png'),
-      loadImg(baseDir + 'hair_front.png?v=56'),
-      loadImg(baseDir + 'hair_side.png?v=56'),
-      loadImg(baseDir + 'hair_back.png?v=56'),
-      loadImg(baseDir + 'hair_top.png?v=56')
+      loadImg(baseDir + 'hair_front.png?v=58'),
+      loadImg(baseDir + 'hair_side.png?v=58'),
+      loadImg(baseDir + 'hair_back.png?v=58'),
+      loadImg(baseDir + 'hair_top.png?v=58')
     ]).then(([idle, atk, hurt, wings, hFront, hSide, hBack, hTop]) => {
       if (idle) this.leviFaceImages.idle = idle;
       if (atk) this.leviFaceImages.attack = atk;
@@ -11367,18 +11367,18 @@ class CharacterModelFactory {
     return this.leviTexCache;
   }
 
-  // Exact slim angular anime head contour measured from image_2.png (hair_w/head_h = 0.827 vs ref 0.831!)
+  // Exact slim angular anime head contour (front matches v56 image_2.png; side fZ/bZ sculpted to image_2.png profile!)
   evalLeviHeadContour(y) {
-    // [y, halfWidth, frontZ, backZ] — lean cheekbones, crisp diagonal jaw & neat firm V-chin!
+    // [y, halfWidth, frontZ, backZ] — crisp angular jaw corner & firm forward chin above recessed throat!
     const table = [
-      [0.018, 0.022, 0.138, 0.048],
-      [0.048, 0.056, 0.154, 0.024],
-      [0.088, 0.098, 0.170, -0.012],
-      [0.140, 0.142, 0.182, -0.068],
-      [0.210, 0.172, 0.190, -0.140],
-      [0.290, 0.182, 0.188, -0.194],
-      [0.370, 0.178, 0.174, -0.204],
-      [0.450, 0.140, 0.132, -0.168],
+      [0.018, 0.022, 0.148, 0.056],
+      [0.048, 0.056, 0.160, 0.034],
+      [0.088, 0.098, 0.171, 0.002],
+      [0.140, 0.142, 0.180, -0.058],
+      [0.210, 0.172, 0.184, -0.136],
+      [0.290, 0.182, 0.186, -0.190],
+      [0.370, 0.178, 0.172, -0.200],
+      [0.450, 0.140, 0.130, -0.166],
       [0.500, 0.042, 0.042, -0.050]
     ];
     if (y <= table[0][0]) return table[0].slice(1);
@@ -11397,25 +11397,31 @@ class CharacterModelFactory {
     return table[4].slice(1);
   }
 
-  // C1-smooth straight anime nose + subtle lips + neat chin aligned 1:1 to face_idle.png (nose ~0.143, mouth ~0.101)
+  // C1-smooth sharp anime side profile (straight protruding nose + philtrum notch + lips + firm chin!)
   evalLeviProfileBump(x, y) {
     const ax = Math.abs(x);
-    if (ax >= 0.056) return 0;
-    const c = Math.cos((ax / 0.056) * Math.PI * 0.5);
+    if (ax >= 0.054) return 0;
+    const c = Math.cos((ax / 0.054) * Math.PI * 0.5);
     const hf = c * c;
     let bump = 0;
-    if (y >= 0.128 && y <= 0.238) {
+    // Slight brow ridge above eye-socket recess so nose bridge reads unmistakably sharp in side view!
+    if (y >= 0.215 && y <= 0.275) {
+      bump += 0.008 * Math.sin(((y - 0.215) / 0.060) * Math.PI);
+    }
+    // Crisp straight protruding anime nose down to sharp tip aligned with face_idle.png (y = 0.146)
+    if (y >= 0.128 && y <= 0.232) {
       if (y >= 0.146) {
-        const t = (y - 0.146) / 0.092;
-        bump += 0.025 * Math.pow(1 - t, 1.15);
+        const t = (y - 0.146) / 0.086;
+        bump += 0.036 * Math.pow(1 - t, 1.05);
       } else {
         const t = (y - 0.128) / 0.018;
-        bump += 0.025 * Math.sin(t * Math.PI * 0.5);
+        bump += 0.036 * Math.sin(t * Math.PI * 0.5);
       }
     }
-    if (y >= 0.114 && y <= 0.129) bump -= 0.0020 * Math.sin(((y - 0.114) / 0.015) * Math.PI);
-    if (y >= 0.088 && y <= 0.114) bump += 0.0036 * Math.sin(((y - 0.088) / 0.026) * Math.PI);
-    if (y >= 0.026 && y <= 0.068) bump += 0.0048 * Math.sin(((y - 0.026) / 0.042) * Math.PI);
+    // Clean upper-lip notch, neat subtle lips, strong forward-angled anime chin!
+    if (y >= 0.112 && y <= 0.129) bump -= 0.0045 * Math.sin(((y - 0.112) / 0.017) * Math.PI);
+    if (y >= 0.088 && y <= 0.114) bump += 0.0068 * Math.sin(((y - 0.088) / 0.026) * Math.PI);
+    if (y >= 0.022 && y <= 0.068) bump += 0.0110 * Math.sin(((y - 0.022) / 0.046) * Math.PI);
     return bump * hf;
   }
 
@@ -11424,7 +11430,7 @@ class CharacterModelFactory {
     const positions = [], uvs = [], colors = [], indices = [];
     const colBase = new THREE.Color(0xe6c8ab);
     const colEdge = new THREE.Color(0xd5b191);
-    const colChin = new THREE.Color(0xcaa383);
+    const colChin = new THREE.Color(0xbd9374);
     const tmpCol = new THREE.Color();
 
     for (let j = 0; j <= ySegs; j++) {
@@ -11439,8 +11445,10 @@ class CharacterModelFactory {
         positions.push(x, y, zCurve);
         uvs.push(k / rSegs, j / ySegs);
 
-        const sideShade = Math.pow(Math.min(1, Math.abs(sx)), 1.7) * 0.55 + (cz < 0 ? 0.35 : 0);
-        const lowShade = y < 0.090 ? (1 - (y - 0.018) / 0.072) * 0.42 : 0;
+        const sideShade = Math.pow(Math.min(1, Math.abs(sx)), 1.7) * 0.50 + (cz < 0 ? 0.40 : 0);
+        // Distinct soft warm shadow along underside of jaw (separates jaw cleanly from neck in side profile!)
+        const jawUnder = (y < 0.140 && cz < 0.55) ? (1 - y / 0.140) * (1 - Math.max(0, cz) / 0.55) * 0.65 : 0;
+        const lowShade = Math.max(jawUnder, y < 0.088 ? (1 - (y - 0.018) / 0.070) * 0.46 : 0);
         tmpCol.copy(colBase).lerp(colEdge, Math.min(1, sideShade)).lerp(colChin, Math.min(1, lowShade));
         colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
       }
@@ -11563,13 +11571,13 @@ class CharacterModelFactory {
     coreBack.position.set(0, 0.312, -0.022);
     head.add(coreBack);
 
-    // Helper matching the tilted anime neck axis (pos 0, 0.095, -0.024, rot.x = -0.18, scale 0.98, 1, 1.08)
-    const neckRot = -0.18;
-    const neckRx = 0.087 * 0.98;
-    const neckRz = 0.087 * 1.08;
-    const evalNeckBackZ = (y, x, pad = 0.010) => {
+    // Helper matching the recessed anime neck axis (pos 0, 0.095, -0.044, rot.x = -0.10, scale 0.98, 1, 1.08)
+    const neckRot = -0.10;
+    const neckRx = 0.080 * 0.98;
+    const neckRz = 0.080 * 1.08;
+    const evalNeckBackZ = (y, x, pad = 0.008) => {
       const dy = (y - 0.095) / Math.cos(neckRot);
-      const zc = -0.024 + dy * Math.sin(neckRot);
+      const zc = -0.044 + dy * Math.sin(neckRot);
       const rx = neckRx + pad;
       const rz = neckRz + pad;
       const t = Math.min(0.96, Math.abs(x) / rx);
@@ -11631,7 +11639,7 @@ class CharacterModelFactory {
       extra.hairMeshes.push(mesh);
     }
 
-    // 3. BACK SHELL (hair_back.png — slim crown dome + nape undercut flush on neck!)
+    // 3. BACK SHELL (hair_back.png — outer edges tucked inward so no bright vertical seam slices side view!)
     {
       const W = 0.440, H = 0.486;
       const xMin = -W * 0.5, yMin = yMax - H;
@@ -11642,13 +11650,13 @@ class CharacterModelFactory {
         const [, , bZ] = this.evalLeviHeadContour(Math.max(0.06, Math.min(0.49, y)));
         const ct = Math.max(0, Math.min(1, (y - crownY0) / crownRy));
         const domeF = Math.sqrt(Math.max(0, 1 - ct * ct));
-        const zDomeCenter = crownZ0 - 0.226 * domeF;
+        const zDomeCenter = crownZ0 - 0.222 * domeF;
         for (let i = 0; i <= segs; i++) {
           const u = i / segs;
           const x = W * 0.5 - u * W;
           const nx = Math.max(-1, Math.min(1, x / (W * 0.5)));
           const archZ = Math.sqrt(Math.max(0.06, 1 - nx * nx * 0.85));
-          const zHair = (Math.min(-0.115, bZ) - 0.032) * archZ;
+          const zHair = (Math.min(-0.110, bZ) - 0.020) * archZ;
           let z = zHair;
           if (y > crownY0) {
             const zCrown = crownZ0 + (zDomeCenter - crownZ0) * archZ;
@@ -11659,6 +11667,12 @@ class CharacterModelFactory {
             const sn = tn * tn * (3 - 2 * tn);
             const zNeck = evalNeckBackZ(y, x, 0.008);
             z = zHair * (1 - sn * 0.94) + zNeck * (sn * 0.94);
+          }
+          // Nest outer lateral wings cleanly INSIDE hair_side dome (kills curved pale seam behind ear!)
+          const axn = Math.abs(nx);
+          if (axn > 0.45) {
+            const te = (axn - 0.45) / 0.55;
+            z += 0.048 * Math.pow(te, 1.5);
           }
           positions.push(x, y, z);
           uvs.push(u, v);
@@ -11683,11 +11697,11 @@ class CharacterModelFactory {
       extra.hairMeshes.push(mesh);
     }
 
-    // 4. LEFT & RIGHT SIDE SHELLS (hair_side.png — tucked neatly below topCap so zero cat-ear horns poke up!)
+    // 4. LEFT & RIGHT SIDE SHELLS (hair_side.png — sleek diagonal undercut, raised side bangs, zero horns!)
     extra.leviHairSideMeshes = [];
     const sideMat = makeHairMat(this.leviHairSideTex);
     [1, -1].forEach((sideSign) => {
-      const zFront = 0.228, zBack = -0.242, H = 0.452;
+      const zFront = 0.224, zBack = -0.228, H = 0.452;
       const yMin = yMax - H;
       const positions = [], uvs = [], indices = [];
       for (let j = 0; j <= segs; j++) {
@@ -11702,28 +11716,34 @@ class CharacterModelFactory {
           const archX = Math.sqrt(Math.max(0.08, 1 - Math.min(1, nz * nz) * 0.80));
           let xMag = (Math.max(0.125, hw) + 0.028) * archX * (0.76 + 0.24 * Math.sqrt(crownCurve));
 
-          // Wrap rear-lower undercut smoothly around the tilted neck surface
-          if (u > 0.56 && v < 0.46) {
-            let tu = Math.min(1, (u - 0.56) / 0.30);
-            let tv = 1 - v / 0.46;
+          // Sleek diagonal undercut wrap straight onto recessed neck (eliminates dangling nape blob!)
+          if (u > 0.54 && v < 0.48) {
+            let tu = Math.min(1, (u - 0.54) / 0.28);
+            let tv = 1 - v / 0.48;
             tu = tu * tu * (3 - 2 * tu);
             tv = tv * tv * (3 - 2 * tv);
             const w = tu * tv;
-            const xTarget = neckRx + 0.008 - 0.014 * tu;
-            xMag = xMag * (1 - w * 0.88) + xTarget * (w * 0.88);
-            const zTarget = evalNeckBackZ(yRaw, xMag, 0.010);
-            z = z * (1 - w * 0.82) + zTarget * (w * 0.82);
+            const xTarget = neckRx + 0.008 - 0.012 * tu;
+            xMag = xMag * (1 - w * 0.90) + xTarget * (w * 0.90);
+            const zTarget = evalNeckBackZ(yRaw, xMag, 0.008);
+            z = z * (1 - w * 0.88) + zTarget * (w * 0.88);
           }
 
-          if (u > 0.74) {
-            const tb = (u - 0.74) / 0.26;
+          if (u > 0.78) {
+            const tb = (u - 0.78) / 0.22;
             const sb = tb * tb * (3 - 2 * tb);
-            xMag *= (1 - 0.16 * sb);
-            z += 0.022 * sb * (v > 0.35 ? 1.0 : 0.4);
+            xMag *= (1 - 0.14 * sb);
+            z += 0.016 * sb * (v > 0.35 ? 1.0 : 0.35);
           }
 
-          // Smoothly clamp top rim beneath topCap dome so NO corner spikes poke out above the crown!
           let y = yRaw;
+          // Lift front temple bangs slightly so side eye/brow sits right below the fringe (like image_2.png!)
+          if (u < 0.46 && v < 0.62) {
+            const uf = Math.cos((u / 0.46) * Math.PI * 0.5);
+            const vf = 1 - v / 0.62;
+            y += 0.028 * uf * vf;
+          }
+          // Smoothly clamp top rim beneath topCap dome so NO corner spikes poke out above the crown!
           if (v > 0.58) {
             const capRatio = Math.min(0.99, xMag / 0.194);
             const yCapLimit = 0.332 + Math.sqrt(Math.max(0, 1 - capRatio * capRatio)) * 0.204;
@@ -11821,41 +11841,40 @@ class CharacterModelFactory {
     head.add(faceDecal);
     extra.faceDecalMesh = faceDecal;
 
-    // Ears tucked cleanly inside side hair ear cutout against slimmer jawline (matching image_2.png!)
+    // Ears tucked cleanly inside side hair ear cutout against angular jawline (matching image_2.png!)
     [-1, 1].forEach((side) => {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.050, 12, 10), earSkinMat);
-      ear.scale.set(0.46, 1.32, 0.82);
-      ear.position.set(side * 0.172, 0.214, -0.036);
-      ear.rotation.z = side * -0.18;
-      ear.rotation.y = side * -0.22;
-      // Child inherits ear.scale — only apply subtle uniform-thickness compensation (fixes elongated black oval under ear!)
+      ear.scale.set(0.46, 1.32, 0.84);
+      ear.position.set(side * 0.172, 0.214, -0.042);
+      ear.rotation.z = side * -0.16;
+      ear.rotation.y = side * -0.20;
       const earInk = new THREE.Mesh(new THREE.SphereGeometry(0.0535, 12, 10), inkMat);
       earInk.scale.set(1.06, 1.01, 1.03);
       ear.add(earInk);
       head.add(ear);
     });
 
-    // Sleek Anime Neck rising seamlessly from collar into skull base with soft warm under-chin shadow!
-    const neckGeo = new THREE.CylinderGeometry(0.088, 0.086, 0.30, 20, 8);
+    // Recessed Sleek Anime Neck (lets sharp chin jut cleanly over warm shaded throat matching image_2.png!)
+    const neckGeo = new THREE.CylinderGeometry(0.080, 0.084, 0.30, 20, 10);
     {
       const np = neckGeo.attributes.position;
       const nc = [];
-      const colTop = new THREE.Color(0xc49c7c); // warm chin shadow matching image_2.png
-      const colBot = new THREE.Color(0xdfbe9f); // warm lit lower neck
+      const colShadow = new THREE.Color(0x9c7559); // crisp warm chin-cast throat shadow matching image_2.png!
+      const colBot = new THREE.Color(0xdab696);    // warm lit lower neck
       const tc = new THREE.Color();
       for (let i = 0; i < np.count; i++) {
         const ty = Math.max(0, Math.min(1, (np.getY(i) + 0.15) / 0.30));
-        const front = np.getZ(i) > 0 ? 1.0 : 0.75;
-        tc.copy(colBot).lerp(colTop, Math.pow(ty, 1.3) * 0.85 * front + (1 - front) * 0.22);
+        const front = np.getZ(i) > -0.02 ? 1.0 : 0.40;
+        tc.copy(colBot).lerp(colShadow, Math.pow(ty, 0.78) * 0.96 * front + (1 - front) * 0.25);
         nc.push(tc.r, tc.g, tc.b);
       }
       neckGeo.setAttribute('color', new THREE.Float32BufferAttribute(nc, 3));
     }
     const neck = new THREE.Mesh(neckGeo, neckSkinMat);
     neck.scale.set(0.98, 1.0, 1.08);
-    neck.position.set(0, 0.095, -0.024);
-    neck.rotation.x = -0.18;
-    const neckInk = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.092, 0.30, 20, 1, true), inkMat);
+    neck.position.set(0, 0.095, -0.044);
+    neck.rotation.x = -0.10;
+    const neckInk = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.090, 0.30, 20, 1, true), inkMat);
     neck.add(neckInk);
     head.add(neck);
 
