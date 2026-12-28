@@ -13195,13 +13195,13 @@ class CharacterModelFactory {
 
     const baseHipY = visual.charId === 'levi' ? 1.54 : 1.06;
     const isLeviChar = visual.charId === 'levi';
-    let hipY = baseHipY, torsoRx = 0, torsoRy = 0;
+    let hipY = baseHipY, torsoRx = 0, torsoRy = 0, torsoRz = 0;
     let lArmRx = 0.15, rArmRx = 0.15, lArmRz = 0.14, rArmRz = -0.14;
     let lLegRx = 0, rLegRx = 0;
     let lElbowRx = -0.26, rElbowRx = -0.32;
     let lKneeRx = 0.10, rKneeRx = 0.10;
     let lAnkleRx = -0.06, rAnkleRx = -0.10;
-    let headRx = 0;
+    let headRx = 0, headRy = 0;
 
     if (state.anim === 'ko') {
       hipY = 0.42; torsoRx = -Math.PI / 2; lArmRz = 0.8; rArmRz = -0.8;
@@ -13314,23 +13314,98 @@ class CharacterModelFactory {
         rArmRx = -0.52; rArmRz = 0.28;
         lLegRx = -0.28; rLegRx = 0.28;
       } else if (visual.charId === 'levi') {
-        // Ultra-fast reverse-grip dual ultrahard blade crisscross slash with bent elbows & agile lunge!
-        hipY = baseHipY - 0.10;
-        torsoRy = odd ? -0.78 : 0.78;
-        torsoRx = 0.28;
-        headRx = -0.22;
-        lArmRx = odd ? (-1.75 + swing * 1.10) : (-0.90 - swing * 0.85);
-        rArmRx = odd ? (-0.90 - swing * 0.85) : (-1.75 + swing * 1.10);
-        lArmRz = odd ? -0.58 : -0.34;
-        rArmRz = odd ? 0.34 : 0.58;
-        lElbowRx = odd ? (-0.52 - Math.abs(swing) * 0.42) : -1.08;
-        rElbowRx = odd ? -1.08 : (-0.52 - Math.abs(swing) * 0.42);
-        lLegRx = odd ? -0.54 : 0.28;
-        rLegRx = odd ? 0.28 : -0.54;
-        lKneeRx = odd ? 0.66 : 0.34;
-        rKneeRx = odd ? 0.34 : 0.66;
-        lAnkleRx = odd ? -0.10 : 0.18;
-        rAnkleRx = odd ? 0.18 : -0.10;
+        const isSpinningSkill = state.anim === 'skill' && (state.leviSpinTimer || 0) > 0;
+        if (isSpinningSkill) {
+          // Iconic Attack on Titan Beyblade buzzsaw pose: blades flared wide with crouched balance!
+          hipY = baseHipY - 0.14;
+          torsoRx = 0.34;
+          torsoRy = 0.0;
+          torsoRz = 0.0;
+          headRx = -0.26;
+          headRy = 0.0;
+          lArmRx = -1.16; lArmRz = -1.04; lElbowRx = -0.56;
+          rArmRx = -1.16; rArmRz = 1.04;  rElbowRx = -0.56;
+          lLegRx = -0.52; lKneeRx = 0.78; lAnkleRx = 0.18;
+          rLegRx = 0.36;  rKneeRx = 0.56; rAnkleRx = 0.24;
+        } else {
+          // Normalized 0..1 progress: quick coil wind-up -> explosive whip slash -> smooth follow-through settle!
+          const atkDur = Math.max(0.18, state.leviAtkDur || 0.28);
+          const pRaw = Math.max(0, Math.min(1, 1 - (state.animTimer || 0) / atkDur));
+          let k;
+          if (pRaw < 0.20) {
+            const u = pRaw / 0.20;
+            k = -0.22 * Math.sin(u * Math.PI * 0.5);
+          } else if (pRaw < 0.56) {
+            const u = (pRaw - 0.20) / 0.36;
+            const eased = 1 - Math.pow(1 - u, 3);
+            k = -0.22 + eased * 1.28; // whips crisply to 1.06 overshoot!
+          } else {
+            const u = (pRaw - 0.56) / 0.44;
+            k = 1.06 - u * 0.18; // graceful follow-through settle at 0.88
+          }
+          const lerpP = (a, b) => a + (b - a) * k;
+          const step = state.comboStep || 0;
+
+          if (step === 1) {
+            // Hit 1: Right-hand (reverse-grip) sweeping horizontal draw-slash across chest
+            hipY = baseHipY - 0.14;
+            torsoRx = lerpP(0.20, 0.44);
+            torsoRy = lerpP(-0.68, 0.72);
+            torsoRz = lerpP(-0.12, 0.10);
+            lArmRx = lerpP(-1.68, -1.18);
+            lArmRz = lerpP(-1.02, 0.42);
+            lElbowRx = lerpP(-1.08, -0.34);
+            rArmRx = lerpP(-0.52, 0.56);
+            rArmRz = lerpP(0.42, 0.64);
+            rElbowRx = lerpP(-0.96, -0.52);
+            lLegRx = -0.54; lKneeRx = 0.72; lAnkleRx = -0.10;
+            rLegRx = 0.40;  rKneeRx = 0.34; rAnkleRx = 0.22;
+          } else if (step === 2) {
+            // Hit 2: Left-hand (forward-grip) rising diagonal cross-slash
+            hipY = baseHipY - 0.09;
+            torsoRx = lerpP(0.32, 0.10);
+            torsoRy = lerpP(0.64, -0.70);
+            torsoRz = lerpP(0.10, -0.08);
+            rArmRx = lerpP(-0.46, -2.06);
+            rArmRz = lerpP(0.90, -0.34);
+            rElbowRx = lerpP(-0.98, -0.36);
+            lArmRx = lerpP(-0.62, 0.48);
+            lArmRz = lerpP(-0.38, -0.62);
+            lElbowRx = lerpP(-0.88, -0.56);
+            rLegRx = -0.48; rKneeRx = 0.64; rAnkleRx = -0.08;
+            lLegRx = 0.32;  lKneeRx = 0.36; lAnkleRx = 0.18;
+          } else if (step === 3) {
+            // Hit 3 (Finisher): Explosive dual-blade wide-open X-cleave lunge!
+            hipY = baseHipY - 0.16;
+            torsoRx = lerpP(-0.08, 0.44);
+            torsoRy = lerpP(0.14, -0.14);
+            torsoRz = 0.0;
+            lArmRx = lerpP(-2.22, -0.74);
+            rArmRx = lerpP(-2.22, -0.74);
+            lArmRz = lerpP(-0.98, 0.40);
+            rArmRz = lerpP(0.98, -0.40);
+            lElbowRx = lerpP(-0.96, -0.38);
+            rElbowRx = lerpP(-0.96, -0.38);
+            lLegRx = -0.62; lKneeRx = 0.78; lAnkleRx = -0.12;
+            rLegRx = 0.44;  rKneeRx = 0.38; rAnkleRx = 0.24;
+          } else {
+            // Hit 4 (step 0): Low crouching twin-blade reverse scissors snap
+            hipY = baseHipY - 0.13;
+            torsoRx = lerpP(0.18, 0.36);
+            torsoRy = lerpP(-0.22, 0.24);
+            torsoRz = lerpP(0.06, -0.06);
+            lArmRx = lerpP(-1.18, -1.56);
+            rArmRx = lerpP(-1.18, -1.56);
+            lArmRz = lerpP(-1.02, 0.32);
+            rArmRz = lerpP(1.02, -0.32);
+            lElbowRx = lerpP(-0.82, -0.46);
+            rElbowRx = lerpP(-0.82, -0.46);
+            lLegRx = -0.40; lKneeRx = 0.70; lAnkleRx = -0.06;
+            rLegRx = 0.26;  rKneeRx = 0.50; rAnkleRx = 0.16;
+          }
+          headRx = -torsoRx * 0.72;
+          headRy = -torsoRy * 0.68; // keeps Levi's cold gaze locked straight at his target!
+        }
       } else {
         torsoRy = odd ? -0.55 : 0.55;
         torsoRx = 0.2;
@@ -13481,19 +13556,26 @@ class CharacterModelFactory {
       }
     }
 
-    p.hips.position.y = lerp(p.hips.position.y, hipY);
-    p.torso.rotation.x = lerp(p.torso.rotation.x, torsoRx);
-    p.torso.rotation.y = lerp(p.torso.rotation.y, torsoRy);
-    p.leftArm.rotation.x = lerp(p.leftArm.rotation.x, lArmRx, 18);
-    p.rightArm.rotation.x = lerp(p.rightArm.rotation.x, rArmRx, 18);
-    p.leftArm.rotation.z = lerp(p.leftArm.rotation.z, lArmRz, 16);
-    p.rightArm.rotation.z = lerp(p.rightArm.rotation.z, rArmRz, 16);
+    const isLeviAtk = isLeviChar && state.anim === 'attack';
+    const armLerp = isLeviAtk ? 28 : 18;
+    const bodyLerp = isLeviAtk ? 24 : 15;
+    p.hips.position.y = lerp(p.hips.position.y, hipY, bodyLerp);
+    p.torso.rotation.x = lerp(p.torso.rotation.x, torsoRx, bodyLerp);
+    p.torso.rotation.y = lerp(p.torso.rotation.y, torsoRy, bodyLerp);
+    p.leftArm.rotation.x = lerp(p.leftArm.rotation.x, lArmRx, armLerp);
+    p.rightArm.rotation.x = lerp(p.rightArm.rotation.x, rArmRx, armLerp);
+    p.leftArm.rotation.z = lerp(p.leftArm.rotation.z, lArmRz, isLeviAtk ? 26 : 16);
+    p.rightArm.rotation.z = lerp(p.rightArm.rotation.z, rArmRz, isLeviAtk ? 26 : 16);
     p.leftLeg.rotation.x = lerp(p.leftLeg.rotation.x, lLegRx, 16);
     p.rightLeg.rotation.x = lerp(p.rightLeg.rotation.x, rLegRx, 16);
     if (isLeviChar && visual.extra) {
-      if (p.headGroup) p.headGroup.rotation.x = lerp(p.headGroup.rotation.x, headRx, 14);
-      if (visual.extra.leviElbowL) visual.extra.leviElbowL.rotation.x = lerp(visual.extra.leviElbowL.rotation.x, lElbowRx, 20);
-      if (visual.extra.leviElbowR) visual.extra.leviElbowR.rotation.x = lerp(visual.extra.leviElbowR.rotation.x, rElbowRx, 20);
+      p.torso.rotation.z = lerp(p.torso.rotation.z, torsoRz, isLeviAtk ? 20 : 14);
+      if (p.headGroup) {
+        p.headGroup.rotation.x = lerp(p.headGroup.rotation.x, headRx, 16);
+        p.headGroup.rotation.y = lerp(p.headGroup.rotation.y, headRy, isLeviAtk ? 22 : 14);
+      }
+      if (visual.extra.leviElbowL) visual.extra.leviElbowL.rotation.x = lerp(visual.extra.leviElbowL.rotation.x, lElbowRx, isLeviAtk ? 26 : 20);
+      if (visual.extra.leviElbowR) visual.extra.leviElbowR.rotation.x = lerp(visual.extra.leviElbowR.rotation.x, rElbowRx, isLeviAtk ? 26 : 20);
       if (visual.extra.leviKneeL) visual.extra.leviKneeL.rotation.x = lerp(visual.extra.leviKneeL.rotation.x, lKneeRx, 18);
       if (visual.extra.leviKneeR) visual.extra.leviKneeR.rotation.x = lerp(visual.extra.leviKneeR.rotation.x, rKneeRx, 18);
       if (visual.extra.leviAnkleL) visual.extra.leviAnkleL.rotation.x = lerp(visual.extra.leviAnkleL.rotation.x, lAnkleRx, 18);

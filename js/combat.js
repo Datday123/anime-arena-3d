@@ -2575,7 +2575,8 @@ class CombatEngine {
     if (fighter.charId === 'levi') {
       const isF1 = (fighter.formIndex || 0) >= 1;
       const right = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
-      const cableCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
+      const cableCol = 0x3b2314; // dark brown ODM steel-wire tether
+      const fxCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
       const anchorDist = isF1 ? 16.5 : 14.0;
       const anchorSpread = 2.3;
       const anchorY = fighter.pos.y + 3.6;
@@ -2583,15 +2584,15 @@ class CombatEngine {
       const rightAnchor = fighter.pos.clone().addScaledVector(dir, anchorDist).addScaledVector(right, anchorSpread).setY(anchorY);
       const wireLife = (fighter.dashTimer || 0.24) + 0.08;
 
-      this.spawnLeviDynamicCable(fighter, () => leftAnchor, 'left', { colorHex: cableCol, life: wireLife, width: isF1 ? 0.042 : 0.035, attachHook: true });
-      this.spawnLeviDynamicCable(fighter, () => rightAnchor, 'right', { colorHex: cableCol, life: wireLife, width: isF1 ? 0.042 : 0.035, attachHook: true });
+      this.spawnLeviDynamicCable(fighter, () => leftAnchor, 'left', { colorHex: cableCol, life: wireLife, width: isF1 ? 0.048 : 0.042, attachHook: true });
+      this.spawnLeviDynamicCable(fighter, () => rightAnchor, 'right', { colorHex: cableCol, life: wireLife, width: isF1 ? 0.048 : 0.042, attachHook: true });
       this.spawnLeviGasJet(this.getLeviHipAnchors(fighter).back, backDir, isF1 ? 14 : 10, 1.0);
 
       // Anchor spark pops ahead where hooks latch onto air/structure
       if (this.vfxPool) {
         this.vfxPool.spawnRadialSparks(leftAnchor, isF1 ? '#7dd3fc' : '#f8fafc', 6, 0.72);
         this.vfxPool.spawnRadialSparks(rightAnchor, isF1 ? '#7dd3fc' : '#f8fafc', 6, 0.72);
-        this.vfxPool.spawnShockwaveRing(midPos, cableCol, 4.6, 0.26, dir);
+        this.vfxPool.spawnShockwaveRing(midPos, fxCol, 4.6, 0.26, dir);
         this.vfxPool.spawnDustBurst(footPos, 7, { spread: 0.9, speed: 7.5, colorHex: 0xe2e8f0, scale: 0.85, duration: 0.44 });
         this.vfxPool.spawnHitSparks(midPos, backDir, isF1 ? '#38bdf8' : '#e2e8f0', 12, 0.78);
       }
@@ -10901,12 +10902,12 @@ class CombatEngine {
     };
   }
 
-  spawnLeviCableLine(fromPos, toPos, colorHex = 0xe2e8f0, life = 0.28) {
+  spawnLeviCableLine(fromPos, toPos, colorHex = 0x3b2314, life = 0.28) {
     const dir = new THREE.Vector3().subVectors(toPos, fromPos);
     const len = Math.max(0.2, dir.length());
     const cable = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, len, 6),
-      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, toneMapped: false })
+      new THREE.CylinderGeometry(0.038, 0.038, len, 6),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.96, toneMapped: true })
     );
     cable.position.copy(fromPos).addScaledVector(dir, 0.5);
     cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
@@ -10915,20 +10916,21 @@ class CombatEngine {
       mesh: cable,
       life,
       maxLife: life,
-      update: (e) => { if (cable.material) cable.material.opacity = (e.life / e.maxLife) * 0.92; }
+      update: (e) => { if (cable.material) cable.material.opacity = (e.life / e.maxLife) * 0.96; }
     });
   }
 
   spawnLeviDynamicCable(fighter, anchorFn, side = 'left', opts = {}) {
-    const colorHex = opts.colorHex !== undefined ? opts.colorHex : 0xe2e8f0;
+    const colorHex = opts.colorHex !== undefined ? opts.colorHex : 0x3b2314;
     const life = opts.life || 0.42;
-    const width = opts.width || 0.036;
+    const width = opts.width || 0.042;
     const grp = new THREE.Group();
+    const isDarkWire = colorHex === 0x3b2314 || !!opts.darkWire;
     const mat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: 0.95,
-      toneMapped: false
+      opacity: 0.96,
+      toneMapped: isDarkWire ? true : false
     });
     const wire = new THREE.Mesh(new THREE.CylinderGeometry(width, width, 1.0, 6), mat);
     grp.add(wire);
@@ -10937,7 +10939,12 @@ class CombatEngine {
     if (opts.attachHook) {
       hook = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.16, 0),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, toneMapped: false })
+        new THREE.MeshBasicMaterial({
+          color: isDarkWire ? 0x26170d : 0xffffff,
+          transparent: true,
+          opacity: 0.96,
+          toneMapped: isDarkWire ? true : false
+        })
       );
       grp.add(hook);
     }
@@ -11450,9 +11457,9 @@ class CombatEngine {
           m.hitsDone = stepIdx + 1;
           const col = stepIdx % 2 === 0 ? primaryHex : (isF1 ? 0x93c5fd : 0xffffff);
           this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, stepIdx % 2 === 0 ? 'left' : 'right', {
-            colorHex: col,
+            colorHex: 0x3b2314,
             life: 0.22,
-            width: 0.036,
+            width: 0.042,
             attachHook: true
           });
           this.spawnLeviXSlash(m.centerAnchor.clone(), col, isF1 ? 1.32 : 1.15, { accentHex: 0xffffff });
@@ -11473,8 +11480,8 @@ class CombatEngine {
           m.apexPos.set(center.x + Math.sin(sideAng) * 2.0, center.y + apexH, center.z + Math.cos(sideAng) * 2.0);
           m.skyAnchorL.set(m.apexPos.x - 3.6, m.apexPos.y + 8.5, m.apexPos.z);
           m.skyAnchorR.set(m.apexPos.x + 3.6, m.apexPos.y + 8.5, m.apexPos.z);
-          this.spawnLeviDynamicCable(fighter, () => m.skyAnchorL, 'left', { colorHex: primaryHex, life: 0.50, width: 0.044, attachHook: true });
-          this.spawnLeviDynamicCable(fighter, () => m.skyAnchorR, 'right', { colorHex: primaryHex, life: 0.50, width: 0.044, attachHook: true });
+          this.spawnLeviDynamicCable(fighter, () => m.skyAnchorL, 'left', { colorHex: 0x3b2314, life: 0.50, width: 0.050, attachHook: true });
+          this.spawnLeviDynamicCable(fighter, () => m.skyAnchorR, 'right', { colorHex: 0x3b2314, life: 0.50, width: 0.050, attachHook: true });
           this.spawnLeviGasJet(fighter.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), new THREE.Vector3(0, -1, 0), 14, 1.35);
           this.spawnRingWave(new THREE.Vector3(fighter.pos.x, 0.2, fighter.pos.z), primaryHex, 12, 0.4);
           sfx.playNoise(0.28, 3000, 'highpass', 0.34);
@@ -11505,8 +11512,8 @@ class CombatEngine {
             this.vfxPool.spawnImpactFlash(fighter.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), isF1 ? 0x7dd3fc : 0xffffff, true);
           }
           this.spawnLeviXSlash(fighter.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffffff, 1.4, { duration: 0.24 });
-          this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, 'left', { colorHex: isF1 ? 0xef4444 : 0x38bdf8, life: 0.44, width: 0.042, attachHook: true });
-          this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, 'right', { colorHex: isF1 ? 0xef4444 : 0x38bdf8, life: 0.44, width: 0.042, attachHook: true });
+          this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, 'left', { colorHex: 0x3b2314, life: 0.44, width: 0.048, attachHook: true });
+          this.spawnLeviDynamicCable(fighter, () => m.centerAnchor, 'right', { colorHex: 0x3b2314, life: 0.44, width: 0.048, attachHook: true });
           sfx.playTone(900, 1850, 0.17, 'sine', 0.22);
         }
       } else if (m.phase === 'hang') {
@@ -11633,11 +11640,55 @@ class CombatEngine {
     sfx.play('slash');
     const isF1 = (attacker.formIndex || 0) >= 1;
     attacker.comboStep = ((attacker.comboStep || 0) + 1) % 4;
+    const step = attacker.comboStep;
+    const isFinisher = step === 3;
+    const atkDur = isFinisher ? 0.34 : 0.27;
+    attacker.leviAtkDur = atkDur;
     attacker.anim = 'attack';
-    attacker.animTimer = 0.22;
-    const isFinisher = attacker.comboStep === 3;
+    attacker.animTimer = atkDur;
+
+    // Gentle forward momentum lunge for crisp, weighty swordplay
+    if (attacker.vel) {
+      attacker.vel.addScaledVector(fwd, isFinisher ? 11.5 : 5.2);
+    }
+
     const col = isF1 ? '#38bdf8' : '#e2e8f0';
-    this.spawnLimbTrail(attacker, { color: col, radius: isF1 ? 3.2 : 2.5, tiltZ: attacker.comboStep % 2 === 0 ? 0.55 : -0.55, duration: 0.14, isFinisher });
+    const colHex = isF1 ? 0x38bdf8 : 0xf8fafc;
+    const accentHex = isF1 ? 0x7dd3fc : 0xbae6fd;
+    const slashOrigin = attacker.pos.clone().addScaledVector(fwd, isFinisher ? 2.4 : 2.05).add(new THREE.Vector3(0, step === 2 ? 1.85 : 1.55, 0));
+
+    // Distinct multi-layered VFX per combo step (visible on BOTH swing & hit!)
+    if (step === 1) {
+      // Hit 1: Right-hand reverse-grip horizontal sweep + trailing air sparks
+      this.spawnLimbTrail(attacker, { color: col, radius: isF1 ? 3.5 : 2.9, tiltZ: 0.14, tiltX: 0.08, duration: 0.20, spinRate: 6.5, opacity: 0.72 });
+      this.spawnLeviXSlash(slashOrigin, colHex, isF1 ? 0.92 : 0.78, { single: true, yaw: attacker.yaw + 0.18, accentHex, duration: 0.22 });
+    } else if (step === 2) {
+      // Hit 2: Left-hand rising diagonal cross-slash + mirrored silver ribbon
+      this.spawnLimbTrail(attacker, { color: col, radius: isF1 ? 3.6 : 3.0, tiltZ: -0.78, tiltX: -0.18, mirror: true, duration: 0.20, spinRate: -6.8, opacity: 0.72 });
+      this.spawnLeviXSlash(slashOrigin, accentHex, isF1 ? 0.96 : 0.82, { single: true, yaw: attacker.yaw - 0.24, accentHex: 0xffffff, duration: 0.22 });
+    } else if (step === 3) {
+      // Hit 3 (Finisher): Spinning dual-blade X-cleave + compact cyclone + ground wind ring!
+      attacker.leviSpinTimer = Math.max(attacker.leviSpinTimer || 0, 0.24);
+      this.spawnLimbTrail(attacker, { color: col, radius: isF1 ? 4.2 : 3.5, tiltZ: 0.48, duration: 0.22, spinRate: 8.2, isFinisher: true, opacity: 0.78 });
+      this.spawnLimbTrail(attacker, { color: '#ffffff', radius: isF1 ? 3.7 : 3.1, tiltZ: -0.52, mirror: true, duration: 0.20, spinRate: -8.2, opacity: 0.65 });
+      this.spawnLeviCycloneBurst(slashOrigin, colHex, accentHex, isF1 ? 4.2 : 3.4, { duration: 0.30, height: 2.2, spinRate: 24 });
+      this.spawnLeviXSlash(slashOrigin, isF1 ? 0x38bdf8 : 0xf8fafc, isF1 ? 1.38 : 1.18, { yaw: attacker.yaw, accentHex: 0xffffff, duration: 0.28 });
+      this.spawnRingWave(new THREE.Vector3(attacker.pos.x, 0.22, attacker.pos.z), colHex, isF1 ? 7.2 : 5.8, 0.30);
+      if (this.vfxPool) {
+        this.vfxPool.spawnDustBurst(new THREE.Vector3(attacker.pos.x, 0.24, attacker.pos.z), 7, { spread: 1.4, speed: 6.5, colorHex: 0xe2e8f0, scale: 0.72, opacity: 0.45, duration: 0.38 });
+      }
+      this.game.addShake(0.24);
+    } else {
+      // Hit 4 (step 0): Low twin-blade scissors cross-snap
+      this.spawnLimbTrail(attacker, { color: col, radius: isF1 ? 3.4 : 2.8, tiltZ: 0.42, duration: 0.19, spinRate: 7.0, opacity: 0.68 });
+      this.spawnLimbTrail(attacker, { color: isF1 ? '#7dd3fc' : '#ffffff', radius: isF1 ? 3.1 : 2.55, tiltZ: -0.42, mirror: true, duration: 0.18, spinRate: -7.0, opacity: 0.56 });
+      this.spawnLeviXSlash(slashOrigin, colHex, isF1 ? 1.0 : 0.85, { yaw: attacker.yaw, accentHex, duration: 0.22 });
+    }
+
+    // Crisp razor wind sparks along swing direction even when missing
+    if (this.vfxPool) {
+      this.vfxPool.spawnHitSparks(slashOrigin, fwd, isF1 ? '#7dd3fc' : '#f8fafc', isFinisher ? 12 : 6, isFinisher ? 0.96 : 0.72);
+    }
 
     if (target && target.hp > 0) {
       const toT = new THREE.Vector3().subVectors(target.pos, attacker.pos);
@@ -11645,7 +11696,13 @@ class CombatEngine {
         const dmg = skill.damage * dmgScale * (isFinisher ? 1.35 : 1.0);
         const kb = fwd.clone().multiplyScalar(isFinisher ? 18 : 6).setY(isFinisher ? 5.5 : 1.2);
         this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.34 : 0.11, isFinisher);
-        this.spawnLeviXSlash(target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), isF1 ? 0x7dd3fc : 0xf8fafc, isFinisher ? 1.05 : 0.65);
+        const hitPt = target.pos.clone().add(new THREE.Vector3(0, 1.75, 0));
+        this.spawnLeviXSlash(hitPt, isF1 ? 0x7dd3fc : 0xf8fafc, isFinisher ? 1.18 : 0.74, { accentHex: 0xffffff, duration: isFinisher ? 0.30 : 0.22 });
+        if (this.vfxPool) {
+          this.vfxPool.spawnRadialSparks(hitPt, isF1 ? '#38bdf8' : '#ffffff', isFinisher ? 18 : 9, isFinisher ? 1.2 : 0.86);
+          this.vfxPool.spawnImpactFlash(hitPt, isF1 ? 0x7dd3fc : 0xffffff, isFinisher);
+          this.vfxPool.spawnShockwaveRing(hitPt, colHex, isFinisher ? 4.8 : 2.8, isFinisher ? 0.28 : 0.20, fwd);
+        }
       }
     }
   }
@@ -11673,17 +11730,18 @@ class CombatEngine {
     const zipSpeed = isF1 ? 68 : 58;
     const zipDur = Math.max(0.16, Math.min(0.48, travel / zipSpeed));
     const cycloneDur = isF1 ? 0.56 : 0.50;
-    const cableCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
+    const cableCol = 0x3b2314; // dark brown ODM steel-wire tether
+    const fxCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
 
     attacker.anim = 'dash';
     attacker.animTimer = zipDur + cycloneDur;
     attacker.yaw = Math.atan2(dir.x, dir.z);
 
-    // Live twin steel wires pulling Levi smoothly toward the target
-    this.spawnLeviDynamicCable(attacker, () => anchorL, 'left', { colorHex: cableCol, life: zipDur + 0.14, width: isF1 ? 0.044 : 0.036, attachHook: true });
-    this.spawnLeviDynamicCable(attacker, () => anchorR, 'right', { colorHex: cableCol, life: zipDur + 0.14, width: isF1 ? 0.044 : 0.036, attachHook: true });
+    // Live twin dark-brown steel wires pulling Levi smoothly toward the target
+    this.spawnLeviDynamicCable(attacker, () => anchorL, 'left', { colorHex: cableCol, life: zipDur + 0.14, width: isF1 ? 0.048 : 0.042, attachHook: true });
+    this.spawnLeviDynamicCable(attacker, () => anchorR, 'right', { colorHex: cableCol, life: zipDur + 0.14, width: isF1 ? 0.048 : 0.042, attachHook: true });
     this.spawnLeviGasJet(this.getLeviHipAnchors(attacker).back, dir.clone().negate(), isF1 ? 16 : 12, 1.15);
-    this.spawnRingWave(new THREE.Vector3(startPos.x, 0.35, startPos.z), cableCol, 7.2, 0.32);
+    this.spawnRingWave(new THREE.Vector3(startPos.x, 0.35, startPos.z), fxCol, 7.2, 0.32);
     sfx.playNoise(0.24, 2900, 'highpass', 0.32);
     sfx.playTone(1250, 340, 0.19, 'triangle', 0.24);
 
@@ -11803,7 +11861,8 @@ class CombatEngine {
     const startRad = Math.max(2.6, Math.hypot(attacker.pos.x - center.x, attacker.pos.z - center.z));
     const orbitRad = isF1 ? 5.2 : 5.0;
     const duration = isF1 ? 1.16 : 1.32; // readable ~0.58-0.66s per full lap!
-    const cableCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
+    const cableCol = 0x3b2314; // dark brown ODM steel-wire tether
+    const fxCol = isF1 ? 0x38bdf8 : 0xe2e8f0;
 
     attacker.anim = 'dash';
     attacker.animTimer = duration + 0.15;
@@ -11826,11 +11885,11 @@ class CombatEngine {
     };
     attacker.leviMotion = motion;
 
-    // Live twin cables tethered straight from Levi's hips to the enemy throughout both laps!
-    this.spawnLeviDynamicCable(attacker, () => motion.centerAnchor, 'left', { colorHex: cableCol, life: duration + 0.08, width: isF1 ? 0.044 : 0.036, attachHook: true });
-    this.spawnLeviDynamicCable(attacker, () => motion.centerAnchor, 'right', { colorHex: cableCol, life: duration + 0.08, width: isF1 ? 0.044 : 0.036, attachHook: true });
+    // Live twin dark-brown cables tethered straight from Levi's hips to the enemy throughout both laps!
+    this.spawnLeviDynamicCable(attacker, () => motion.centerAnchor, 'left', { colorHex: cableCol, life: duration + 0.08, width: isF1 ? 0.048 : 0.042, attachHook: true });
+    this.spawnLeviDynamicCable(attacker, () => motion.centerAnchor, 'right', { colorHex: cableCol, life: duration + 0.08, width: isF1 ? 0.048 : 0.042, attachHook: true });
     this.spawnLeviGasJet(this.getLeviHipAnchors(attacker).back, fwd.clone().negate(), 12, 1.0);
-    this.spawnRingWave(new THREE.Vector3(center.x, 0.25, center.z), cableCol, orbitRad * 1.45, 0.42);
+    this.spawnRingWave(new THREE.Vector3(center.x, 0.25, center.z), fxCol, orbitRad * 1.45, 0.42);
     sfx.playNoise(0.24, 2800, 'highpass', 0.30);
     sfx.playTone(1080, 420, 0.18, 'triangle', 0.22);
   }
