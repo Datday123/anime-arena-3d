@@ -11809,8 +11809,8 @@ class CharacterModelFactory {
     const clothBlackMat = new THREE.MeshStandardMaterial({ color: 0x1f2126, roughness: 0.78, metalness: 0.08 });
     const bootMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.56, metalness: 0.18 });
     const legMat = new THREE.MeshStandardMaterial({ map: tex.legTex, color: 0xffffff, roughness: 0.68, metalness: 0.12 });
-    const capeMat = new THREE.MeshStandardMaterial({ color: 0x3a523e, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
-    const capeInnerMat = new THREE.MeshStandardMaterial({ color: 0x263729, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
+    const capeMat = new THREE.MeshStandardMaterial({ color: 0x3f543e, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
+    const capeInnerMat = new THREE.MeshStandardMaterial({ color: 0x223022, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
     const strapMat = new THREE.MeshStandardMaterial({ color: 0x4b372b, roughness: 0.74, metalness: 0.08 });
     const silverMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d0, roughness: 0.30, metalness: 0.82 });
     const scabbardMat = new THREE.MeshStandardMaterial({ map: tex.scabbardTex, color: 0xffffff, roughness: 0.42, metalness: 0.64 });
@@ -11964,99 +11964,225 @@ class CharacterModelFactory {
       return om;
     };
 
-    // Sculpted upper-shoulder collar drape (hugs neck/shoulders smoothly, NO floating lampshade rim!)
-    const mantleGeo = new THREE.CylinderGeometry(0.175, 0.43, 0.24, 24, 3, true, -Math.PI * 0.78, Math.PI * 1.56);
-    {
-      const mp = mantleGeo.attributes.position;
-      for (let i = 0; i < mp.count; i++) {
-        const vx = mp.getX(i), vy = mp.getY(i), vz = mp.getZ(i);
-        const t = (0.12 - vy) / 0.24; // 0 neck -> 1 shoulder drop
-        const droop = -Math.pow(t, 1.35) * 0.055;
-        mp.setXYZ(i, vx * 1.04, vy + droop, vz * 0.62 - t * 0.03);
-      }
-      mantleGeo.computeVertexNormals();
-    }
-    const mantle = new THREE.Mesh(mantleGeo, capeMat);
-    mantle.position.set(0, 0.81, -0.025);
-    mantle.rotation.y = Math.PI; // open cleanly in front so chest harness & zipper show!
-    mantle.castShadow = true;
-    addInkShell(mantle, 0.015);
-    cloakGroup.add(mantle);
+    // Unified AoT olive-sage cel-shaded palette matching image_2.png
+    const colTop = new THREE.Color(0x4b634a);
+    const colMid = new THREE.Color(0x3c513b);
+    const colFold = new THREE.Color(0x253424);
+    const tmpC = new THREE.Color();
+    const frontCapeMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.86,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    });
 
-    // Contoured front collar drape hugging exact upper-chest slope (zero boxy shelf in side view!)
-    const cowlGeo = (() => {
-      const cU = 18, cV = 4;
-      const pos = new Float32Array((cU + 1) * (cV + 1) * 3);
+    // Helper: builds a sculpted parametric cloth panel with cel-shaded fold colors + crisp anime ink edge rims
+    const buildShawlPanel = (uSeg, vSeg, evalFn, shadeFn, rimSpecs) => {
+      const vc = (uSeg + 1) * (vSeg + 1);
+      const pos = new Float32Array(vc * 3);
+      const col = new Float32Array(vc * 3);
       const idx = [];
-      for (let j = 0; j <= cV; j++) {
-        const v = j / cV; // 0 = neck seam, 1 = lower chest hem
-        const y = 0.895 - v * 0.145; // 0.895 -> 0.750
-        // Interpolate torsoGeo radius (scaled 1.06, 1.0, 0.62) + clean cloth clearance
-        const t = Math.min(1, Math.max(0, (0.895 - y) / 0.115)); // 0@0.895 -> 1@0.78
-        const rX = (0.145 + t * 0.195) * 1.06 + 0.018;
-        const rZ = (0.145 + t * 0.175) * 0.62 + 0.024;
-        for (let i = 0; i <= cU; i++) {
-          const u = i / cU; // 0..1 across front chest
-          const ang = (u - 0.5) * Math.PI * 1.02; // wraps smoothly from right shoulder to left shoulder
-          // Slight V-dip in center front at the clasp + gentle taper at sides
-          const centerDip = Math.cos(ang) * 0.022 * v;
-          const x = Math.sin(ang) * rX;
-          const z = Math.cos(ang) * rZ;
-          const k3 = (j * (cU + 1) + i) * 3;
-          pos[k3] = x;
-          pos[k3 + 1] = y - centerDip;
-          pos[k3 + 2] = z;
+      const pt = { x: 0, y: 0, z: 0 };
+      for (let j = 0; j <= vSeg; j++) {
+        const v = j / vSeg;
+        for (let i = 0; i <= uSeg; i++) {
+          const u = i / uSeg;
+          evalFn(u, v, pt);
+          const k3 = (j * (uSeg + 1) + i) * 3;
+          pos[k3] = pt.x;
+          pos[k3 + 1] = pt.y;
+          pos[k3 + 2] = pt.z;
+          const s = shadeFn(u, v);
+          tmpC.copy(colTop).lerp(colMid, Math.max(0, Math.min(1, s.mid))).lerp(colFold, Math.max(0, Math.min(1, s.fold)));
+          col[k3] = tmpC.r;
+          col[k3 + 1] = tmpC.g;
+          col[k3 + 2] = tmpC.b;
         }
       }
-      for (let j = 0; j < cV; j++) {
-        for (let i = 0; i < cU; i++) {
-          const a = j * (cU + 1) + i;
-          const b = a + 1;
-          const c = a + (cU + 1);
-          const d = c + 1;
+      for (let j = 0; j < vSeg; j++) {
+        for (let i = 0; i < uSeg; i++) {
+          const a = j * (uSeg + 1) + i, b = a + 1, c = a + (uSeg + 1), d = c + 1;
           idx.push(a, c, d, a, d, b);
         }
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      return g;
-    })();
-    const cowlDrape = new THREE.Mesh(cowlGeo, new THREE.MeshStandardMaterial({
-      color: capeMat.color ? capeMat.color.getHex() : 0x3b5640,
-      roughness: 0.88,
-      metalness: 0.02,
-      side: THREE.DoubleSide
-    }));
-    cowlDrape.castShadow = true;
-    cloakGroup.add(cowlDrape);
-    // Crisp ink rim along the front cowl lower hem + side collar edges
-    const cowlOutlineGeo = cowlGeo.clone();
-    {
-      const op = cowlOutlineGeo.attributes.position, on = cowlOutlineGeo.attributes.normal;
-      for (let i = 0; i < op.count; i++) {
-        op.setXYZ(i, op.getX(i) + on.getX(i) * 0.008, op.getY(i) - 0.011, op.getZ(i) + on.getZ(i) * 0.008);
-      }
-    }
-    const cowlInk = new THREE.Mesh(cowlOutlineGeo, inkMat);
-    cloakGroup.add(cowlInk);
+      const mesh = new THREE.Mesh(g, frontCapeMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      cloakGroup.add(mesh);
 
-    // Centered round silver Scout cloak clasp fastened cleanly at the collar front
-    const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.024, 16), silverMat);
-    clasp.rotation.x = Math.PI * 0.5 - 0.45;
-    clasp.position.set(0, 0.785, 0.214);
-    const claspInk = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.018, 16), inkMat);
+      // Crisp anime ink strips along specified free edges (hem, overlap diagonal, neck fold)
+      const norm = g.attributes.normal;
+      rimSpecs.forEach(({ edge, thick, outPush, dirY }) => {
+        const samples = [];
+        if (edge === 'bottom') {
+          for (let i = 0; i <= uSeg; i++) samples.push(vSeg * (uSeg + 1) + i);
+        } else if (edge === 'top') {
+          for (let i = 0; i <= uSeg; i++) samples.push(i);
+        } else if (edge === 'left') {
+          for (let j = 0; j <= vSeg; j++) samples.push(j * (uSeg + 1));
+        } else if (edge === 'right') {
+          for (let j = 0; j <= vSeg; j++) samples.push(j * (uSeg + 1) + uSeg);
+        }
+        const rPos = new Float32Array(samples.length * 2 * 3);
+        const rIdx = [];
+        for (let k = 0; k < samples.length; k++) {
+          const vi = samples[k];
+          const px = pos[vi * 3], py = pos[vi * 3 + 1], pz = pos[vi * 3 + 2];
+          const nx = norm.getX(vi), ny = norm.getY(vi), nz = norm.getZ(vi);
+          // Outward tangent direction for the crisp ink border
+          let tx = 0, ty = dirY || -1, tz = 0;
+          if (edge === 'left') { tx = -0.82; ty = -0.45; tz = 0.25; }
+          else if (edge === 'right') { tx = 0.82; ty = -0.45; tz = 0.25; }
+          else if (edge === 'top') { tx = 0; ty = 0.85; tz = -0.15; }
+          else { tx = px * 0.45; ty = -0.88; tz = pz * 0.12; }
+          const len = Math.hypot(tx, ty, tz) || 1;
+          tx /= len; ty /= len; tz /= len;
+          const rk = k * 6;
+          rPos[rk] = px + nx * outPush;
+          rPos[rk + 1] = py + ny * outPush;
+          rPos[rk + 2] = pz + nz * outPush;
+          rPos[rk + 3] = px + tx * thick + nx * (outPush + 0.002);
+          rPos[rk + 4] = py + ty * thick + ny * (outPush + 0.002);
+          rPos[rk + 5] = pz + tz * thick + nz * (outPush + 0.002);
+          if (k < samples.length - 1) {
+            const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
+            rIdx.push(a, b, d, a, d, c);
+          }
+        }
+        const rg = new THREE.BufferGeometry();
+        rg.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+        rg.setIndex(rIdx);
+        cloakGroup.add(new THREE.Mesh(rg, capeInkMat));
+      });
+      return { mesh, geo: g };
+    };
+
+    // Shared shoulder-enveloping silhouette evaluator (completely covers black deltoid balls at ±0.34, y=0.83!)
+    const evalShoulderEnvelope = (ang, v, yBot, rOutBias, out) => {
+      const absA = Math.abs(ang);
+      // Smoothly bulge out laterally & upward over deltoids (|ang| ~ PI/2)
+      const shMask = Math.pow(Math.max(0, Math.sin(absA)), 1.25);
+      // Neck seam hugs turtleneck (r=0.145), flaring smoothly OVER black deltoid spheres (x=±0.444, y=0.945, z=±0.10)
+      const rxTop = 0.152 + shMask * 0.068;
+      const rzTop = 0.142 + shMask * 0.018;
+      const rxMid = 0.360 + shMask * 0.132;
+      const rzMid = 0.218;
+      const rxBot = 0.405 + shMask * 0.142;
+      const rzBot = 0.238;
+
+      const rx = v < 0.42
+        ? rxTop + (rxMid - rxTop) * Math.sin((v / 0.42) * Math.PI * 0.5)
+        : rxMid + (rxBot - rxMid) * ((v - 0.42) / 0.58);
+      const rz = v < 0.42
+        ? rzTop + (rzMid - rzTop) * Math.sin((v / 0.42) * Math.PI * 0.5)
+        : rzMid + (rzBot - rzMid) * ((v - 0.42) / 0.58);
+
+      // Dip front collar slightly to reveal black turtleneck + white zipper while sloping cleanly OVER deltoids!
+      const frontDrop = Math.pow(Math.max(0, Math.cos(absA)), 1.6) * 0.032;
+      const yTop = 0.935 - frontDrop + shMask * 0.028;
+      const shDropArch = Math.pow(Math.sin(Math.pow(v, 0.72) * Math.PI), 0.95) * (0.074 * shMask);
+      const fold = Math.sin(ang * 5.0 + v * 4.5) * 0.011 * v + Math.cos(v * Math.PI * 2.5 - absA * 1.4) * 0.012 * v;
+      const rScale = 1 + rOutBias;
+      out.x = Math.sin(ang) * (rx * rScale + fold * 0.8);
+      out.z = Math.cos(ang) * (rz * rScale + fold * 1.15);
+      out.y = yTop + (yBot - yTop) * Math.pow(v, 1.05) + shDropArch;
+    };
+
+    // 1) UNDER-LAYER SHAWL (viewer-LEFT shoulder -X sweeping across front chest UNDER the button & top layer!)
+    buildShawlPanel(
+      20, 10,
+      (u, v, out) => {
+        // u=0 behind left shoulder (-2.42 rad) -> u=1 past center front (+0.18 rad, tucked under overFlap!)
+        const ang = -2.42 + u * (2.42 + 0.18);
+        const frontT = Math.max(0, Math.min(1, (ang + 1.25) / 1.43)); // 0@left side -> 1@button/past center
+        // Inverted-V left hem: drapes low over outer arm (y=0.58) and rises cleanly right to button (y=0.808)
+        const yBot = 0.58 + Math.pow(frontT, 0.78) * 0.228;
+        // Tuck subtly inward past ang=-0.22 so overFlap ALWAYS stays cleanly on top with zero z-fighting!
+        const tuck = ang > -0.35 ? -0.032 * Math.min(1, (ang + 0.35) / 0.35) : 0;
+        evalShoulderEnvelope(ang, v, yBot, tuck, out);
+        if (ang > -0.18) out.y += (ang + 0.18) * 0.05 * (1 - v);
+      },
+      (u, v) => ({
+        mid: 0.35 + v * 0.45,
+        fold: Math.max(0, Math.sin(u * 16.0 - v * 5.0)) * 0.42 + (u > 0.76 ? 0.38 : 0) // cast shadow under top flap!
+      }),
+      [{ edge: 'bottom', thick: 0.015, outPush: 0.002 }]
+    );
+
+    // 2) OVER-LAYER SHAWL (viewer-RIGHT shoulder +X sweeping cleanly OVER underFlap to the single silver button!)
+    const overButtonPos = { x: -0.042, y: 0.835, z: 0.225 };
+    buildShawlPanel(
+      22, 10,
+      (u, v, out) => {
+        // u=0 leading diagonal overlap edge sweeping from right neck collar (0.04) down-left to button (-0.21)!
+        const angBot = -0.21 + u * (2.42 + 0.21);
+        const angTop = 0.04 + u * (2.42 - 0.04);
+        const ang = angTop * (1 - v) + angBot * v;
+        const frontT = Math.max(0, Math.min(1, (1.28 - ang) / 1.49)); // 1@button -> 0@right outer arm
+        // Inverted-V right hem: rises cleanly to button (y=0.816) and drapes down-right over outer arm (y=0.58)
+        const yBot = 0.58 + Math.pow(frontT, 0.80) * 0.236;
+        // Lift outward across overlap zone so top flap sits crisply ABOVE underFlap (matching image_2.png!)
+        const overLift = ang < 0.55 ? 0.092 * (1 - Math.max(0, (ang + 0.20) / 0.75) * 0.68) : 0.010;
+        evalShoulderEnvelope(ang, v, yBot, overLift, out);
+        if (u < 0.12 && v > 0.30 && v < 0.92) {
+          out.z += 0.010 * (1 - u / 0.12);
+        }
+        // Sample exact clasp button spot right at overlap seam!
+        if (Math.abs(u - 0.02) < 0.03 && Math.abs(v - 0.68) < 0.06) {
+          overButtonPos.x = out.x;
+          overButtonPos.y = out.y;
+          overButtonPos.z = out.z;
+        }
+      },
+      (u, v) => ({
+        mid: 0.22 + v * 0.45,
+        fold: Math.max(0, Math.sin(u * 15.0 + v * 5.2)) * 0.38
+      }),
+      [
+        { edge: 'left', thick: 0.016, outPush: 0.004 },   // crisp diagonal overlap ink line across chest!
+        { edge: 'bottom', thick: 0.015, outPush: 0.003 }  // crisp lower inverted-V hem ink line!
+      ]
+    );
+
+    // Sculpted rolled scarf-collar framing the base of the black turtleneck (lower front dip reveals zipper!)
+    const collarRollGeo = new THREE.TorusGeometry(0.180, 0.038, 12, 28, Math.PI * 1.66);
+    {
+      const cp = collarRollGeo.attributes.position;
+      for (let i = 0; i < cp.count; i++) {
+        const vx = cp.getX(i), vy = cp.getY(i), vz = cp.getZ(i);
+        cp.setXYZ(i, vx * 1.08, vy * 0.94, vz);
+      }
+      collarRollGeo.computeVertexNormals();
+    }
+    const collarRoll = new THREE.Mesh(collarRollGeo, capeMat);
+    collarRoll.rotation.set(Math.PI * 0.5 + 0.16, 0, Math.PI * 0.67); // crisp front V-gap showing turtleneck & zipper
+    collarRoll.position.set(0, 0.902, -0.014);
+    collarRoll.castShadow = true;
+    addInkShell(collarRoll, 0.012);
+    cloakGroup.add(collarRoll);
+
+    // Single off-center round silver Scout cloak button pinning the two overlapping layers together!
+    const claspMat = new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.34, metalness: 0.42 });
+    const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.018, 16), claspMat);
+    clasp.rotation.set(Math.PI * 0.5 - 0.38, 0, 0.10);
+    clasp.position.set(overButtonPos.x - 0.004, overButtonPos.y + 0.004, overButtonPos.z + 0.013);
+    const claspInk = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 16), inkMat);
     clasp.add(claspInk);
     cloakGroup.add(clasp);
 
-    // Resting bunched hood tucked snug right onto the collar/back seam (no hovering donut!)
-    const hood = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.076, 12, 24, Math.PI * 1.18), capeMat);
-    hood.scale.set(1.18, 0.80, 0.90);
+    // Resting bunched hood tucked snug right behind the collar roll seam (no hovering donut!)
+    const hood = new THREE.Mesh(new THREE.TorusGeometry(0.194, 0.070, 12, 24, Math.PI * 1.18), capeMat);
+    hood.scale.set(1.18, 0.78, 0.90);
     hood.rotation.set(Math.PI * 0.42, 0, Math.PI * 0.91);
-    hood.position.set(0, 0.854, -0.138);
+    hood.position.set(0, 0.892, -0.144);
     hood.castShadow = true;
-    addInkShell(hood, 0.014);
+    addInkShell(hood, 0.013);
     cloakGroup.add(hood);
 
     // Single-piece curved Scout cloak (outer olive cel-shaded + inner dark lining + crisp ink hem rim + live Wings crest!)
@@ -12065,12 +12191,14 @@ class CharacterModelFactory {
     const capeVertCount = (uSegs + 1) * (vSegs + 1);
     const evalCapePoint = (uNorm, v, elapsed, billow, amp, freq, latAmp, out) => {
       // uNorm in [-1..1] (0 = center spine -Z), v in [0..1] (0 = shoulder anchor, 1 = flowing hem)
-      const maxAng = 1.46 * (1 - v) + 1.06 * v; // wraps shoulders cleanly without piercing front chest
+      const maxAng = 1.18 * (1 - v) + 1.06 * v; // tucks cleanly behind front shoulder drapes!
       const ang = uNorm * maxAng;
-      const wX = 0.43 + v * 0.27;
-      const dZ = 0.165 + v * 0.105;
-      const yTop = 0.835;
-      const capeLen = 0.99;
+      const wX = 0.465 + v * 0.27;
+      const dZ = 0.172 + v * 0.105;
+      // Drop upper outer edge gently so rear cape blends seamlessly underneath front shoulder shawl!
+      const sideTuck = Math.pow(Math.abs(uNorm), 1.8) * 0.055 * (1 - v);
+      const yTop = 0.890 - sideTuck;
+      const capeLen = 1.03 - sideTuck;
 
       // Subtle sculpted vertical cloth pleats (stronger near hem)
       const pleat = Math.sin(uNorm * Math.PI * 3.0) * (0.018 + 0.048 * v * v);
@@ -12098,7 +12226,7 @@ class CharacterModelFactory {
       side: THREE.FrontSide
     });
     const capeBackMat = new THREE.MeshStandardMaterial({
-      color: 0x223225,
+      color: 0x223022,
       roughness: 0.94,
       metalness: 0.02,
       side: THREE.BackSide
@@ -12109,10 +12237,6 @@ class CharacterModelFactory {
     const outerUv = new Float32Array(capeVertCount * 2);
     const innerPos = new Float32Array(capeVertCount * 3);
     const capeIdx = [];
-    const colTop = new THREE.Color(0x46634b);
-    const colMid = new THREE.Color(0x3a523e);
-    const colFold = new THREE.Color(0x283a2b);
-    const tmpC = new THREE.Color();
 
     for (let j = 0; j <= vSegs; j++) {
       const v = j / vSegs;
