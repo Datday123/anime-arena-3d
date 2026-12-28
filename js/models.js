@@ -11549,21 +11549,20 @@ class CharacterModelFactory {
       return new THREE.Vector3(x + (dx / len) * outPad, y - 0.0018, z + (dz / len) * outPad);
     };
     [-1, 1].forEach((side) => {
-      // Single continuous anime jawline ink curve from under ear lobe -> gonion -> V-line -> chin tip!
-      const jawSamples = [
-        [0.150, 1.68],
-        [0.132, 1.60],
-        [0.118, 1.52],
-        [0.100, 1.44],
-        [0.080, 1.32],
-        [0.062, 1.12],
-        [0.049, 0.72],
-        [0.044, 0.00]
+      // Exact visible lower jawbone curve staying strictly outside both headMesh and neck cylinder,
+      // connecting chin tip -> under-jaw ridge -> gonion -> front-bottom ear lobe!
+      const jawPts = [
+        evalHeadSurfacePt(0.044, side * 0.00, 0.0030),   // front chin tip
+        evalHeadSurfacePt(0.046, side * 0.95, 0.0032),   // V-line chin curve
+        evalHeadSurfacePt(0.056, side * 1.18, 0.0032),   // lower chin border (clears neck!)
+        evalHeadSurfacePt(0.076, side * 1.38, 0.0034),   // lower jaw curve
+        evalHeadSurfacePt(0.100, side * 1.62, 0.0036),   // ascending jaw line
+        evalHeadSurfacePt(0.122, side * 1.76, 0.0036),   // gonion corner
+        evalHeadSurfacePt(0.142, side * 1.90, 0.0036),   // rising under ear
+        evalHeadSurfacePt(0.156, side * 2.04, 0.0034)    // meets bottom of ear lobe cleanly!
       ];
-      const curve = new THREE.CatmullRomCurve3(
-        jawSamples.map(([yy, th]) => evalHeadSurfacePt(yy, side * th, 0.0028))
-      );
-      const jawLine = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.0038, 6, false), jawInkMat);
+      const curve = new THREE.CatmullRomCurve3(jawPts, false, 'catmullrom', 0.32);
+      const jawLine = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.0020, 6, false), jawInkMat);
       headMesh.add(jawLine);
     });
 
