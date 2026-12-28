@@ -11942,98 +11942,354 @@ class CharacterModelFactory {
     backSash.position.set(0, 0.04, -0.165);
     torso.add(backSash);
 
-    // 5. SCOUT REGIMENT OLIVE-GREEN CLOAK + HOOD + SILVER CLASP + WINGS OF FREEDOM EMBLEM
+    // 5. SCOUT REGIMENT OLIVE-GREEN CLOAK — SEAMLESS CURVED CLOTH + ANIME INK OUTLINE + LIVE WINGS CREST
     const cloakGroup = new THREE.Group();
     torso.add(cloakGroup);
     extra.leviCloakGroup = cloakGroup;
+    const capeInkMat = new THREE.MeshBasicMaterial({ color: 0x161411, side: THREE.DoubleSide });
+    const addInkShell = (mesh, thickness = 0.015) => {
+      const og = mesh.geometry.clone();
+      og.computeVertexNormals();
+      const op = og.attributes.position, on = og.attributes.normal;
+      for (let i = 0; i < op.count; i++) {
+        op.setXYZ(
+          i,
+          op.getX(i) + on.getX(i) * thickness,
+          op.getY(i) + on.getY(i) * thickness,
+          op.getZ(i) + on.getZ(i) * thickness
+        );
+      }
+      const om = new THREE.Mesh(og, inkMat);
+      mesh.add(om);
+      return om;
+    };
 
-    // Upper shoulder mantle wrap (sits gracefully over shoulders without hiding front uniform!)
-    const mantle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.54, 0.34, 24, 1, true, -Math.PI * 0.85, Math.PI * 1.70),
-      capeMat
-    );
-    mantle.scale.set(1.06, 1.0, 0.64);
-    mantle.position.set(0, 0.77, -0.02);
-    mantle.rotation.y = Math.PI; // open front seam showing zipper & chest!
+    // Sculpted upper-shoulder collar drape (hugs neck/shoulders smoothly, NO floating lampshade rim!)
+    const mantleGeo = new THREE.CylinderGeometry(0.175, 0.43, 0.24, 24, 3, true, -Math.PI * 0.78, Math.PI * 1.56);
+    {
+      const mp = mantleGeo.attributes.position;
+      for (let i = 0; i < mp.count; i++) {
+        const vx = mp.getX(i), vy = mp.getY(i), vz = mp.getZ(i);
+        const t = (0.12 - vy) / 0.24; // 0 neck -> 1 shoulder drop
+        const droop = -Math.pow(t, 1.35) * 0.055;
+        mp.setXYZ(i, vx * 1.04, vy + droop, vz * 0.62 - t * 0.03);
+      }
+      mantleGeo.computeVertexNormals();
+    }
+    const mantle = new THREE.Mesh(mantleGeo, capeMat);
+    mantle.position.set(0, 0.81, -0.025);
+    mantle.rotation.y = Math.PI; // open cleanly in front so chest harness & zipper show!
     mantle.castShadow = true;
+    addInkShell(mantle, 0.015);
     cloakGroup.add(mantle);
 
-    // Front draped olive cowl flaps fastened by iconic round silver clasp!
-    [-1, 1].forEach((side) => {
-      const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, 0.075), capeMat);
-      cowl.position.set(side * 0.14, 0.80, 0.158);
-      cowl.rotation.z = side * 0.26;
-      cowl.rotation.y = side * -0.32;
-      cowl.rotation.x = 0.22;
-      cloakGroup.add(cowl);
-    });
-    const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.028, 16), silverMat);
-    clasp.rotation.x = Math.PI * 0.5;
-    clasp.position.set(0.03, 0.79, 0.215);
+    // Contoured front collar drape hugging exact upper-chest slope (zero boxy shelf in side view!)
+    const cowlGeo = (() => {
+      const cU = 18, cV = 4;
+      const pos = new Float32Array((cU + 1) * (cV + 1) * 3);
+      const idx = [];
+      for (let j = 0; j <= cV; j++) {
+        const v = j / cV; // 0 = neck seam, 1 = lower chest hem
+        const y = 0.895 - v * 0.145; // 0.895 -> 0.750
+        // Interpolate torsoGeo radius (scaled 1.06, 1.0, 0.62) + clean cloth clearance
+        const t = Math.min(1, Math.max(0, (0.895 - y) / 0.115)); // 0@0.895 -> 1@0.78
+        const rX = (0.145 + t * 0.195) * 1.06 + 0.018;
+        const rZ = (0.145 + t * 0.175) * 0.62 + 0.024;
+        for (let i = 0; i <= cU; i++) {
+          const u = i / cU; // 0..1 across front chest
+          const ang = (u - 0.5) * Math.PI * 1.02; // wraps smoothly from right shoulder to left shoulder
+          // Slight V-dip in center front at the clasp + gentle taper at sides
+          const centerDip = Math.cos(ang) * 0.022 * v;
+          const x = Math.sin(ang) * rX;
+          const z = Math.cos(ang) * rZ;
+          const k3 = (j * (cU + 1) + i) * 3;
+          pos[k3] = x;
+          pos[k3 + 1] = y - centerDip;
+          pos[k3 + 2] = z;
+        }
+      }
+      for (let j = 0; j < cV; j++) {
+        for (let i = 0; i < cU; i++) {
+          const a = j * (cU + 1) + i;
+          const b = a + 1;
+          const c = a + (cU + 1);
+          const d = c + 1;
+          idx.push(a, c, d, a, d, b);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    })();
+    const cowlDrape = new THREE.Mesh(cowlGeo, new THREE.MeshStandardMaterial({
+      color: capeMat.color ? capeMat.color.getHex() : 0x3b5640,
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    }));
+    cowlDrape.castShadow = true;
+    cloakGroup.add(cowlDrape);
+    // Crisp ink rim along the front cowl lower hem + side collar edges
+    const cowlOutlineGeo = cowlGeo.clone();
+    {
+      const op = cowlOutlineGeo.attributes.position, on = cowlOutlineGeo.attributes.normal;
+      for (let i = 0; i < op.count; i++) {
+        op.setXYZ(i, op.getX(i) + on.getX(i) * 0.008, op.getY(i) - 0.011, op.getZ(i) + on.getZ(i) * 0.008);
+      }
+    }
+    const cowlInk = new THREE.Mesh(cowlOutlineGeo, inkMat);
+    cloakGroup.add(cowlInk);
+
+    // Centered round silver Scout cloak clasp fastened cleanly at the collar front
+    const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.024, 16), silverMat);
+    clasp.rotation.x = Math.PI * 0.5 - 0.45;
+    clasp.position.set(0, 0.785, 0.214);
+    const claspInk = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.018, 16), inkMat);
+    clasp.add(claspInk);
     cloakGroup.add(clasp);
 
-    // Resting bunched hood on upper back (matches cape_emblem.png!)
-    const hood = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.092, 12, 24, Math.PI * 1.25), capeMat);
-    hood.scale.set(1.16, 0.88, 1.0);
-    hood.rotation.set(Math.PI * 0.36, 0, Math.PI * 0.88);
-    hood.position.set(0, 0.84, -0.155);
+    // Resting bunched hood tucked snug right onto the collar/back seam (no hovering donut!)
+    const hood = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.076, 12, 24, Math.PI * 1.18), capeMat);
+    hood.scale.set(1.18, 0.80, 0.90);
+    hood.rotation.set(Math.PI * 0.42, 0, Math.PI * 0.91);
+    hood.position.set(0, 0.854, -0.138);
     hood.castShadow = true;
+    addInkShell(hood, 0.014);
     cloakGroup.add(hood);
 
-    // Animated Rear Flowing Cloak Tail Pivot (carries razor-sharp Wings of Freedom crest!)
-    const backCapePivot = new THREE.Group();
-    backCapePivot.position.set(0, 0.79, -0.15);
-    cloakGroup.add(backCapePivot);
-    extra.leviCloakPivot = backCapePivot;
+    // Single-piece curved Scout cloak (outer olive cel-shaded + inner dark lining + crisp ink hem rim + live Wings crest!)
+    // Fixed at cloakGroup origin so v=0 ALWAYS stays glued flush behind the shoulders (zero body clipping!).
+    const uSegs = 22, vSegs = 18;
+    const capeVertCount = (uSegs + 1) * (vSegs + 1);
+    const evalCapePoint = (uNorm, v, elapsed, billow, amp, freq, latAmp, out) => {
+      // uNorm in [-1..1] (0 = center spine -Z), v in [0..1] (0 = shoulder anchor, 1 = flowing hem)
+      const maxAng = 1.46 * (1 - v) + 1.06 * v; // wraps shoulders cleanly without piercing front chest
+      const ang = uNorm * maxAng;
+      const wX = 0.43 + v * 0.27;
+      const dZ = 0.165 + v * 0.105;
+      const yTop = 0.835;
+      const capeLen = 0.99;
 
-    const buildCapePanel = (wTop, wBot, len, curveZ, mat) => {
-      const geo = new THREE.PlaneGeometry(wBot, len, 12, 10);
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const px = pos.getX(i), py = pos.getY(i);
-        const t = (len * 0.5 - py) / len; // 0 top -> 1 bottom
-        const wFactor = (wTop / wBot) * (1 - t) + 1.0 * t;
-        pos.setX(i, px * wFactor);
-        const arch = -Math.cos((px / (wBot * 0.5)) * Math.PI * 0.5) * 0.08;
-        const flare = -t * t * curveZ;
-        pos.setY(i, -t * len);
-        pos.setZ(i, arch + flare);
-      }
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = true;
-      return mesh;
+      // Subtle sculpted vertical cloth pleats (stronger near hem)
+      const pleat = Math.sin(uNorm * Math.PI * 3.0) * (0.018 + 0.048 * v * v);
+      // Dynamic traveling wave ripples propagating from shoulder down to hem!
+      const w = Math.pow(v, 1.32);
+      const wave1 = Math.sin(v * 5.6 - elapsed * freq + uNorm * 1.4) * amp * Math.pow(v, 1.15);
+      const wave2 = Math.cos(v * 8.4 - elapsed * (freq * 1.35) - uNorm * 2.1) * (amp * 0.38) * w;
+      const edgeFlutter = Math.sin(elapsed * (freq * 0.88) + v * 3.6 + uNorm * 2.2) * latAmp * Math.abs(uNorm) * w;
+      const hemCurve = -Math.pow(Math.abs(uNorm), 1.8) * 0.045 * v; // subtle anime swallow-tail curve
+
+      // Pull back behind torso (-0.189) AND ODM turbine (-0.32) with smooth billow!
+      const x = Math.sin(ang) * wX + edgeFlutter;
+      const z = -Math.cos(ang) * dZ - 0.072 - billow * w - (0.065 * v * v) + pleat + wave1 + wave2;
+      const y = yTop - v * capeLen + hemCurve + (billow * 0.28 * w) + (wave1 * 0.22);
+      out.x = x;
+      out.y = y;
+      out.z = z;
     };
-    const backCape = buildCapePanel(0.76, 1.24, 0.90, 0.24, capeMat);
-    backCapePivot.add(backCape);
 
-    // Wings of Freedom 1:1 square emblem plaque mounted smoothly on back of cloak
+    const capeBaseMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.FrontSide
+    });
+    const capeBackMat = new THREE.MeshStandardMaterial({
+      color: 0x223225,
+      roughness: 0.94,
+      metalness: 0.02,
+      side: THREE.BackSide
+    });
+
+    const outerPos = new Float32Array(capeVertCount * 3);
+    const outerCol = new Float32Array(capeVertCount * 3);
+    const outerUv = new Float32Array(capeVertCount * 2);
+    const innerPos = new Float32Array(capeVertCount * 3);
+    const capeIdx = [];
+    const colTop = new THREE.Color(0x46634b);
+    const colMid = new THREE.Color(0x3a523e);
+    const colFold = new THREE.Color(0x283a2b);
+    const tmpC = new THREE.Color();
+
+    for (let j = 0; j <= vSegs; j++) {
+      const v = j / vSegs;
+      for (let i = 0; i <= uSegs; i++) {
+        const u01 = i / uSegs;
+        const uNorm = u01 * 2 - 1;
+        const idx = j * (uSegs + 1) + i;
+        outerUv[idx * 2] = u01;
+        outerUv[idx * 2 + 1] = 1 - v;
+        // Subtle anime cel-shaded fold creases baked into vertex color!
+        const foldShade = Math.max(0, -Math.sin(uNorm * Math.PI * 3.0)) * (0.28 + 0.42 * v);
+        tmpC.copy(colTop).lerp(colMid, Math.pow(v, 0.8)).lerp(colFold, foldShade);
+        outerCol[idx * 3] = tmpC.r;
+        outerCol[idx * 3 + 1] = tmpC.g;
+        outerCol[idx * 3 + 2] = tmpC.b;
+      }
+    }
+    for (let j = 0; j < vSegs; j++) {
+      for (let i = 0; i < uSegs; i++) {
+        const a = j * (uSegs + 1) + i;
+        const b = a + 1;
+        const c = a + (uSegs + 1);
+        const d = c + 1;
+        capeIdx.push(a, b, d, a, d, c);
+      }
+    }
+    const outerGeo = new THREE.BufferGeometry();
+    outerGeo.setAttribute('position', new THREE.BufferAttribute(outerPos, 3));
+    outerGeo.setAttribute('color', new THREE.BufferAttribute(outerCol, 3));
+    outerGeo.setAttribute('uv', new THREE.BufferAttribute(outerUv, 2));
+    outerGeo.setIndex(capeIdx);
+    const outerCape = new THREE.Mesh(outerGeo, capeBaseMat);
+    outerCape.castShadow = true;
+    outerCape.receiveShadow = true;
+    cloakGroup.add(outerCape);
+
+    const innerGeo = new THREE.BufferGeometry();
+    innerGeo.setAttribute('position', new THREE.BufferAttribute(innerPos, 3));
+    innerGeo.setIndex(capeIdx);
+    const innerCape = new THREE.Mesh(innerGeo, capeBackMat);
+    cloakGroup.add(innerCape);
+
+    // Crisp outer silhouette anime ink rim around Left, Bottom Hem & Right edges of the cape!
+    const rimIndices = [];
+    for (let j = 0; j < vSegs; j++) rimIndices.push([j, 0]);           // left edge
+    for (let i = 0; i < uSegs; i++) rimIndices.push([vSegs, i]);       // bottom hem
+    for (let j = vSegs; j > 0; j--) rimIndices.push([j, uSegs]);       // right edge
+    const rimCount = rimIndices.length + 1;
+    const rimVerts = new Float32Array(rimCount * 2 * 3);
+    const rimIdx = [];
+    for (let k = 0; k < rimCount - 1; k++) {
+      const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
+      rimIdx.push(a, b, d, a, d, c);
+    }
+    const rimGeo = new THREE.BufferGeometry();
+    rimGeo.setAttribute('position', new THREE.BufferAttribute(rimVerts, 3));
+    rimGeo.setIndex(rimIdx);
+    const rimMesh = new THREE.Mesh(rimGeo, capeInkMat);
+    cloakGroup.add(rimMesh);
+
+    // Subtle dark anime outer back-face ink expansion along the curved cape surface
+    const capeOutlinePos = new Float32Array(capeVertCount * 3);
+    const capeOutlineGeo = new THREE.BufferGeometry();
+    capeOutlineGeo.setAttribute('position', new THREE.BufferAttribute(capeOutlinePos, 3));
+    capeOutlineGeo.setIndex(capeIdx);
+    const capeOutlineMesh = new THREE.Mesh(capeOutlineGeo, inkMat);
+    cloakGroup.add(capeOutlineMesh);
+
+    // Conforming Wings of Freedom crest (samples the EXACT same cloth surface so it ripples WITH the cape!)
+    const wU = 8, wV = 8;
+    const wingsPos = new Float32Array((wU + 1) * (wV + 1) * 3);
+    const wingsUv = new Float32Array((wU + 1) * (wV + 1) * 2);
+    const wingsIdx = [];
+    for (let j = 0; j <= wV; j++) {
+      for (let i = 0; i <= wU; i++) {
+        const idx = j * (wU + 1) + i;
+        // Viewer behind Levi sees +X on left, -X on right -> flip U so blue wing stays on left!
+        wingsUv[idx * 2] = 1 - i / wU;
+        wingsUv[idx * 2 + 1] = 1 - j / wV;
+      }
+    }
+    for (let j = 0; j < wV; j++) {
+      for (let i = 0; i < wU; i++) {
+        const a = j * (wU + 1) + i;
+        const b = a + 1;
+        const c = a + (wU + 1);
+        const d = c + 1;
+        wingsIdx.push(a, b, d, a, d, c);
+      }
+    }
+    const wingsGeo = new THREE.BufferGeometry();
+    wingsGeo.setAttribute('position', new THREE.BufferAttribute(wingsPos, 3));
+    wingsGeo.setAttribute('uv', new THREE.BufferAttribute(wingsUv, 2));
+    wingsGeo.setIndex(wingsIdx);
     const wingsMat = new THREE.MeshBasicMaterial({
       map: this.leviWingsTex || null,
       transparent: true,
-      alphaTest: 0.05,
-      side: THREE.DoubleSide
+      alphaTest: 0.06,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      side: THREE.FrontSide
     });
-    const wingsMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), wingsMat);
-    wingsMesh.position.set(0, -0.36, -0.145);
-    wingsMesh.rotation.y = Math.PI;
-    wingsMesh.rotation.x = 0.22;
+    const wingsMesh = new THREE.Mesh(wingsGeo, wingsMat);
     wingsMesh.visible = !!this.leviWingsTex;
-    backCapePivot.add(wingsMesh);
+    cloakGroup.add(wingsMesh);
     extra.leviWingsMesh = wingsMesh;
+    extra.leviCloakPivot = null;
+    extra.leviCapeLeft = null;
+    extra.leviCapeRight = null;
 
-    // Flared left/right wing-cape sides (matches front_body.png iconic flowing silhouette!)
-    [-1, 1].forEach((side) => {
-      const wingPivot = new THREE.Group();
-      wingPivot.position.set(side * 0.36, 0.80, -0.05);
-      cloakGroup.add(wingPivot);
-      const sidePanel = buildCapePanel(0.28, 0.56, 0.78, 0.14, capeInnerMat);
-      sidePanel.rotation.y = side * Math.PI * 0.52;
-      sidePanel.rotation.z = side * 0.46;
-      wingPivot.add(sidePanel);
-      if (side < 0) extra.leviCapeLeft = wingPivot;
-      else extra.leviCapeRight = wingPivot;
-    });
+    // Live per-frame cloth ripple updater (syncs outer cloth, inner lining, ink rim & Wings crest!)
+    const tmpPt = { x: 0, y: 0, z: 0 };
+    const rimPairs = [];
+    for (let j = 0; j < vSegs; j++) rimPairs.push([j, 0, -1, 0]);
+    for (let i = 0; i < uSegs; i++) rimPairs.push([vSegs, i, 0, 1]);
+    for (let j = vSegs; j >= 0; j--) rimPairs.push([j, uSegs, 1, 0]);
+    const updateCapeCloth = (elapsed, billow, amp, freq, latAmp) => {
+      for (let j = 0; j <= vSegs; j++) {
+        const v = j / vSegs;
+        for (let i = 0; i <= uSegs; i++) {
+          const uNorm = (i / uSegs) * 2 - 1;
+          evalCapePoint(uNorm, v, elapsed, billow, amp, freq, latAmp, tmpPt);
+          const k3 = (j * (uSegs + 1) + i) * 3;
+          outerPos[k3] = tmpPt.x;
+          outerPos[k3 + 1] = tmpPt.y;
+          outerPos[k3 + 2] = tmpPt.z;
+          // Push inner dark olive lining cleanly inward (+Z toward torso) so zero z-fighting
+          innerPos[k3] = tmpPt.x;
+          innerPos[k3 + 1] = tmpPt.y;
+          innerPos[k3 + 2] = tmpPt.z + 0.011;
+          // Subtle back-side ink shell outline
+          capeOutlinePos[k3] = tmpPt.x * 1.028;
+          capeOutlinePos[k3 + 1] = tmpPt.y - (v > 0.92 ? 0.014 : 0);
+          capeOutlinePos[k3 + 2] = tmpPt.z - 0.008;
+        }
+      }
+      outerGeo.attributes.position.needsUpdate = true;
+      innerGeo.attributes.position.needsUpdate = true;
+      capeOutlineGeo.attributes.position.needsUpdate = true;
+      outerGeo.computeVertexNormals();
+      innerGeo.computeVertexNormals();
+
+      // Update crisp dark anime ink border along left, bottom hem & right edges
+      const rimThick = 0.018;
+      for (let k = 0; k < rimPairs.length; k++) {
+        const [rj, ri, dx, dy] = rimPairs[k];
+        const k3 = (rj * (uSegs + 1) + ri) * 3;
+        const px = outerPos[k3], py = outerPos[k3 + 1], pz = outerPos[k3 + 2];
+        const rk = k * 6;
+        rimVerts[rk] = px;
+        rimVerts[rk + 1] = py;
+        rimVerts[rk + 2] = pz - 0.004;
+        rimVerts[rk + 3] = px + dx * rimThick;
+        rimVerts[rk + 4] = py - dy * rimThick;
+        rimVerts[rk + 5] = pz - 0.006;
+      }
+      rimGeo.attributes.position.needsUpdate = true;
+
+      // Update Wings of Freedom crest locked seamlessly onto the billowing cloth!
+      for (let j = 0; j <= wV; j++) {
+        const v = 0.17 + (j / wV) * 0.48;
+        for (let i = 0; i <= wU; i++) {
+          const uNorm = -0.37 + (i / wU) * 0.74;
+          evalCapePoint(uNorm, v, elapsed, billow, amp, freq, latAmp, tmpPt);
+          const wk = (j * (wU + 1) + i) * 3;
+          wingsPos[wk] = tmpPt.x;
+          wingsPos[wk + 1] = tmpPt.y;
+          wingsPos[wk + 2] = tmpPt.z - 0.011; // strictly outside outer cloth face!
+        }
+      }
+      wingsGeo.attributes.position.needsUpdate = true;
+    };
+    updateCapeCloth(0, 0.14, 0.028, 2.6, 0.012);
+    extra.updateLeviCapeCloth = updateCapeCloth;
+    extra.leviCapeState = { billow: 0.14, amp: 0.028, freq: 2.6, latAmp: 0.012 };
 
     // 6. FULL 3D ODM GEAR (Dual Hip Scabbards, Gas Cylinders, Anchor Pods, Back Wire Turbine & Steel Cables)
     [-1, 1].forEach((side) => {
@@ -13085,22 +13341,26 @@ class CharacterModelFactory {
       }
     }
 
-    // Levi Ackerman dynamic Scout cloak sway, Ackerman steam aura & Beyblade buzzsaw spin!
+    // Levi Ackerman dynamic Scout cloak cloth ripple, Ackerman steam aura & Beyblade buzzsaw spin!
     if (visual.charId === 'levi') {
       const isF1 = visual.formIndex >= 1;
-      const isMoving = state.anim === 'run' || state.anim === 'dash' || !state.onGround;
+      const isDashOrAir = state.anim === 'dash' || !state.onGround;
+      const isRunning = state.anim === 'run';
       const isAction = state.anim === 'attack' || state.anim === 'skill' || state.anim === 'ultimate';
-      const billow = isMoving ? 0.56 : (isAction ? 0.42 : 0.14);
-      const swayFreq = isMoving ? 10.5 : 2.8;
-      if (visual.extra.leviCloakPivot) {
-        visual.extra.leviCloakPivot.rotation.x = billow + Math.sin(elapsed * swayFreq) * (isMoving ? 0.14 : 0.05);
+      if (visual.extra.updateLeviCapeCloth && visual.extra.leviCapeState) {
+        const cs = visual.extra.leviCapeState;
+        const tgtBillow = isDashOrAir ? 0.64 : (isRunning ? 0.44 : (isAction ? 0.48 : 0.14));
+        const tgtAmp    = isDashOrAir ? 0.125 : (isRunning ? 0.098 : (isAction ? 0.088 : 0.028));
+        const tgtFreq   = isDashOrAir ? 16.5 : (isRunning ? 12.8 : (isAction ? 12.0 : 2.6));
+        const tgtLat    = isDashOrAir ? 0.056 : (isRunning ? 0.044 : (isAction ? 0.038 : 0.012));
+        const sm = Math.min(1, dt * 8.5);
+        cs.billow += (tgtBillow - cs.billow) * sm;
+        cs.amp    += (tgtAmp - cs.amp) * sm;
+        cs.freq   += (tgtFreq - cs.freq) * sm;
+        cs.latAmp += (tgtLat - cs.latAmp) * sm;
+        visual.extra.updateLeviCapeCloth(elapsed, cs.billow, cs.amp, cs.freq, cs.latAmp);
       }
-      if (visual.extra.leviCapeLeft) {
-        visual.extra.leviCapeLeft.rotation.z = -(isMoving ? 0.24 : 0.06) + Math.sin(elapsed * swayFreq + 0.6) * 0.08;
-      }
-      if (visual.extra.leviCapeRight) {
-        visual.extra.leviCapeRight.rotation.z = (isMoving ? 0.24 : 0.06) - Math.sin(elapsed * swayFreq + 0.6) * 0.08;
-      }
+      const isMoving = isRunning || isDashOrAir;
       if (visual.extra.leviBladeAuraMat) {
         const tgtOp = isF1 ? (isAction ? 0.78 : 0.48 + Math.sin(elapsed * 10) * 0.10) : (isAction ? 0.34 : 0.0);
         visual.extra.leviBladeAuraMat.opacity += (tgtOp - visual.extra.leviBladeAuraMat.opacity) * Math.min(1, dt * 14);
