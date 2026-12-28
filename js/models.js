@@ -11533,6 +11533,40 @@ class CharacterModelFactory {
     }
     const inkMat = new THREE.MeshBasicMaterial({ color: 0x1e1915, side: THREE.BackSide });
     headMesh.add(new THREE.Mesh(outGeo, inkMat));
+
+    // Crisp 3D anime jawline-to-chin ink lines (visible from ALL angles: front, 3/4, side, high & low!)
+    // Follows the true outer jaw ridge from beneath each ear down to the V-line chin tip!
+    const jawInkMat = new THREE.MeshBasicMaterial({ color: 0x1e1915 });
+    const evalHeadSurfacePt = (y, th, outPad = 0.0028) => {
+      const [hw, fZ, bZ] = this.evalLeviHeadContour(y);
+      const sx = Math.sin(th), cz = Math.cos(th);
+      const x = sx * hw;
+      let z = cz >= 0 ? Math.pow(cz, 0.72) * fZ : -Math.pow(-cz, 0.92) * (-bZ);
+      if (cz > 0.25) z += this.evalLeviProfileBump(x, y);
+      // Push subtly outward along radial direction from head center (0, y, 0.02)
+      const dx = x, dz = z - 0.02;
+      const len = Math.hypot(dx, dz) || 1;
+      return new THREE.Vector3(x + (dx / len) * outPad, y - 0.0018, z + (dz / len) * outPad);
+    };
+    [-1, 1].forEach((side) => {
+      // Single continuous anime jawline ink curve from under ear lobe -> gonion -> V-line -> chin tip!
+      const jawSamples = [
+        [0.150, 1.68],
+        [0.132, 1.60],
+        [0.118, 1.52],
+        [0.100, 1.44],
+        [0.080, 1.32],
+        [0.062, 1.12],
+        [0.049, 0.72],
+        [0.044, 0.00]
+      ];
+      const curve = new THREE.CatmullRomCurve3(
+        jawSamples.map(([yy, th]) => evalHeadSurfacePt(yy, side * th, 0.0028))
+      );
+      const jawLine = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.0038, 6, false), jawInkMat);
+      headMesh.add(jawLine);
+    });
+
     return headMesh;
   }
 
