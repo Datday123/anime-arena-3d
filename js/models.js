@@ -11251,119 +11251,164 @@ class CharacterModelFactory {
   getLeviTextures() {
     if (this.leviTexCache) return this.leviTexCache;
 
-    // 1. Tactical Anti-Personnel Uniform Torso Texture (matte charcoal, silver center zipper, brown chest straps)
+    // 1. Tactical Anti-Personnel Uniform Torso Texture (matte anime compression suit + sculpted cloth folds, NO painted buckle!)
     const tc = document.createElement('canvas');
     tc.width = 512; tc.height = 512;
     const t = tc.getContext('2d');
-    t.fillStyle = '#1f2126';
+    t.fillStyle = '#191b20';
     t.fillRect(0, 0, 512, 512);
-    // Subtle diagonal fabric seam shadows
-    t.strokeStyle = 'rgba(255,255,255,0.06)';
-    t.lineWidth = 2;
-    for (let i = 0; i < 512; i += 16) {
-      t.beginPath(); t.moveTo(i, 0); t.lineTo(i, 512); t.stroke();
-    }
-    // Side tactical rib panels (slightly darker)
-    t.fillStyle = '#16181c';
-    t.fillRect(0, 120, 74, 340);
-    t.fillRect(438, 120, 74, 340);
-    // White-silver vertical center zipper seam on front (u ~ 0.5 -> x=256)
-    t.fillStyle = '#cbd5e1';
-    t.fillRect(253, 0, 6, 512);
-    t.fillStyle = '#0f1115';
-    t.fillRect(255, 0, 2, 512);
-    // Chest brown leather harness strap & silver center buckle
-    t.fillStyle = '#4c382c';
-    t.fillRect(100, 140, 312, 32);
-    t.strokeStyle = '#241913';
-    t.lineWidth = 4;
-    t.strokeRect(100, 140, 312, 32);
-    t.fillStyle = '#b4bac2';
-    t.fillRect(232, 134, 48, 44);
-    t.fillStyle = '#1f2126';
-    t.fillRect(241, 143, 30, 26);
-    // Angled shoulder-to-waist brown harness straps
-    t.strokeStyle = '#4c382c';
-    t.lineWidth = 24;
+    // Subtle matte fabric grain & cel-shaded torso musculature (matching Attack_on_titan.jpg / download_(1).jpg!)
+    const chestGrad = t.createLinearGradient(0, 0, 512, 0);
+    chestGrad.addColorStop(0.00, '#14171d');
+    chestGrad.addColorStop(0.18, '#1d2129');
+    chestGrad.addColorStop(0.36, '#2b303c');
+    chestGrad.addColorStop(0.50, '#333947');
+    chestGrad.addColorStop(0.64, '#2b303c');
+    chestGrad.addColorStop(0.82, '#1d2129');
+    chestGrad.addColorStop(1.00, '#14171d');
+    t.fillStyle = chestGrad;
+    t.fillRect(0, 0, 512, 512);
+
+    // Side tactical rib seam panels
+    t.fillStyle = '#15181e';
+    t.fillRect(0, 90, 76, 390);
+    t.fillRect(436, 90, 76, 390);
+    t.strokeStyle = '#090a0d';
+    t.lineWidth = 3;
     t.beginPath();
-    t.moveTo(118, 0); t.lineTo(186, 512);
-    t.moveTo(394, 0); t.lineTo(326, 512);
+    t.moveTo(76, 90); t.lineTo(76, 480);
+    t.moveTo(436, 90); t.lineTo(436, 480);
     t.stroke();
+
+    // Sculpted manga/anime chest & ab shadow lines (subtle dark ink + crisp slate highlight edge)
+    t.lineCap = 'round';
+    t.strokeStyle = 'rgba(8,9,12,0.88)';
+    t.lineWidth = 4;
+    // Lower pec contour curves
+    t.beginPath();
+    t.moveTo(132, 198); t.quadraticCurveTo(192, 226, 248, 210);
+    t.moveTo(380, 198); t.quadraticCurveTo(320, 226, 264, 210);
+    t.stroke();
+    // Subtle waist compression creases (like download_(1).jpg & Attack_on_titan.jpg!)
+    t.lineWidth = 3;
+    [
+      [152, 286, 212, 302], [360, 286, 300, 302],
+      [146, 344, 222, 356], [366, 344, 290, 356],
+      [162, 404, 232, 412], [350, 404, 280, 412],
+      [112, 146, 152, 178], [400, 146, 360, 178]
+    ].forEach(([x1, y1, x2, y2]) => {
+      t.strokeStyle = 'rgba(8,9,12,0.78)';
+      t.beginPath(); t.moveTo(x1, y1); t.lineTo(x2, y2); t.stroke();
+      t.strokeStyle = 'rgba(155,168,188,0.22)';
+      t.beginPath(); t.moveTo(x1, y1 - 3); t.lineTo(x2, y2 - 3); t.stroke();
+    });
+    // Back spine seam (u ~ 0 / 1)
+    t.strokeStyle = '#090a0d';
+    t.lineWidth = 4;
+    t.beginPath(); t.moveTo(0, 0); t.lineTo(0, 512); t.moveTo(512, 0); t.lineTo(512, 512); t.stroke();
+
+    // Smooth continuous slim silver vertical center zipper seam on front (u = 0.5 -> x=256)
+    t.fillStyle = '#0e1015';
+    t.fillRect(252, 0, 8, 512);
+    t.fillStyle = '#9aa5b5';
+    t.fillRect(254, 0, 4, 512);
+    t.fillStyle = 'rgba(30,34,42,0.38)';
+    for (let y = 6; y < 512; y += 8) t.fillRect(254, y, 4, 1);
     const torsoTex = new THREE.CanvasTexture(tc);
     this.setSRGB(torsoTex);
     torsoTex.anisotropy = 8;
 
-    // 2. Tactical Pants & Boots Texture (charcoal legs, crisp silver/white X-straps on thigh & shin, black boots)
+    // 2. Matte Sleeve Fabric Texture (subtle anime elbow/bicep folds, zero plastic sheen!)
+    const slc = document.createElement('canvas');
+    slc.width = 256; slc.height = 256;
+    const sl = slc.getContext('2d');
+    const sg = sl.createLinearGradient(0, 0, 256, 0);
+    sg.addColorStop(0.0, '#161920');
+    sg.addColorStop(0.45, '#2b303c');
+    sg.addColorStop(0.65, '#1e222b');
+    sg.addColorStop(1.0, '#161920');
+    sl.fillStyle = sg;
+    sl.fillRect(0, 0, 256, 256);
+    sl.lineWidth = 3;
+    for (let k = 0; k < 6; k++) {
+      const yy = 28 + k * 38;
+      sl.strokeStyle = 'rgba(8,9,12,0.72)';
+      sl.beginPath(); sl.moveTo(16, yy); sl.quadraticCurveTo(128, yy + (k % 2 ? 10 : -8), 240, yy); sl.stroke();
+      sl.strokeStyle = 'rgba(155,168,188,0.20)';
+      sl.beginPath(); sl.moveTo(16, yy - 3); sl.quadraticCurveTo(128, yy + (k % 2 ? 7 : -11), 240, yy - 3); sl.stroke();
+    }
+    const sleeveTex = new THREE.CanvasTexture(slc);
+    this.setSRGB(sleeveTex);
+    sleeveTex.anisotropy = 8;
+
+    // 3. Tactical Pants & Boots Texture (matte charcoal fabric + subtle folds, NO cartoon white X stickers!)
     const lc = document.createElement('canvas');
     lc.width = 512; lc.height = 512;
     const l = lc.getContext('2d');
-    l.fillStyle = '#1d1f24';
-    l.fillRect(0, 0, 512, 340);
-    l.fillStyle = '#141518';
-    l.fillRect(0, 340, 512, 172); // matte black shin boots
-    // Crisp horizontal upper-thigh silver-grey buckle straps
-    const drawStrap = (y, h) => {
-      l.fillStyle = '#b3b8c0';
-      l.fillRect(0, y, 512, h);
-      l.fillStyle = '#6f757e';
-      l.fillRect(0, y + h - 4, 512, 4);
-    };
-    drawStrap(44, 18);
-    drawStrap(86, 18);
-    // Iconic X-harness thigh straps (front centered at x=256)
-    l.strokeStyle = '#cfd4dc';
-    l.lineWidth = 14;
-    l.beginPath();
-    l.moveTo(150, 108); l.lineTo(362, 238);
-    l.moveTo(362, 108); l.lineTo(150, 238);
-    l.stroke();
-    // Subtle dark leather trim line under X
-    l.strokeStyle = '#33363e';
+    const pg = l.createLinearGradient(0, 0, 512, 0);
+    pg.addColorStop(0.00, '#14171d');
+    pg.addColorStop(0.32, '#222630');
+    pg.addColorStop(0.50, '#2b303c');
+    pg.addColorStop(0.68, '#222630');
+    pg.addColorStop(1.00, '#14171d');
+    l.fillStyle = pg;
+    l.fillRect(0, 0, 512, 336);
+    l.fillStyle = '#13151a';
+    l.fillRect(0, 336, 512, 176); // matte combat boot leather
+    // Subtle vertical pant seam & horizontal cloth folds
+    l.strokeStyle = 'rgba(8,9,12,0.82)';
     l.lineWidth = 3;
-    l.beginPath();
-    l.moveTo(150, 108); l.lineTo(362, 238);
-    l.moveTo(362, 108); l.lineTo(150, 238);
-    l.stroke();
-    // Shin boot X-straps (front)
-    l.strokeStyle = '#c4cad2';
-    l.lineWidth = 12;
-    l.beginPath();
-    l.moveTo(158, 300); l.lineTo(354, 466);
-    l.moveTo(354, 300); l.lineTo(158, 466);
-    l.stroke();
-    // Boot ankle metallic band
-    drawStrap(466, 16);
+    l.beginPath(); l.moveTo(128, 0); l.lineTo(128, 336); l.moveTo(384, 0); l.lineTo(384, 336); l.stroke();
+    [72, 148, 218, 286, 396, 444].forEach((yy, idx) => {
+      l.strokeStyle = 'rgba(8,9,12,0.75)';
+      l.lineWidth = 3;
+      l.beginPath(); l.moveTo(40, yy); l.quadraticCurveTo(256, yy + (idx % 2 ? 12 : -8), 472, yy); l.stroke();
+      l.strokeStyle = 'rgba(150,162,182,0.18)';
+      l.beginPath(); l.moveTo(40, yy - 3); l.quadraticCurveTo(256, yy + (idx % 2 ? 9 : -11), 472, yy - 3); l.stroke();
+    });
+    // Subtle boot cuff trim seam
+    l.fillStyle = '#252830';
+    l.fillRect(0, 330, 512, 10);
+    l.fillStyle = '#090a0d';
+    l.fillRect(0, 340, 512, 3);
     const legTex = new THREE.CanvasTexture(lc);
     this.setSRGB(legTex);
     legTex.anisotropy = 8;
 
-    // 3. ODM Ribbed Scabbard Texture (gunmetal taupe + 6 dark parallel blade slots)
+    // 4. ODM Ribbed Scabbard Texture (richer brushed gunmetal taupe + crisp dark slots + rivet bands)
     const sc = document.createElement('canvas');
     sc.width = 256; sc.height = 512;
     const s = sc.getContext('2d');
-    s.fillStyle = '#9b9589';
+    s.fillStyle = '#75726b';
     s.fillRect(0, 0, 256, 512);
     // Darker recessed top collar & bottom cap
-    s.fillStyle = '#6c685f';
-    s.fillRect(0, 0, 256, 44);
-    s.fillRect(0, 468, 256, 44);
-    // 6 parallel blade slot channels
+    s.fillStyle = '#4c4943';
+    s.fillRect(0, 0, 256, 46);
+    s.fillRect(0, 466, 256, 46);
+    // 6 parallel blade slot channels with crisp ink contrast
     for (let k = 0; k < 6; k++) {
-      const rx = 20 + k * 38;
-      s.fillStyle = '#383632';
-      s.fillRect(rx, 48, 12, 412);
-      s.fillStyle = '#b9b3a8';
-      s.fillRect(rx + 12, 48, 18, 412);
+      const rx = 18 + k * 38;
+      s.fillStyle = '#22201d';
+      s.fillRect(rx, 50, 12, 412);
+      s.fillStyle = '#979289';
+      s.fillRect(rx + 12, 50, 18, 412);
+      s.fillStyle = '#5a564f';
+      s.fillRect(rx + 30, 50, 4, 412);
     }
     // Cross rivet bands
-    s.fillStyle = '#79746b';
+    s.fillStyle = '#59554e';
     s.fillRect(0, 152, 256, 18);
-    s.fillRect(0, 344, 256, 18);
+    s.fillRect(0, 342, 256, 18);
+    s.fillStyle = '#1b1a18';
+    s.fillRect(0, 150, 256, 2);
+    s.fillRect(0, 170, 256, 2);
+    s.fillRect(0, 340, 256, 2);
+    s.fillRect(0, 360, 256, 2);
     const scabbardTex = new THREE.CanvasTexture(sc);
     this.setSRGB(scabbardTex);
     scabbardTex.anisotropy = 8;
 
-    this.leviTexCache = { torsoTex, legTex, scabbardTex };
+    this.leviTexCache = { torsoTex, sleeveTex, legTex, scabbardTex };
     return this.leviTexCache;
   }
 
@@ -11814,17 +11859,21 @@ class CharacterModelFactory {
     const earSkinMat = new THREE.MeshBasicMaterial({ color: 0xdcb796 });
     const neckSkinMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     const inkMat = new THREE.MeshBasicMaterial({ color: 0x1e1915, side: THREE.BackSide });
-    const uniformMat = new THREE.MeshStandardMaterial({ map: tex.torsoTex, color: 0xffffff, roughness: 0.72, metalness: 0.10 });
-    const clothBlackMat = new THREE.MeshStandardMaterial({ color: 0x1f2126, roughness: 0.78, metalness: 0.08 });
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.56, metalness: 0.18 });
-    const legMat = new THREE.MeshStandardMaterial({ map: tex.legTex, color: 0xffffff, roughness: 0.68, metalness: 0.12 });
+    const uniformMat = new THREE.MeshStandardMaterial({ map: tex.torsoTex, color: 0xffffff, roughness: 0.92, metalness: 0.02 });
+    const sleeveMat = new THREE.MeshStandardMaterial({ map: tex.sleeveTex, color: 0xffffff, roughness: 0.92, metalness: 0.02 });
+    const clothBlackMat = new THREE.MeshStandardMaterial({ color: 0x191b20, roughness: 0.92, metalness: 0.02 });
+    const waistWrapMat = new THREE.MeshStandardMaterial({ color: 0x252933, roughness: 0.90, metalness: 0.03, side: THREE.DoubleSide });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x141519, roughness: 0.72, metalness: 0.08 });
+    const legMat = new THREE.MeshStandardMaterial({ map: tex.legTex, color: 0xffffff, roughness: 0.90, metalness: 0.03 });
     const capeMat = new THREE.MeshStandardMaterial({ color: 0x3f543e, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
     const capeInnerMat = new THREE.MeshStandardMaterial({ color: 0x223022, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
-    const strapMat = new THREE.MeshStandardMaterial({ color: 0x4b372b, roughness: 0.74, metalness: 0.08 });
-    const silverMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d0, roughness: 0.30, metalness: 0.82 });
-    const scabbardMat = new THREE.MeshStandardMaterial({ map: tex.scabbardTex, color: 0xffffff, roughness: 0.42, metalness: 0.64 });
-    const gasMat = new THREE.MeshStandardMaterial({ color: 0x8d8980, roughness: 0.36, metalness: 0.72 });
-    const gripMat = new THREE.MeshStandardMaterial({ color: 0x4f4338, roughness: 0.54, metalness: 0.55 });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x2e231e, roughness: 0.80, metalness: 0.05 });
+    const thighStrapMat = new THREE.MeshStandardMaterial({ color: 0x282b33, roughness: 0.76, metalness: 0.08 });
+    const silverMat = new THREE.MeshStandardMaterial({ color: 0xaab3c0, roughness: 0.42, metalness: 0.58 });
+    const handSkinMat = new THREE.MeshStandardMaterial({ color: 0xdab696, roughness: 0.86, metalness: 0.0 });
+    const scabbardMat = new THREE.MeshStandardMaterial({ map: tex.scabbardTex, color: 0xffffff, roughness: 0.52, metalness: 0.48 });
+    const gasMat = new THREE.MeshStandardMaterial({ color: 0x6f6e6a, roughness: 0.48, metalness: 0.52 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x3a322c, roughness: 0.68, metalness: 0.28 });
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, emissive: 0x1e293b, emissiveIntensity: 0.18, roughness: 0.18, metalness: 0.92 });
     const bladeAuraMat = new THREE.MeshBasicMaterial({
       color: 0x7dd3fc,
@@ -11895,61 +11944,187 @@ class CharacterModelFactory {
     // 4-Quadrant contoured orthographic hair shells (exact Front, Side, Back drawings!)
     this.buildLeviHairShells(head, extra);
 
-    // 4. SLEEK ANIME TORSO (Athletic V-taper + high turtle-neck collar + brown harness + waist sash)
+    // Shared helper: subtle anime ink outline shell on any body/armor/gear mesh
+    const bodyInk = (mesh, thickness = 0.011) => {
+      const og = mesh.geometry.clone();
+      og.computeVertexNormals();
+      const op = og.attributes.position, on = og.attributes.normal;
+      for (let i = 0; i < op.count; i++) {
+        op.setXYZ(
+          i,
+          op.getX(i) + on.getX(i) * thickness,
+          op.getY(i) + on.getY(i) * thickness,
+          op.getZ(i) + on.getZ(i) * thickness
+        );
+      }
+      mesh.add(new THREE.Mesh(og, inkMat));
+    };
+
+    // 4. SLEEK ANIME TORSO (Athletic V-taper + high turtle-neck collar + REAL 3D S4 harness + matte-charcoal waist wrap)
     const torsoPts = [
       new THREE.Vector2(0.01, -0.04),
-      new THREE.Vector2(0.245, 0.02),
-      new THREE.Vector2(0.225, 0.18),
-      new THREE.Vector2(0.218, 0.32),   // slim athletic waist
-      new THREE.Vector2(0.265, 0.56),   // ribcage flare
-      new THREE.Vector2(0.305, 0.78),   // athletic chest/shoulders
+      new THREE.Vector2(0.242, 0.02),
+      new THREE.Vector2(0.214, 0.18),   // trimmer canon waist
+      new THREE.Vector2(0.208, 0.32),   // slim athletic waist
+      new THREE.Vector2(0.268, 0.56),   // sculpted ribcage V-taper
+      new THREE.Vector2(0.312, 0.78),   // athletic chest/shoulders
       new THREE.Vector2(0.180, 0.88),
       new THREE.Vector2(0.095, 0.90)
     ];
-    const torsoGeo = new THREE.LatheGeometry(torsoPts, 24);
-    torsoGeo.rotateY(Math.PI); // align canvas u=0.5 zipper & buckle cleanly to +Z front!
+    const torsoGeo = new THREE.LatheGeometry(torsoPts, 28);
+    torsoGeo.rotateY(Math.PI); // align canvas u=0.5 zipper cleanly to +Z front!
     torsoGeo.scale(1.06, 1.0, 0.62);
     const torsoMesh = new THREE.Mesh(torsoGeo, uniformMat);
     torsoMesh.castShadow = true;
     torsoMesh.receiveShadow = true;
+    bodyInk(torsoMesh, 0.011);
     torso.add(torsoMesh);
     extra.r6TorsoMesh = torsoMesh;
 
-    // High black turtle-neck collar with white center zipper line
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.132, 0.16, 20), clothBlackMat);
+    // High matte-black turtleneck collar with slim metallic silver center zipper line + ink rim
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.110, 0.130, 0.16, 22), clothBlackMat);
     collar.position.set(0, 0.91, -0.005);
+    bodyInk(collar, 0.009);
     torso.add(collar);
-    const collarZip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.155, 0.02), silverMat);
+    const collarZip = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.155, 0.016), silverMat);
     collarZip.position.set(0, 0.91, 0.118);
     torso.add(collarZip);
 
-    // Waist Leather Belt + Metallic Silver Buckle
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.268, 0.085, 22), strapMat);
-    belt.scale.set(1.08, 1.0, 0.68);
-    belt.position.set(0, 0.17, 0);
-    torso.add(belt);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.096, 0.036), silverMat);
-    buckle.position.set(0, 0.17, 0.185);
-    torso.add(buckle);
-    const buckleIn = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.056, 0.042), strapMat);
-    buckleIn.position.set(0, 0.17, 0.186);
-    torso.add(buckleIn);
-
-    // Crossed Dark Brown Waist Sash / Flaps around Hips (exact front_body.png silhouette!)
+    // REAL 3D S4 Tactical Chest Harness (matching download_(1).jpg, (2).jpg, (3).jpg, Attack_on_titan.jpg!)
+    const makeStrapTube = (pts, r = 0.018, mat = strapMat) => {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, r, 6, false), mat);
+      m.scale.set(1.0, 1.0, 0.58); // flatten smoothly like real leather webbing
+      bodyInk(m, 0.004);
+      torso.add(m);
+      return m;
+    };
+    const makeRing = (type, x, y, z, scale = 1, rotZ = 0) => {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.z = rotZ;
+      g.scale.setScalar(scale);
+      if (type === 'tri') {
+        const tri = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.006, 6, 3), silverMat);
+        tri.rotation.z = -Math.PI * 0.5; // point downward △
+        g.add(tri);
+      } else if (type === 'diamond') {
+        const dia = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0065, 6, 4), silverMat);
+        g.add(dia);
+      } else {
+        const sq = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.046, 0.012), silverMat);
+        const sqIn = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.026, 0.016), clothBlackMat);
+        sq.add(sqIn);
+        g.add(sq);
+      }
+      torso.add(g);
+    };
+    // Note: strap scale.z = 0.58 multiplies z coords by 0.58, so pass worldZ / 0.58!
+    const sz = (z) => z / 0.58;
+    // Horizontal leather chest strap bridging left & right triangular D-rings across upper pecs
+    makeStrapTube([
+      [-0.178, 0.685, sz(0.165)],
+      [-0.085, 0.682, sz(0.184)],
+      [0.0, 0.680, sz(0.190)],
+      [0.085, 0.682, sz(0.184)],
+      [0.178, 0.685, sz(0.165)]
+    ], 0.020);
     [-1, 1].forEach((side) => {
-      const sash = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.045), strapMat);
-      sash.position.set(side * 0.11, 0.04, 0.155);
-      sash.rotation.z = side * 0.30;
-      sash.rotation.y = side * -0.22;
-      torso.add(sash);
-      const sideFlap = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.31), strapMat);
-      sideFlap.position.set(side * 0.26, 0.02, 0.0);
-      sideFlap.rotation.z = side * -0.14;
-      torso.add(sideFlap);
+      // Triangular D-ring at pec junction
+      makeRing('tri', side * 0.178, 0.678, 0.174, 1.0, side * 0.08);
+      // Side rib strap sweeping diagonally under arm snug against torso
+      makeStrapTube([
+        [side * 0.176, 0.678, sz(0.165)],
+        [side * 0.252, 0.585, sz(0.102)],
+        [side * 0.246, 0.440, sz(0.004)],
+        [side * 0.195, 0.310, sz(-0.118)]
+      ], 0.017);
+      // Diagonal lower-abdominal strap converging onto the center diamond ring!
+      makeStrapTube([
+        [side * 0.228, 0.425, sz(0.080)],
+        [side * 0.135, 0.345, sz(0.128)],
+        [side * 0.030, 0.292, sz(0.146)]
+      ], 0.015);
+      // Vertical shoulder-to-chest buckle strap peeking cleanly below cloak collar
+      makeStrapTube([
+        [side * 0.165, 0.855, sz(0.128)],
+        [side * 0.175, 0.770, sz(0.168)],
+        [side * 0.178, 0.692, sz(0.166)]
+      ], 0.020);
+      makeRing('rect', side * 0.174, 0.768, 0.174, 0.92, side * -0.05);
     });
-    const backSash = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.22, 0.06), strapMat);
-    backSash.position.set(0, 0.04, -0.165);
-    torso.add(backSash);
+    // Center lower-ab diamond metallic ring (iconic canon S4 detail!)
+    makeRing('diamond', 0, 0.290, 0.162, 1.0, 0);
+
+    // Waist Leather Belt (dark espresso/charcoal) + crisp brushed silver rectangular buckle & keeper loops
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.248, 0.256, 0.078, 24), strapMat);
+    belt.scale.set(1.08, 1.0, 0.66);
+    belt.position.set(0, 0.185, 0);
+    bodyInk(belt, 0.009);
+    torso.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.084, 0.028), silverMat);
+    buckle.position.set(0, 0.185, 0.174);
+    bodyInk(buckle, 0.006);
+    torso.add(buckle);
+    const buckleIn = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.050, 0.034), strapMat);
+    buckleIn.position.set(0, 0.185, 0.175);
+    torso.add(buckleIn);
+    [-1, 1].forEach((side) => {
+      const loop = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.086, 0.028), silverMat);
+      loop.position.set(side * 0.125, 0.185, 0.156);
+      loop.rotation.y = side * 0.42;
+      torso.add(loop);
+    });
+
+    // Sleek Sculpted MATTE-CHARCOAL Crossed Waist Cloth Wrap (replaces chunky solid brown cardboard slabs!)
+    const buildWaistWrap = (uSeg, vSeg, evalFn) => {
+      const pos = new Float32Array((uSeg + 1) * (vSeg + 1) * 3);
+      const idx = [];
+      const p = { x: 0, y: 0, z: 0 };
+      for (let j = 0; j <= vSeg; j++) {
+        const v = j / vSeg;
+        for (let i = 0; i <= uSeg; i++) {
+          evalFn(i / uSeg, v, p);
+          const k = (j * (uSeg + 1) + i) * 3;
+          pos[k] = p.x; pos[k + 1] = p.y; pos[k + 2] = p.z;
+        }
+      }
+      for (let j = 0; j < vSeg; j++) {
+        for (let i = 0; i < uSeg; i++) {
+          const a = j * (uSeg + 1) + i, b = a + 1, c = a + (uSeg + 1), d = c + 1;
+          idx.push(a, b, d, a, d, c);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, waistWrapMat);
+      m.castShadow = true;
+      bodyInk(m, 0.008);
+      torso.add(m);
+    };
+    // Back/hip fitted wrap curving smoothly around pelvis
+    buildWaistWrap(22, 5, (u, v, out) => {
+      const ang = (u - 0.5) * Math.PI * 1.48; // wraps around back (-Z) & both hips
+      const rx = 0.278 + v * 0.032 + Math.sin(u * Math.PI * 4) * 0.006 * v;
+      const rz = 0.172 + v * 0.022 + Math.cos(u * Math.PI * 5) * 0.005 * v;
+      out.x = Math.sin(ang) * rx;
+      out.z = -Math.cos(ang) * rz;
+      out.y = 0.155 - v * 0.225;
+    });
+    // Asymmetrical crossed front-hip cloth sashes (canonical S4 black X-wrap matching download_(1) & Attack_on_titan.jpg!)
+    [-1, 1].forEach((side) => {
+      buildWaistWrap(12, 4, (u, v, out) => {
+        const ang = side * (1.58 - u * 1.62); // sweeps from outer hip diagonally down across front thigh
+        const rx = 0.280 + v * 0.026 + (side > 0 ? 0.012 : 0.0); // slight layer separation!
+        const rz = 0.174 + v * 0.020 + (side > 0 ? 0.012 : 0.0);
+        const yTop = 0.145 - u * 0.075;
+        out.x = Math.sin(ang) * rx;
+        out.z = Math.cos(ang) * rz;
+        out.y = yTop - v * (0.145 - u * 0.025) + Math.sin(u * Math.PI * 2.5) * 0.006;
+      });
+    });
 
     // 5. SCOUT REGIMENT OLIVE-GREEN CLOAK — SINGLE CONTINUOUS 360°+ GARMENT (ZERO SPLIT SEAM!) + FOLDED HOOD + ANIME INK
     const cloakGroup = new THREE.Group();
@@ -12343,26 +12518,29 @@ class CharacterModelFactory {
     extra.leviCapeState = { billow: 0.14, amp: 0.028, freq: 2.6, latAmp: 0.012 };
 
 
-    // 6. FULL 3D ODM GEAR (Dual Hip Scabbards, Gas Cylinders, Anchor Pods, Back Wire Turbine & Steel Cables)
+    // 6. FULL 3D ODM GEAR (Dual Hip Scabbards, Gas Cylinders, Anchor Pods, Back Wire Turbine & Anime Ink Outlines)
     [-1, 1].forEach((side) => {
       const odmHip = new THREE.Group();
-      odmHip.position.set(side * 0.315, 0.02, -0.03);
+      odmHip.position.set(side * 0.318, 0.02, -0.03);
       odmHip.rotation.x = 0.34;
       odmHip.rotation.z = side * -0.10;
       torso.add(odmHip);
 
-      // Ribbed rectangular blade housing box
-      const scab = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.78, 0.225), scabbardMat);
+      // Ribbed rectangular blade housing box with crisp anime ink outline
+      const scab = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.78, 0.220), scabbardMat);
       scab.position.y = -0.38;
       scab.castShadow = true;
+      bodyInk(scab, 0.008);
       odmHip.add(scab);
 
       // Steel gas canister cylinder mounted cleanly on outer top face
-      const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.62, 14), gasMat);
+      const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.051, 0.62, 16), gasMat);
       gas.position.set(side * 0.048, -0.32, 0.05);
+      bodyInk(gas, 0.006);
       odmHip.add(gas);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.055, 14), silverMat);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.052, 16), silverMat);
       cap.position.set(side * 0.048, 0.0, 0.05);
+      bodyInk(cap, 0.005);
       odmHip.add(cap);
 
       // Rear lower muzzle nozzles
@@ -12372,47 +12550,51 @@ class CharacterModelFactory {
         odmHip.add(tip);
       });
 
-      // Hip grapple anchor launcher pod on belt
-      const anchor = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.14, 0.11), silverMat);
-      anchor.position.set(side * 0.31, 0.19, 0.02);
+      // Sleek hip grapple anchor launcher pod on belt
+      const anchor = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.132, 0.102), silverMat);
+      anchor.position.set(side * 0.305, 0.19, 0.02);
+      bodyInk(anchor, 0.006);
       torso.add(anchor);
 
       // Curved steel cable connecting anchor pod to rear turbine spool
       const cableCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.31, 0.18, 0.0),
-        new THREE.Vector3(side * 0.34, 0.06, -0.14),
+        new THREE.Vector3(side * 0.305, 0.18, 0.0),
+        new THREE.Vector3(side * 0.335, 0.06, -0.14),
         new THREE.Vector3(side * 0.14, 0.12, -0.25)
       ]);
       const cable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 10, 0.012, 6, false), bootMat);
       torso.add(cable);
     });
 
-    // Rear Lower-Back Wire Spool Turbine Unit
-    const turbine = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.16, 18), silverMat);
+    // Rear Lower-Back Wire Spool Turbine Unit (with crisp anime ink!)
+    const turbine = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.155, 20), silverMat);
     turbine.rotation.x = Math.PI * 0.5;
     turbine.position.set(0, 0.15, -0.24);
+    bodyInk(turbine, 0.008);
     torso.add(turbine);
-    const turbHub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.19, 14), bootMat);
+    const turbHub = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.185, 16), bootMat);
     turbHub.rotation.x = Math.PI * 0.5;
     turbHub.position.set(0, 0.15, -0.24);
     torso.add(turbHub);
 
-    // 7. ARTICULATED ANIME ARMS (elbowPivot + rounded joint cap + gloved hands + reverse-grip dual blades)
+    // 7. ARTICULATED ANIME ARMS (matte folded sleeves + brushed steel bands + pale anime skin hands!)
     const buildArm = (armGroup, side) => {
-      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.106, 16, 14), clothBlackMat);
-      deltoid.scale.set(0.98, 1.08, 0.94);
-      deltoid.position.y = -0.02;
+      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.102, 16, 14), clothBlackMat);
+      deltoid.scale.set(0.95, 0.96, 0.90);
+      deltoid.position.set(side * -0.024, -0.04, 0);
       deltoid.castShadow = true;
       armGroup.add(deltoid);
 
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.078, 0.48, 16), clothBlackMat);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.078, 0.48, 18), sleeveMat);
       upper.position.y = -0.26;
       upper.castShadow = true;
+      bodyInk(upper, 0.008);
       armGroup.add(upper);
 
-      // Upper arm silver tactical ring
-      const uBand = new THREE.Mesh(new THREE.CylinderGeometry(0.087, 0.084, 0.044, 16), silverMat);
+      // Sleek brushed metallic upper-arm tactical band (with thin dark ink border!)
+      const uBand = new THREE.Mesh(new THREE.CylinderGeometry(0.090, 0.087, 0.036, 18), silverMat);
       uBand.position.y = -0.34;
+      bodyInk(uBand, 0.004);
       armGroup.add(uBand);
 
       // Elbow joint hinge (negative rotation.x bends forearm forward!)
@@ -12421,49 +12603,67 @@ class CharacterModelFactory {
       elbowPivot.rotation.x = side < 0 ? -0.28 : -0.34;
       armGroup.add(elbowPivot);
 
-      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 14), clothBlackMat);
+      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.077, 16, 14), clothBlackMat);
       elbowCap.castShadow = true;
+      bodyInk(elbowCap, 0.007);
       elbowPivot.add(elbowCap);
 
-      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.056, 0.45, 16), clothBlackMat);
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.055, 0.45, 18), sleeveMat);
       fore.position.y = -0.22;
       fore.castShadow = true;
+      bodyInk(fore, 0.007);
       elbowPivot.add(fore);
 
-      // Forearm & wrist silver bands
-      const fBand = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.069, 0.040, 16), silverMat);
+      // Sleek forearm & wrist brushed metallic bands
+      const fBand = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.070, 0.032, 18), silverMat);
       fBand.position.y = -0.11;
+      bodyInk(fBand, 0.004);
       elbowPivot.add(fBand);
-      const wBand = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.058, 0.036, 16), silverMat);
+      const wBand = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.057, 0.030, 18), silverMat);
       wBand.position.y = -0.40;
+      bodyInk(wBand, 0.004);
       elbowPivot.add(wBand);
 
-      // Compact gloved anime hand
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), bootMat);
-      hand.scale.set(0.84, 1.42, 0.96);
-      hand.position.y = -0.50;
-      elbowPivot.add(hand);
+      // Bare pale anime skin hand matching canon S4 references (download_(1)-(4), Attack_on_titan.jpg!)
+      const handGrp = new THREE.Group();
+      handGrp.position.set(0, -0.49, 0.008);
+      elbowPivot.add(handGrp);
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.054, 14, 12), handSkinMat);
+      palm.scale.set(0.76, 1.24, 0.92);
+      bodyInk(palm, 0.005);
+      handGrp.add(palm);
+      const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.072, 8), handSkinMat);
+      thumb.position.set(side * -0.024, 0.005, 0.036);
+      thumb.rotation.set(0.55, 0, side * 0.42);
+      bodyInk(thumb, 0.003);
+      handGrp.add(thumb);
+      const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.068, 0.052), handSkinMat);
+      fingers.position.set(0, -0.052, 0.016);
+      fingers.rotation.x = 0.32;
+      bodyInk(fingers, 0.004);
+      handGrp.add(fingers);
       extra.armMeshes.push(upper, fore);
 
       // Iconic Dual Ultrahard Steel Blade (Right hand in signature Levi reverse-grip!)
       const swordPivot = new THREE.Group();
       swordPivot.position.set(0, -0.51, 0.03);
-      // side < 0 is character's RIGHT arm (-X): reverse-grip angled back/outward!
       if (side < 0) swordPivot.rotation.set(-Math.PI * 0.56, 0.14, 0.16);
       else swordPivot.rotation.set(Math.PI * 0.44, -0.10, -0.12);
       elbowPivot.add(swordPivot);
 
-      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.24, 0.055), gripMat);
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.24, 0.052), gripMat);
       hilt.position.set(0, -0.02, 0);
+      bodyInk(hilt, 0.004);
       swordPivot.add(hilt);
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.032, 0.135), silverMat);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.030, 0.132), silverMat);
       guard.position.set(0, 0.10, 0.02);
+      bodyInk(guard, 0.004);
       swordPivot.add(guard);
-      const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.09, 0.035), silverMat);
+      const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.09, 0.032), silverMat);
       trigger.position.set(0, 0.0, 0.045);
       swordPivot.add(trigger);
 
-      // Sleek tapered gleaming ultrahard steel blade (box-cutter snap segment grooves!)
+      // Sleek tapered gleaming ultrahard steel blade
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.016, 1.18, 0.072), bladeMat);
       blade.position.set(0, 0.70, 0.01);
       blade.castShadow = true;
@@ -12487,18 +12687,48 @@ class CharacterModelFactory {
     buildArm(lArm, -1);
     buildArm(rArm, 1);
 
-    // 8. ARTICULATED ANIME LEGS (hip cap + kneePivot + silver knee guard + anklePivot, sole flush at y = -1.54!)
+    // 8. ARTICULATED ANIME LEGS (matte pants + REAL 3D raised wrap straps + contoured knee guards + inked boots!)
+    const addLegStrap = (parent, pts, r = 0.011, mat = thighStrapMat) => {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, r, 6, false), mat);
+      parent.add(m);
+    };
     const buildLeg = (legGroup, side) => {
-      const hipCap = new THREE.Mesh(new THREE.SphereGeometry(0.128, 16, 14), legMat);
+      const hipCap = new THREE.Mesh(new THREE.SphereGeometry(0.126, 16, 14), legMat);
       hipCap.position.y = -0.02;
       legGroup.add(hipCap);
 
-      const thighGeo = new THREE.CylinderGeometry(0.132, 0.096, 0.68, 18);
+      const thighGeo = new THREE.CylinderGeometry(0.130, 0.095, 0.68, 20);
       thighGeo.rotateY(Math.PI * 0.5);
       const thigh = new THREE.Mesh(thighGeo, legMat);
       thigh.position.y = -0.34;
       thigh.castShadow = true;
+      bodyInk(thigh, 0.009);
       legGroup.add(thigh);
+
+      // Real 3D upper-thigh double bands + sleek diagonal X wrap straps (matching download_(1) & (4)!)
+      [-0.14, -0.23].forEach((yy, bi) => {
+        const rr = 0.126 - bi * 0.005;
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr - 0.002, 0.028, 20), silverMat);
+        band.position.y = yy;
+        bodyInk(band, 0.004);
+        legGroup.add(band);
+      });
+      // Crisscrossing 3D diagonal leg harness straps (dark leather + muted metallic sheen)
+      const diagR = (yy) => 0.130 + ((yy + 0.0) / -0.68) * (0.095 - 0.130) + 0.002;
+      const makeDiagPts = (y0, y1, dir) => {
+        const pts = [];
+        for (let k = 0; k <= 10; k++) {
+          const t = k / 10;
+          const yy = y0 + (y1 - y0) * t;
+          const ang = dir * (-1.3 + t * 2.6);
+          const rr = diagR(yy);
+          pts.push([Math.sin(ang) * rr, yy, Math.cos(ang) * rr]);
+        }
+        return pts;
+      };
+      addLegStrap(legGroup, makeDiagPts(-0.26, -0.56, 1), 0.011, silverMat);
+      addLegStrap(legGroup, makeDiagPts(-0.26, -0.56, -1), 0.011, silverMat);
 
       // Knee joint hinge (positive rotation.x bends shin backward!)
       const kneePivot = new THREE.Group();
@@ -12506,28 +12736,53 @@ class CharacterModelFactory {
       kneePivot.rotation.x = side < 0 ? 0.12 : 0.10;
       legGroup.add(kneePivot);
 
-      const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.100, 16, 14), legMat);
+      const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.098, 16, 14), bootMat);
       kneeCap.castShadow = true;
+      bodyInk(kneeCap, 0.008);
       kneePivot.add(kneeCap);
 
-      // Silver knee cap guard plate (moves naturally with the knee!)
-      const knee = new THREE.Mesh(new THREE.BoxGeometry(0.156, 0.18, 0.105), silverMat);
-      knee.position.set(0, 0.0, 0.072);
-      kneePivot.add(knee);
-      const kneeCenter = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.12, 0.118), bootMat);
-      kneeCenter.position.set(0, 0.0, 0.075);
-      kneePivot.add(kneeCenter);
+      // Sleek curved contoured anime knee guard (replaces bulky boxy gray picture frame!)
+      const kpOuterGeo = new THREE.CylinderGeometry(0.114, 0.106, 0.150, 14, 1, false, -0.68, 1.36);
+      const kneeGuard = new THREE.Mesh(kpOuterGeo, thighStrapMat);
+      kneeGuard.position.set(0, -0.008, 0.004);
+      bodyInk(kneeGuard, 0.007);
+      kneePivot.add(kneeGuard);
+      const kpTrimGeo = new THREE.CylinderGeometry(0.118, 0.116, 0.022, 14, 1, false, -0.66, 1.32);
+      const kpTopTrim = new THREE.Mesh(kpTrimGeo, silverMat);
+      kpTopTrim.position.set(0, 0.064, 0.004);
+      kneePivot.add(kpTopTrim);
+      const kpBotTrim = new THREE.Mesh(kpTrimGeo, silverMat);
+      kpBotTrim.position.set(0, -0.078, 0.004);
+      kneePivot.add(kpBotTrim);
 
-      // Sculpted calf / boot shaft
-      const calfGeo = new THREE.CylinderGeometry(0.104, 0.076, 0.70, 18);
+      // Sculpted calf / combat boot shaft
+      const calfGeo = new THREE.CylinderGeometry(0.102, 0.074, 0.70, 20);
       calfGeo.rotateY(Math.PI * 0.5);
       const calf = new THREE.Mesh(calfGeo, legMat);
       calf.position.y = -0.35;
       calf.castShadow = true;
+      bodyInk(calf, 0.008);
       kneePivot.add(calf);
 
-      const ankleBand = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.086, 0.042, 16), silverMat);
-      ankleBand.position.y = -0.68;
+      // Real 3D shin criss-cross boot straps (subtle matte charcoal-steel!)
+      const calfR = (yy) => 0.102 + (yy / -0.70) * (0.074 - 0.102) + 0.006;
+      const makeCalfPts = (y0, y1, dir) => {
+        const pts = [];
+        for (let k = 0; k <= 10; k++) {
+          const t = k / 10;
+          const yy = y0 + (y1 - y0) * t;
+          const ang = dir * (-1.1 + t * 2.2);
+          const rr = calfR(yy);
+          pts.push([Math.sin(ang) * rr, yy, Math.cos(ang) * rr]);
+        }
+        return pts;
+      };
+      addLegStrap(kneePivot, makeCalfPts(-0.18, -0.52, 1), 0.009, thighStrapMat);
+      addLegStrap(kneePivot, makeCalfPts(-0.18, -0.52, -1), 0.009, thighStrapMat);
+
+      const ankleBand = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.083, 0.036, 18), silverMat);
+      ankleBand.position.y = -0.66;
+      bodyInk(ankleBand, 0.004);
       kneePivot.add(ankleBand);
 
       // Ankle joint hinge (sole bottom stays EXACTLY at y = -0.68 - 0.71 - 0.07 - 0.08 = -1.54!)
@@ -12536,15 +12791,18 @@ class CharacterModelFactory {
       anklePivot.rotation.x = side < 0 ? -0.07 : -0.15;
       kneePivot.add(anklePivot);
 
-      const ankleCap = new THREE.Mesh(new THREE.SphereGeometry(0.074, 14, 12), bootMat);
+      const ankleCap = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), bootMat);
+      bodyInk(ankleCap, 0.006);
       anklePivot.add(ankleCap);
 
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.148, 0.16, 0.285), bootMat);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.140, 0.154, 0.282), bootMat);
       foot.position.set(0, -0.07, 0.068);
       foot.castShadow = true;
+      bodyInk(foot, 0.007);
       anklePivot.add(foot);
-      const toeStrap = new THREE.Mesh(new THREE.BoxGeometry(0.154, 0.042, 0.065), silverMat);
-      toeStrap.position.set(0, -0.03, 0.135);
+      const toeStrap = new THREE.Mesh(new THREE.BoxGeometry(0.146, 0.034, 0.056), silverMat);
+      toeStrap.position.set(0, -0.028, 0.132);
+      bodyInk(toeStrap, 0.004);
       anklePivot.add(toeStrap);
       extra.legMeshes.push(thigh, calf);
 
