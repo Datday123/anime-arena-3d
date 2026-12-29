@@ -2170,7 +2170,7 @@ class CharacterModelFactory {
       visual._savedHitFlashMats.length = 0;
       visual.rigRoot.traverse((obj) => {
         if (!obj.isMesh || !obj.material) return;
-        if (obj.material === this.inkOutlineMat) return;
+        if (obj.material === this.inkOutlineMat || (obj.userData && obj.userData.isInkOutline)) return;
         if (obj === ex.faceDecalMesh) return;
         if (ex.astdBackAura && (obj === ex.astdBackAura || obj.parent === ex.astdBackAura)) return;
         if (ex.ssjLightning && (obj === ex.ssjLightning || obj.parent === ex.ssjLightning)) return;
@@ -4308,7 +4308,7 @@ class CharacterModelFactory {
 
     // STANDARDIZED FLUSH ROBLOX R6 PROPORTIONS FOR ALL 6 FIGHTERS
     // Torso: 2:2:1 (1.04 x 1.06 x 0.52) | Limbs: 1:2:1 (0.52 x 1.06 x 0.52) | Head: R6 domed cylinder (r=0.36, h=0.60)
-    rigRoot.scale.setScalar(charId === 'gilgamesh' ? 0.93 : (charId === 'levi' ? 0.84 : 0.92));
+    rigRoot.scale.setScalar(charId === 'gilgamesh' ? 0.93 : (charId === 'levi' ? 0.76 : 0.92));
 
     if (charId === 'goku') {
       this.dressGokuR6ASTD(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
@@ -11068,11 +11068,12 @@ class CharacterModelFactory {
   }
 
   // =========================================================================
-  // 5D. LEVI ACKERMAN — ATTACK ON TITAN (TRUE ANIME PROPORTIONS + 1:1 FACE)
+  // 5D. LEVI ACKERMAN — ATTACK ON TITAN (ARTICULATED 3D GLB + S4 BLACK SUIT + PRESERVED 1:1 FACE)
   // =========================================================================
   loadLeviAssets() {
     if (this.leviFaceLoadPromise) return this.leviFaceLoadPromise;
-    const baseDir = 'assets/textures/levi/';
+    const baseDir = 'assets/models/levi/';
+    const ver = '?v=115';
     const loadImg = (url) => new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve(img);
@@ -11081,77 +11082,81 @@ class CharacterModelFactory {
     });
 
     this.leviFaceLoadPromise = Promise.all([
-      loadImg(baseDir + 'face_idle.png?v=69'),
-      loadImg(baseDir + 'face_attack.png?v=69'),
-      loadImg(baseDir + 'face_hurt.png?v=69'),
-      loadImg(baseDir + 'wings_emblem.png'),
-      loadImg(baseDir + 'hair_front.png?v=58'),
-      loadImg(baseDir + 'hair_side.png?v=58'),
-      loadImg(baseDir + 'hair_back.png?v=58'),
-      loadImg(baseDir + 'hair_top.png?v=58')
-    ]).then(([idle, atk, hurt, wings, hFront, hSide, hBack, hTop]) => {
+      loadImg(baseDir + 'head_idle.png' + ver),
+      loadImg(baseDir + 'head_attack.png' + ver),
+      loadImg(baseDir + 'head_hurt.png' + ver),
+      loadImg(baseDir + 'hair.png' + ver),
+      loadImg(baseDir + 'body_black.png' + ver),
+      loadImg(baseDir + 'body_scout_thigh.png' + ver),
+      loadImg(baseDir + 'body_scout_boot.png' + ver),
+      loadImg(baseDir + 'body_scout_belt.png' + ver),
+      loadImg(baseDir + 'suit_torso.png' + ver),
+      loadImg(baseDir + 'suit_scout.png' + ver),
+      loadImg(baseDir + 'odm.png' + ver),
+      loadImg(baseDir + 'cloak.png' + ver),
+      loadImg(baseDir + 'cloak_scout.png' + ver)
+    ]).then(([idle, atk, hurt, hair, bodyBlack, bodyScoutThigh, bodyScoutBoot, bodyScoutBelt, suitTorso, suitScout, odm, cloak, cloakScout]) => {
+      const makeGlbTex = (img, repeat = false, sharpFace = false) => {
+        if (!img) return null;
+        const t = new THREE.Texture(img);
+        this.setSRGB(t);
+        t.flipY = false; // glTF 2.0 UV convention!
+        if (sharpFace) {
+          t.minFilter = THREE.LinearFilter;
+          t.magFilter = THREE.LinearFilter;
+          t.generateMipmaps = false;
+        } else {
+          t.minFilter = THREE.LinearMipmapLinearFilter;
+          t.magFilter = THREE.LinearFilter;
+          t.anisotropy = 8;
+        }
+        t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+        t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+        t.needsUpdate = true;
+        return t;
+      };
+
       if (idle) this.leviFaceImages.idle = idle;
       if (atk) this.leviFaceImages.attack = atk;
       if (hurt) this.leviFaceImages.hurt = hurt;
       if (idle || atk || hurt) this.leviFaceImagesReady = true;
 
-      const makeTex = (img, mipmap = true) => {
-        if (!img) return null;
-        const t = new THREE.Texture(img);
-        this.setSRGB(t);
-        t.minFilter = mipmap ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
-        t.magFilter = THREE.LinearFilter;
-        t.anisotropy = 8;
-        t.wrapS = THREE.ClampToEdgeWrapping;
-        t.wrapT = THREE.ClampToEdgeWrapping;
-        t.needsUpdate = true;
-        return t;
+      this.leviModelTex = {
+        headIdle: makeGlbTex(idle, false, true),
+        headAttack: makeGlbTex(atk || idle, false, true),
+        headHurt: makeGlbTex(hurt || idle, false, true),
+        hair: makeGlbTex(hair, true),
+        bodyBlack: makeGlbTex(bodyBlack, true),
+        bodyScoutThigh: makeGlbTex(bodyScoutThigh, true),
+        bodyScoutBoot: makeGlbTex(bodyScoutBoot, true),
+        bodyScoutBelt: makeGlbTex(bodyScoutBelt, true),
+        suitTorso: makeGlbTex(suitTorso, false),
+        suitScout: makeGlbTex(suitScout, false),
+        odm: makeGlbTex(odm, true),
+        cloak: makeGlbTex(cloak, false),
+        cloakScout: makeGlbTex(cloakScout, false)
       };
 
-      if (wings) this.leviWingsTex = makeTex(wings, true);
-      if (hFront) this.leviHairFrontTex = makeTex(hFront, false);
-      if (hSide) this.leviHairSideTex = makeTex(hSide, false);
-      if (hBack) this.leviHairBackTex = makeTex(hBack, false);
-      if (hTop) this.leviHairTopTex = makeTex(hTop, true);
-      if (hFront && hSide && hBack) this.leviHairReady = true;
-
-      // Clear procedural fallback face entries so crisp PNG decals bind immediately
+      // Clear cached face entries so new baked 3D head expression maps bind cleanly
       Object.keys(this.faceCache).forEach((k) => {
         if (k.startsWith('levi_')) delete this.faceCache[k];
       });
 
       this.liveLeviVisuals.forEach((ex) => {
-        if (ex.leviWingsMesh && this.leviWingsTex) {
-          ex.leviWingsMesh.material.map = this.leviWingsTex;
-          ex.leviWingsMesh.material.needsUpdate = true;
-          ex.leviWingsMesh.visible = true;
-        }
-        if (ex.leviHairTopMesh && this.leviHairTopTex) {
-          ex.leviHairTopMesh.material.map = this.leviHairTopTex;
-          ex.leviHairTopMesh.material.color.setHex(0xffffff);
-          ex.leviHairTopMesh.material.needsUpdate = true;
-        }
-        if (ex.leviHairFrontMesh && this.leviHairFrontTex) {
-          ex.leviHairFrontMesh.material.map = this.leviHairFrontTex;
-          ex.leviHairFrontMesh.material.needsUpdate = true;
-          ex.leviHairFrontMesh.visible = true;
-        }
-        if (ex.leviHairBackMesh && this.leviHairBackTex) {
-          ex.leviHairBackMesh.material.map = this.leviHairBackTex;
-          ex.leviHairBackMesh.material.needsUpdate = true;
-          ex.leviHairBackMesh.visible = true;
-        }
-        if (ex.leviHairSideMeshes && this.leviHairSideTex) {
-          ex.leviHairSideMeshes.forEach((m) => {
-            m.material.map = this.leviHairSideTex;
-            m.material.needsUpdate = true;
-            m.visible = true;
-          });
-        }
-        if (ex.faceDecalMesh && ex.faceDecalMesh.material && this.leviFaceImages.idle) {
-          const entry = this.createLeviFaceOverlay(ex.leviFormIndex || 0, 'idle');
-          ex.faceDecalMesh.material.map = entry.map;
-          ex.faceDecalMesh.material.needsUpdate = true;
+        if (ex.leviMats) {
+          const mt = this.leviModelTex;
+          const isF1 = (ex.leviFormIndex | 0) >= 1;
+          if (ex.leviMats.head && mt.headIdle) { ex.leviMats.head.map = mt.headIdle; ex.leviMats.head.needsUpdate = true; }
+          if (ex.leviMats.hair && mt.hair) { ex.leviMats.hair.map = mt.hair; ex.leviMats.hair.needsUpdate = true; }
+          if (ex.leviMats.bodyBlack && mt.bodyBlack) { ex.leviMats.bodyBlack.map = mt.bodyBlack; ex.leviMats.bodyBlack.needsUpdate = true; }
+          if (ex.leviMats.hand && mt.bodyBlack) { ex.leviMats.hand.map = mt.bodyBlack; ex.leviMats.hand.needsUpdate = true; }
+          if (ex.leviMats.thigh) { ex.leviMats.thigh.map = isF1 ? mt.bodyBlack : (mt.bodyScoutThigh || mt.bodyBlack); ex.leviMats.thigh.needsUpdate = true; }
+          if (ex.leviMats.boot) { ex.leviMats.boot.map = isF1 ? mt.bodyBlack : (mt.bodyScoutBoot || mt.bodyBlack); ex.leviMats.boot.needsUpdate = true; }
+          if (ex.leviMats.scoutBelt && mt.bodyScoutBelt) { ex.leviMats.scoutBelt.map = mt.bodyScoutBelt; ex.leviMats.scoutBelt.needsUpdate = true; }
+          if (ex.leviMats.suitTorso && mt.suitTorso) { ex.leviMats.suitTorso.map = mt.suitTorso; ex.leviMats.suitTorso.needsUpdate = true; }
+          if (ex.leviMats.suitScout && mt.suitScout) { ex.leviMats.suitScout.map = mt.suitScout; ex.leviMats.suitScout.needsUpdate = true; }
+          if (ex.leviMats.odm && mt.odm) { ex.leviMats.odm.map = mt.odm; ex.leviMats.odm.needsUpdate = true; }
+          if (ex.leviMats.cloak) { ex.leviMats.cloak.map = isF1 ? mt.cloak : (mt.cloakScout || mt.cloak); ex.leviMats.cloak.needsUpdate = true; }
         }
       });
 
@@ -11163,12 +11168,20 @@ class CharacterModelFactory {
   }
 
   createLeviFaceOverlay(formIndex = 0, state = 'idle') {
+    const mt = this.leviModelTex;
+    if (mt) {
+      const tex = state === 'attack'
+        ? (mt.headAttack || mt.headIdle)
+        : (state === 'hurt' ? (mt.headHurt || mt.headIdle) : mt.headIdle);
+      if (tex) return { map: tex, emissiveMap: null, emissiveIntensity: 0 };
+    }
     const key = (state === 'attack') ? 'attack' : ((state === 'hurt') ? 'hurt' : 'idle');
     const img = this.leviFaceImages && (this.leviFaceImages[key] || this.leviFaceImages.idle);
     if (img && img.complete && img.naturalWidth > 0) {
       const tex = new THREE.Texture(img);
       this.setSRGB(tex);
-      tex.minFilter = THREE.LinearFilter;
+      tex.flipY = false;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.anisotropy = 8;
       tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -11176,120 +11189,51 @@ class CharacterModelFactory {
       tex.needsUpdate = true;
       return { map: tex, emissiveMap: null, emissiveIntensity: 0 };
     }
-
-    // Crisp transparent instant fallback (matching exact 1:1 coordinate layout while PNG decodes)
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#18181b';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    // Narrow deadpan steel-grey eyes
-    const drawEye = (cx, dir) => {
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(cx - 56, 224);
-      ctx.quadraticCurveTo(cx, 212, cx + 56, 226);
-      ctx.quadraticCurveTo(cx, 246, cx - 56, 224);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#7c8d9e';
-      ctx.beginPath();
-      ctx.arc(cx, 226, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#111827';
-      ctx.beginPath();
-      ctx.arc(cx, 226, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx - 4, 222, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(cx - 60, 220);
-      ctx.quadraticCurveTo(cx, 206, cx + 60, 222);
-      ctx.stroke();
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - 52, 236);
-      ctx.quadraticCurveTo(cx, 246, cx + 52, 236);
-      ctx.stroke();
-      // Sharp furrowed brow
-      ctx.fillStyle = '#18181b';
-      ctx.beginPath();
-      ctx.moveTo(cx - dir * 68, 198);
-      ctx.lineTo(cx + dir * 56, 206);
-      ctx.lineTo(cx + dir * 56, 213);
-      ctx.lineTo(cx - dir * 68, 202);
-      ctx.closePath();
-      ctx.fill();
-    };
-    drawEye(172, 1);
-    drawEye(340, -1);
-    // Subtle nose & stoic frown mouth
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(246, 332);
-    ctx.quadraticCurveTo(256, 338, 266, 332);
-    ctx.stroke();
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(218, 382);
-    ctx.quadraticCurveTo(256, 376, 294, 382);
-    ctx.stroke();
-
-    const tex = new THREE.CanvasTexture(c);
-    this.setSRGB(tex);
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    return { map: tex, emissiveMap: null, emissiveIntensity: 0 };
+    return { map: null, emissiveMap: null, emissiveIntensity: 0 };
   }
 
   getLeviTextures() {
     if (this.leviTexCache) return this.leviTexCache;
 
-    // 1. Tactical Anti-Personnel Uniform Torso Texture (matte anime compression suit + sculpted cloth folds, NO painted buckle!)
+    // 1. Tactical Anti-Personnel Uniform Torso Texture (deep matte-satin black compression suit + sculpted cloth folds, matching S4 black suit!)
     const tc = document.createElement('canvas');
     tc.width = 512; tc.height = 512;
     const t = tc.getContext('2d');
-    t.fillStyle = '#191b20';
+    t.fillStyle = '#0d0f14';
     t.fillRect(0, 0, 512, 512);
-    // Subtle matte fabric grain & cel-shaded torso musculature (matching Attack_on_titan.jpg / download_(1).jpg!)
+    // Deep black cel-shaded torso musculature & subtle specular rim
     const chestGrad = t.createLinearGradient(0, 0, 512, 0);
-    chestGrad.addColorStop(0.00, '#14171d');
-    chestGrad.addColorStop(0.18, '#1d2129');
-    chestGrad.addColorStop(0.36, '#2b303c');
-    chestGrad.addColorStop(0.50, '#333947');
-    chestGrad.addColorStop(0.64, '#2b303c');
-    chestGrad.addColorStop(0.82, '#1d2129');
-    chestGrad.addColorStop(1.00, '#14171d');
+    chestGrad.addColorStop(0.00, '#0b0d12');
+    chestGrad.addColorStop(0.18, '#12151c');
+    chestGrad.addColorStop(0.36, '#1a1e28');
+    chestGrad.addColorStop(0.50, '#222734');
+    chestGrad.addColorStop(0.64, '#1a1e28');
+    chestGrad.addColorStop(0.82, '#12151c');
+    chestGrad.addColorStop(1.00, '#0b0d12');
     t.fillStyle = chestGrad;
     t.fillRect(0, 0, 512, 512);
 
     // Side tactical rib seam panels
-    t.fillStyle = '#15181e';
+    t.fillStyle = '#0b0d11';
     t.fillRect(0, 90, 76, 390);
     t.fillRect(436, 90, 76, 390);
-    t.strokeStyle = '#090a0d';
+    t.strokeStyle = '#050608';
     t.lineWidth = 3;
     t.beginPath();
     t.moveTo(76, 90); t.lineTo(76, 480);
     t.moveTo(436, 90); t.lineTo(436, 480);
     t.stroke();
 
-    // Sculpted manga/anime chest & ab shadow lines (subtle dark ink + crisp slate highlight edge)
+    // Sculpted manga/anime chest & ab shadow lines (deep ink + crisp slate highlight edge)
     t.lineCap = 'round';
-    t.strokeStyle = 'rgba(8,9,12,0.88)';
+    t.strokeStyle = 'rgba(4,5,7,0.92)';
     t.lineWidth = 4;
     // Lower pec contour curves
     t.beginPath();
     t.moveTo(132, 198); t.quadraticCurveTo(192, 226, 248, 210);
     t.moveTo(380, 198); t.quadraticCurveTo(320, 226, 264, 210);
     t.stroke();
-    // Subtle waist compression creases (like download_(1).jpg & Attack_on_titan.jpg!)
+    // Subtle waist compression creases
     t.lineWidth = 3;
     [
       [152, 286, 212, 302], [360, 286, 300, 302],
@@ -11297,79 +11241,78 @@ class CharacterModelFactory {
       [162, 404, 232, 412], [350, 404, 280, 412],
       [112, 146, 152, 178], [400, 146, 360, 178]
     ].forEach(([x1, y1, x2, y2]) => {
-      t.strokeStyle = 'rgba(8,9,12,0.78)';
+      t.strokeStyle = 'rgba(4,5,7,0.85)';
       t.beginPath(); t.moveTo(x1, y1); t.lineTo(x2, y2); t.stroke();
-      t.strokeStyle = 'rgba(155,168,188,0.22)';
+      t.strokeStyle = 'rgba(170,184,205,0.24)';
       t.beginPath(); t.moveTo(x1, y1 - 3); t.lineTo(x2, y2 - 3); t.stroke();
     });
     // Back spine seam (u ~ 0 / 1)
-    t.strokeStyle = '#090a0d';
+    t.strokeStyle = '#050608';
     t.lineWidth = 4;
     t.beginPath(); t.moveTo(0, 0); t.lineTo(0, 512); t.moveTo(512, 0); t.lineTo(512, 512); t.stroke();
 
-    // Smooth continuous slim silver vertical center zipper seam on front (u = 0.5 -> x=256)
-    t.fillStyle = '#0e1015';
-    t.fillRect(252, 0, 8, 512);
-    t.fillStyle = '#9aa5b5';
+    // Smooth continuous crisp silver vertical center zipper seam on front (u = 0.5 -> x=256)
+    t.fillStyle = '#08090c';
+    t.fillRect(251, 0, 10, 512);
+    t.fillStyle = '#cbd5e1';
     t.fillRect(254, 0, 4, 512);
-    t.fillStyle = 'rgba(30,34,42,0.38)';
+    t.fillStyle = 'rgba(25,28,36,0.42)';
     for (let y = 6; y < 512; y += 8) t.fillRect(254, y, 4, 1);
     const torsoTex = new THREE.CanvasTexture(tc);
     this.setSRGB(torsoTex);
     torsoTex.anisotropy = 8;
 
-    // 2. Matte Sleeve Fabric Texture (subtle anime elbow/bicep folds, zero plastic sheen!)
+    // 2. Crisp Anime Cel-Shaded TRUE JET-BLACK Sleeve Fabric Texture (hard cel bands + bold ink folds!)
     const slc = document.createElement('canvas');
     slc.width = 256; slc.height = 256;
     const sl = slc.getContext('2d');
-    const sg = sl.createLinearGradient(0, 0, 256, 0);
-    sg.addColorStop(0.0, '#161920');
-    sg.addColorStop(0.45, '#2b303c');
-    sg.addColorStop(0.65, '#1e222b');
-    sg.addColorStop(1.0, '#161920');
-    sl.fillStyle = sg;
+    sl.fillStyle = '#0b0c0f';
     sl.fillRect(0, 0, 256, 256);
-    sl.lineWidth = 3;
+    sl.fillStyle = '#15171c';
+    sl.fillRect(62, 0, 132, 256);
+    sl.fillStyle = '#22252d';
+    sl.fillRect(96, 0, 52, 256);
+    sl.lineWidth = 4;
     for (let k = 0; k < 6; k++) {
       const yy = 28 + k * 38;
-      sl.strokeStyle = 'rgba(8,9,12,0.72)';
+      sl.strokeStyle = 'rgba(4,5,8,0.92)';
       sl.beginPath(); sl.moveTo(16, yy); sl.quadraticCurveTo(128, yy + (k % 2 ? 10 : -8), 240, yy); sl.stroke();
-      sl.strokeStyle = 'rgba(155,168,188,0.20)';
-      sl.beginPath(); sl.moveTo(16, yy - 3); sl.quadraticCurveTo(128, yy + (k % 2 ? 7 : -11), 240, yy - 3); sl.stroke();
+      sl.strokeStyle = 'rgba(130,148,176,0.34)';
+      sl.beginPath(); sl.moveTo(16, yy - 4); sl.quadraticCurveTo(128, yy + (k % 2 ? 6 : -12), 240, yy - 4); sl.stroke();
     }
     const sleeveTex = new THREE.CanvasTexture(slc);
     this.setSRGB(sleeveTex);
     sleeveTex.anisotropy = 8;
 
-    // 3. Tactical Pants & Boots Texture (matte charcoal fabric + subtle folds, NO cartoon white X stickers!)
+    // 3. Tactical Black Pants & Combat Boots Texture
     const lc = document.createElement('canvas');
     lc.width = 512; lc.height = 512;
     const l = lc.getContext('2d');
     const pg = l.createLinearGradient(0, 0, 512, 0);
-    pg.addColorStop(0.00, '#14171d');
-    pg.addColorStop(0.32, '#222630');
-    pg.addColorStop(0.50, '#2b303c');
-    pg.addColorStop(0.68, '#222630');
-    pg.addColorStop(1.00, '#14171d');
+    pg.addColorStop(0.00, '#0c0e13');
+    pg.addColorStop(0.32, '#161922');
+    pg.addColorStop(0.50, '#1e232e');
+    pg.addColorStop(0.68, '#161922');
+    pg.addColorStop(1.00, '#0c0e13');
     l.fillStyle = pg;
     l.fillRect(0, 0, 512, 336);
-    l.fillStyle = '#13151a';
+    l.fillStyle = '#0c0d11';
     l.fillRect(0, 336, 512, 176); // matte combat boot leather
     // Subtle vertical pant seam & horizontal cloth folds
-    l.strokeStyle = 'rgba(8,9,12,0.82)';
+    l.strokeStyle = 'rgba(4,5,7,0.86)';
     l.lineWidth = 3;
     l.beginPath(); l.moveTo(128, 0); l.lineTo(128, 336); l.moveTo(384, 0); l.lineTo(384, 336); l.stroke();
     [72, 148, 218, 286, 396, 444].forEach((yy, idx) => {
-      l.strokeStyle = 'rgba(8,9,12,0.75)';
+      l.strokeStyle = 'rgba(4,5,7,0.80)';
       l.lineWidth = 3;
       l.beginPath(); l.moveTo(40, yy); l.quadraticCurveTo(256, yy + (idx % 2 ? 12 : -8), 472, yy); l.stroke();
-      l.strokeStyle = 'rgba(150,162,182,0.18)';
+      l.strokeStyle = 'rgba(160,174,195,0.20)';
       l.beginPath(); l.moveTo(40, yy - 3); l.quadraticCurveTo(256, yy + (idx % 2 ? 9 : -11), 472, yy - 3); l.stroke();
     });
     // Subtle boot cuff trim seam
-    l.fillStyle = '#252830';
+    l.fillStyle = '#1d2028';
     l.fillRect(0, 330, 512, 10);
-    l.fillStyle = '#090a0d';
+    l.fillStyle = '#050608';
     l.fillRect(0, 340, 512, 3);
     const legTex = new THREE.CanvasTexture(lc);
     this.setSRGB(legTex);
@@ -11408,27 +11351,83 @@ class CharacterModelFactory {
     this.setSRGB(scabbardTex);
     scabbardTex.anisotropy = 8;
 
-    this.leviTexCache = { torsoTex, sleeveTex, legTex, scabbardTex };
+    // 5. Form 0 MLBB Caramel-Tan Survey Corps Jacket Sleeve Texture (clean flat anime cel + subtle elbow creases, ZERO stripes!)
+    const ssc = document.createElement('canvas');
+    ssc.width = 256; ssc.height = 256;
+    const ss = ssc.getContext('2d');
+    ss.fillStyle = '#92603d';
+    ss.fillRect(0, 0, 256, 256);
+    ss.fillStyle = '#b47e56';
+    ss.fillRect(42, 0, 172, 256);
+    // Clean vertical anime jacket sleeve outer seam + subtle delicate elbow creases
+    ss.strokeStyle = 'rgba(42,24,16,0.65)';
+    ss.lineWidth = 3;
+    ss.beginPath(); ss.moveTo(42, 0); ss.lineTo(42, 224); ss.moveTo(214, 0); ss.lineTo(214, 224); ss.stroke();
+    ss.strokeStyle = 'rgba(48,28,18,0.48)';
+    ss.lineWidth = 2.5;
+    ss.beginPath();
+    ss.moveTo(78, 122); ss.quadraticCurveTo(128, 132, 178, 118);
+    ss.moveTo(86, 144); ss.quadraticCurveTo(128, 138, 170, 148);
+    ss.stroke();
+    // Buttoned tan cuff seam at bottom of sleeve
+    ss.fillStyle = '#7e5032';
+    ss.fillRect(0, 226, 256, 30);
+    ss.strokeStyle = '#281811';
+    ss.lineWidth = 3.5;
+    ss.beginPath(); ss.moveTo(0, 226); ss.lineTo(256, 226); ss.stroke();
+    const sleeveScoutTex = new THREE.CanvasTexture(ssc);
+    this.setSRGB(sleeveScoutTex);
+    sleeveScoutTex.anisotropy = 8;
+
+    // 6. Iconic AoT / MLBB Segmented Ultrahard Steel Blade Texture (gleaming steel + crisp diagonal snap-off notches!)
+    const bdc = document.createElement('canvas');
+    bdc.width = 128; bdc.height = 512;
+    const bd = bdc.getContext('2d');
+    bd.fillStyle = '#cfd8e2';
+    bd.fillRect(0, 0, 128, 512);
+    // Razor gleaming bevel highlight along sharp cutting edge
+    bd.fillStyle = '#eef3f8';
+    bd.fillRect(76, 0, 46, 512);
+    bd.fillStyle = '#8b96a6';
+    bd.fillRect(0, 0, 32, 512);
+    bd.strokeStyle = '#2a2f38';
+    bd.lineWidth = 4;
+    bd.beginPath(); bd.moveTo(76, 0); bd.lineTo(76, 512); bd.stroke();
+    // 7 Iconic AoT diagonal snap-off segment lines & spine notches!
+    for (let k = 1; k <= 7; k++) {
+      const yy = k * 64;
+      bd.strokeStyle = '#242932';
+      bd.lineWidth = 5;
+      bd.beginPath(); bd.moveTo(0, yy - 14); bd.lineTo(128, yy + 14); bd.stroke();
+      bd.strokeStyle = '#ffffff';
+      bd.lineWidth = 2;
+      bd.beginPath(); bd.moveTo(0, yy - 10); bd.lineTo(128, yy + 18); bd.stroke();
+    }
+    const bladeSegTex = new THREE.CanvasTexture(bdc);
+    this.setSRGB(bladeSegTex);
+    bladeSegTex.anisotropy = 8;
+
+    this.leviTexCache = { torsoTex, sleeveTex, sleeveScoutTex, legTex, scabbardTex, bladeSegTex };
     return this.leviTexCache;
   }
 
-  // Isotropic 1:1 contour measured from Screenshot_2026-12-27_101247.png:
-  // Sleek nearly-vertical cheeks dropping to TRUE jawline corner at y=0.122 (mouth level), then crisp V-line to y=0.044!
+  // Head contour learned from levi.glb (mesh_5_3.nr) while keeping 1:1 face_idle.png coordinate alignment:
+  // Sharp V-line jaw to y=0.122, widest at cheekbones (y=0.22-0.25), then tapering cleanly inward at temples/cranium!
   evalLeviHeadContour(y) {
     // [y, halfWidth, frontZ, backZ]
     const table = [
-      [0.044, 0.018, 0.148, 0.046],
-      [0.056, 0.038, 0.157, 0.034],
-      [0.080, 0.070, 0.167, 0.012],
-      [0.108, 0.098, 0.175, -0.018],
-      [0.122, 0.110, 0.178, -0.036],
-      [0.149, 0.122, 0.181, -0.068],
-      [0.204, 0.138, 0.184, -0.134],
-      [0.237, 0.142, 0.185, -0.162],
-      [0.290, 0.148, 0.186, -0.190],
-      [0.370, 0.156, 0.172, -0.200],
-      [0.450, 0.132, 0.130, -0.166],
-      [0.500, 0.042, 0.042, -0.050]
+      [0.044, 0.020, 0.148, 0.044],
+      [0.056, 0.040, 0.157, 0.032],
+      [0.080, 0.068, 0.167, 0.010],
+      [0.108, 0.094, 0.175, -0.020],
+      [0.122, 0.106, 0.178, -0.038],
+      [0.149, 0.120, 0.181, -0.072],
+      [0.204, 0.142, 0.184, -0.128],
+      [0.237, 0.148, 0.185, -0.152],
+      [0.290, 0.144, 0.184, -0.174],
+      [0.370, 0.138, 0.170, -0.184],
+      [0.450, 0.118, 0.128, -0.156],
+      [0.500, 0.040, 0.042, -0.048]
     ];
     if (y <= table[0][0]) return table[0].slice(1);
     if (y >= table[table.length - 1][0]) return table[table.length - 1].slice(1);
@@ -11866,42 +11865,186 @@ class CharacterModelFactory {
 
   dressLeviAnime(torso, head, lArm, rArm, lLeg, rLeg, extra, root, rigRoot) {
     this.loadLeviAssets();
-    const tex = this.getLeviTextures();
+    const procTex = this.getLeviTextures();
     extra.leviFormIndex = 0;
     extra.leviBladeAuras = [];
     extra.leviSteamRings = [];
     extra.leviSpinTimer = 0;
 
-    // 1. TRUE ANIME PROPORTIONS (~6.35 heads tall, 2.55 world units at rigRoot scale 0.84, soles flush at y=0!)
+    // 1. EXACT ANATOMICAL RIG PROPORTIONS LEARNED FROM levi.glb (SCALE = 1.75, soles flush at y = 0!)
     const hips = torso.parent;
     if (hips) hips.position.y = 1.54;
-    head.position.set(0, 0.98, 0);
-    lArm.position.set(-0.34, 0.85, 0);   // Character's RIGHT arm (-X, tucked cleanly into shoulder socket)
-    rArm.position.set(0.34, 0.85, 0);    // Character's LEFT arm (+X)
-    lLeg.position.set(-0.165, 0.0, 0);
-    rLeg.position.set(0.165, 0.0, 0);
+    head.position.set(0, 1.059, -0.018);
+    lArm.position.set(-0.342, 0.875, -0.028); // Character's RIGHT arm (-X)
+    rArm.position.set( 0.342, 0.875, -0.028); // Character's LEFT arm (+X)
+    lLeg.position.set(-0.184, 0.0, -0.009);
+    rLeg.position.set( 0.184, 0.0, -0.009);
 
-    // 2. CALIBRATED ANIME MATERIALS (warm cel-shaded peach matching image_2.png #f2d6ba, zero green bounce!)
-    const headSkinMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-    const earSkinMat = new THREE.MeshBasicMaterial({ color: 0xdcb796 });
-    const neckSkinMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-    const inkMat = new THREE.MeshBasicMaterial({ color: 0x1e1915, side: THREE.BackSide });
-    const uniformMat = new THREE.MeshStandardMaterial({ map: tex.torsoTex, color: 0xffffff, roughness: 0.92, metalness: 0.02 });
-    const sleeveMat = new THREE.MeshStandardMaterial({ map: tex.sleeveTex, color: 0xffffff, roughness: 0.92, metalness: 0.02 });
-    const clothBlackMat = new THREE.MeshStandardMaterial({ color: 0x191b20, roughness: 0.92, metalness: 0.02 });
-    const waistWrapMat = new THREE.MeshStandardMaterial({ color: 0x252933, roughness: 0.90, metalness: 0.03, side: THREE.DoubleSide });
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x141519, roughness: 0.72, metalness: 0.08 });
-    const legMat = new THREE.MeshStandardMaterial({ map: tex.legTex, color: 0xffffff, roughness: 0.90, metalness: 0.03 });
-    const capeMat = new THREE.MeshStandardMaterial({ color: 0x3f543e, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
-    const capeInnerMat = new THREE.MeshStandardMaterial({ color: 0x223022, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
-    const strapMat = new THREE.MeshStandardMaterial({ color: 0x2e231e, roughness: 0.80, metalness: 0.05 });
-    const thighStrapMat = new THREE.MeshStandardMaterial({ color: 0x282b33, roughness: 0.76, metalness: 0.08 });
-    const silverMat = new THREE.MeshStandardMaterial({ color: 0xaab3c0, roughness: 0.42, metalness: 0.58 });
-    const handSkinMat = new THREE.MeshStandardMaterial({ color: 0xdab696, roughness: 0.86, metalness: 0.0 });
-    const scabbardMat = new THREE.MeshStandardMaterial({ map: tex.scabbardTex, color: 0xffffff, roughness: 0.52, metalness: 0.48 });
-    const gasMat = new THREE.MeshStandardMaterial({ color: 0x6f6e6a, roughness: 0.48, metalness: 0.52 });
-    const gripMat = new THREE.MeshStandardMaterial({ color: 0x3a322c, roughness: 0.68, metalness: 0.28 });
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, emissive: 0x1e293b, emissiveIntensity: 0.18, roughness: 0.18, metalness: 0.92 });
+    // 2. STUDIO-GRADE MLBB x AoT 2-BAND ANIME CEL-SHADED MATERIALS (Camera-Anchored Studio Cel Light + Zero Bloom Washout!)
+    const mt = this.leviModelTex || {};
+    const makeMLBBCelMat = (opts = {}) => {
+      const mat = new THREE.MeshToonMaterial({
+        map: opts.map || null,
+        color: opts.color !== undefined ? opts.color : 0xffffff,
+        emissive: opts.emissive !== undefined ? opts.emissive : 0x000000,
+        emissiveIntensity: opts.emissiveIntensity || 0,
+        side: opts.side !== undefined ? opts.side : THREE.DoubleSide
+      });
+      const sh = opts.shadowTint || [0.56, 0.54, 0.56];
+      const rc = opts.rimColor || [1.0, 0.96, 0.90];
+      const cut = opts.celCut !== undefined ? opts.celCut : 0.08;
+      const rim = opts.rimStr !== undefined ? opts.rimStr : 0.14;
+      mat.customProgramCacheKey = () => 'mlbb_anime_cel_v1';
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uMlbbShadow = { value: new THREE.Vector3(sh[0], sh[1], sh[2]) };
+        shader.uniforms.uMlbbRimCol = { value: new THREE.Vector3(rc[0], rc[1], rc[2]) };
+        shader.uniforms.uMlbbCut = { value: cut };
+        shader.uniforms.uMlbbRim = { value: rim };
+        shader.fragmentShader =
+          'uniform vec3 uMlbbShadow;\nuniform vec3 uMlbbRimCol;\nuniform float uMlbbCut;\nuniform float uMlbbRim;\n' +
+          shader.fragmentShader.replace(
+            '#include <output_fragment>',
+            `
+            {
+              vec3 mN = normalize(normal);
+              vec3 mL = normalize(vec3(0.42, 0.56, 0.72));
+              float mNdl = dot(mN, mL);
+              float mCel = smoothstep(uMlbbCut - 0.035, uMlbbCut + 0.035, mNdl);
+              vec3 mShade = mix(uMlbbShadow, vec3(1.0), mCel);
+              float mRim = pow(1.0 - max(abs(mN.z), 0.0), 3.6) * smoothstep(0.05, 0.45, mNdl) * uMlbbRim;
+              outgoingLight = diffuseColor.rgb * mShade + uMlbbRimCol * mRim + totalEmissiveRadiance;
+              float mMax = (length(totalEmissiveRadiance) > 0.25) ? 2.0 : 0.90;
+              outgoingLight = min(outgoingLight, vec3(mMax));
+            }
+            #include <output_fragment>
+            `
+          );
+      };
+      return mat;
+    };
+
+    // MLBB crisp warm-dark-brown anime ink outline (#201613)
+    const leviInkMat = new THREE.MeshBasicMaterial({
+      color: 0x201613,
+      side: THREE.BackSide
+    });
+    // MLBB Warm Golden-Ivory Anime Head (subtle warm apricot cheek cel-shadow on far 3/4 edge, ZERO bloom washout/blue tint!)
+    const headMat = makeMLBBCelMat({
+      map: mt.headIdle || null,
+      shadowTint: [0.76, 0.67, 0.60],
+      celCut: -0.18,
+      rimStr: 0.0,
+      side: THREE.FrontSide
+    });
+    // MLBB Warm Espresso-Brown Hair (crisp 2-band cel shadow + warm crown rim highlight!)
+    const hairMat = makeMLBBCelMat({
+      map: mt.hair || null,
+      shadowTint: [0.58, 0.52, 0.50],
+      rimColor: [0.85, 0.72, 0.62],
+      celCut: 0.06,
+      rimStr: 0.14
+    });
+    const suitScoutMat = makeMLBBCelMat({
+      map: mt.suitScout || null,
+      shadowTint: [0.56, 0.52, 0.50],
+      celCut: 0.08,
+      rimStr: 0.12
+    });
+    const scoutBeltMat = makeMLBBCelMat({
+      map: mt.bodyScoutBelt || null,
+      shadowTint: [0.54, 0.50, 0.48],
+      celCut: 0.08,
+      rimStr: 0.10
+    });
+    const suitTorsoMat = makeMLBBCelMat({
+      map: mt.suitTorso || procTex.torsoTex,
+      shadowTint: [0.52, 0.52, 0.56],
+      rimColor: [0.78, 0.86, 0.98],
+      celCut: 0.10,
+      rimStr: 0.16
+    });
+    const bodyBlackMat = makeMLBBCelMat({
+      map: mt.bodyBlack || null,
+      shadowTint: [0.52, 0.52, 0.55],
+      celCut: 0.10,
+      rimStr: 0.14
+    });
+    // Swappable leg/boot materials (Form 0 = MLBB White Breeches + Tall Chocolate Boots | Form 1 = S4 Black Tactical Pants!)
+    const thighMat = makeMLBBCelMat({
+      map: mt.bodyScoutThigh || mt.bodyBlack || null,
+      shadowTint: [0.58, 0.55, 0.53],
+      celCut: 0.08,
+      rimStr: 0.12
+    });
+    const bootMat = makeMLBBCelMat({
+      map: mt.bodyScoutBoot || mt.bodyBlack || null,
+      shadowTint: [0.54, 0.50, 0.48],
+      celCut: 0.08,
+      rimStr: 0.14
+    });
+    const handMat = makeMLBBCelMat({
+      map: mt.bodyBlack || null,
+      shadowTint: [0.74, 0.65, 0.58],
+      celCut: -0.05,
+      rimStr: 0.06
+    });
+    const leatherMat = makeMLBBCelMat({
+      color: 0x452f24,
+      shadowTint: [0.52, 0.46, 0.44],
+      celCut: 0.10,
+      rimStr: 0.10
+    });
+    const silverMat = makeMLBBCelMat({
+      color: 0xd8e0ea,
+      shadowTint: [0.54, 0.56, 0.62],
+      rimColor: [1.0, 1.0, 1.0],
+      celCut: 0.14,
+      rimStr: 0.24
+    });
+    // MLBB Survey Corps Cloak (Form 0 = Vibrant Sage-Olive Green | Form 1 = Darker S4 Olive-Charcoal — NEVER black in-game!)
+    const cloakMat = makeMLBBCelMat({
+      map: mt.cloakScout || mt.cloak || null,
+      shadowTint: [0.52, 0.56, 0.52],
+      rimColor: [0.85, 0.96, 0.84],
+      celCut: 0.06,
+      rimStr: 0.13
+    });
+    const odmMat = makeMLBBCelMat({
+      map: mt.odm || null,
+      shadowTint: [0.54, 0.55, 0.54],
+      rimColor: [0.95, 0.98, 1.0],
+      celCut: 0.12,
+      rimStr: 0.20
+    });
+    // Form-swappable sleeves (Form 0 = Caramel-Tan Survey Corps Jacket | Form 1 = S4 Jet-Black Compression!)
+    const sleeveMat = makeMLBBCelMat({
+      map: procTex.sleeveScoutTex,
+      shadowTint: [0.56, 0.52, 0.50],
+      celCut: 0.08,
+      rimStr: 0.12
+    });
+    const clothBlackMat = makeMLBBCelMat({
+      color: 0xb07a52, // starts caramel-tan in Form 0, swaps to #161922 in Form 1!
+      shadowTint: [0.56, 0.52, 0.50],
+      celCut: 0.08,
+      rimStr: 0.10
+    });
+    const scoutCuffMat = makeMLBBCelMat({
+      color: 0x8a5b3a,
+      shadowTint: [0.52, 0.48, 0.46],
+      celCut: 0.10,
+      rimStr: 0.08
+    });
+    const gripMat = makeMLBBCelMat({ color: 0x7b828c, shadowTint: [0.52, 0.54, 0.58], celCut: 0.12, rimStr: 0.18 });
+    const cableMat = new THREE.MeshBasicMaterial({ color: 0x1d1a19 });
+    const bladeMat = makeMLBBCelMat({
+      map: procTex.bladeSegTex,
+      color: 0xffffff,
+      shadowTint: [0.64, 0.68, 0.74],
+      rimColor: [1.0, 1.0, 1.0],
+      celCut: 0.14,
+      rimStr: 0.26
+    });
     const bladeAuraMat = new THREE.MeshBasicMaterial({
       color: 0x7dd3fc,
       transparent: true,
@@ -11912,801 +12055,218 @@ class CharacterModelFactory {
       toneMapped: false
     });
 
-    // 3. HEAD: MULTI-ANGLE SCULPTED ANIME HEAD + SIDE NOSE + 1:1 FACE DECAL + 4-QUADRANT HAIR SHELLS
-    const headMesh = this.buildLeviHeadMesh(headSkinMat);
-    head.add(headMesh);
-    extra.r6HeadMesh = headMesh;
-
-    const initialFace = this.createLeviFaceOverlay(0, 'idle');
-    const faceMat = new THREE.MeshBasicMaterial({
-      map: initialFace.map,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-      side: THREE.FrontSide
-    });
-    const faceDecal = this.buildLeviFaceDecalMesh(faceMat);
-    head.add(faceDecal);
-    extra.faceDecalMesh = faceDecal;
-
-    // Ears tucked cleanly inside side hair ear cutout against angular jawline (matching image_2.png!)
-    [-1, 1].forEach((side) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.050, 12, 10), earSkinMat);
-      ear.scale.set(0.46, 1.32, 0.84);
-      ear.position.set(side * 0.140, 0.214, -0.042);
-      ear.rotation.z = side * -0.16;
-      ear.rotation.y = side * -0.20;
-      const earInk = new THREE.Mesh(new THREE.SphereGeometry(0.0535, 12, 10), inkMat);
-      earInk.scale.set(1.06, 1.01, 1.03);
-      ear.add(earInk);
-      head.add(ear);
-    });
-
-    // Recessed Sleek Anime Neck (lets sharp chin jut cleanly over warm shaded throat matching image_2.png!)
-    const neckGeo = new THREE.CylinderGeometry(0.080, 0.084, 0.30, 20, 10);
-    {
-      const np = neckGeo.attributes.position;
-      const nc = [];
-      const colShadow = new THREE.Color(0x9c7559); // crisp warm chin-cast throat shadow matching image_2.png!
-      const colBot = new THREE.Color(0xdab696);    // warm lit lower neck
-      const tc = new THREE.Color();
-      for (let i = 0; i < np.count; i++) {
-        const ty = Math.max(0, Math.min(1, (np.getY(i) + 0.15) / 0.30));
-        const front = np.getZ(i) > -0.02 ? 1.0 : 0.40;
-        tc.copy(colBot).lerp(colShadow, Math.pow(ty, 0.78) * 0.96 * front + (1 - front) * 0.25);
-        nc.push(tc.r, tc.g, tc.b);
-      }
-      neckGeo.setAttribute('color', new THREE.Float32BufferAttribute(nc, 3));
-    }
-    const neck = new THREE.Mesh(neckGeo, neckSkinMat);
-    neck.scale.set(0.98, 1.0, 1.08);
-    neck.position.set(0, 0.095, -0.044);
-    neck.rotation.x = -0.10;
-    const neckInk = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.090, 0.30, 20, 1, true), inkMat);
-    neck.add(neckInk);
-    head.add(neck);
-
-    // 4-Quadrant contoured orthographic hair shells (exact Front, Side, Back drawings!)
-    this.buildLeviHairShells(head, extra);
-
-    // Shared helper: subtle anime ink outline shell on any body/armor/gear mesh
-    const bodyInk = (mesh, thickness = 0.011) => {
-      const og = mesh.geometry.clone();
-      og.computeVertexNormals();
-      const op = og.attributes.position, on = og.attributes.normal;
-      for (let i = 0; i < op.count; i++) {
-        op.setXYZ(
-          i,
-          op.getX(i) + on.getX(i) * thickness,
-          op.getY(i) + on.getY(i) * thickness,
-          op.getZ(i) + on.getZ(i) * thickness
-        );
-      }
-      mesh.add(new THREE.Mesh(og, inkMat));
+    extra.leviMats = {
+      head: headMat,
+      hair: hairMat,
+      suitScout: suitScoutMat,
+      scoutBelt: scoutBeltMat,
+      suitTorso: suitTorsoMat,
+      bodyBlack: bodyBlackMat,
+      thigh: thighMat,
+      boot: bootMat,
+      hand: handMat,
+      leather: leatherMat,
+      silver: silverMat,
+      cloak: cloakMat,
+      odm: odmMat,
+      sleeve: sleeveMat,
+      shoulder: clothBlackMat
     };
 
-    // 4. SLEEK ANIME TORSO (Athletic V-taper + high turtle-neck collar + REAL 3D S4 harness + matte-charcoal waist wrap)
-    const torsoPts = [
-      new THREE.Vector2(0.01, -0.04),
-      new THREE.Vector2(0.242, 0.02),
-      new THREE.Vector2(0.214, 0.18),   // trimmer canon waist
-      new THREE.Vector2(0.208, 0.32),   // slim athletic waist
-      new THREE.Vector2(0.268, 0.56),   // sculpted ribcage V-taper
-      new THREE.Vector2(0.312, 0.78),   // athletic chest/shoulders
-      new THREE.Vector2(0.180, 0.88),
-      new THREE.Vector2(0.095, 0.90)
-    ];
-    const torsoGeo = new THREE.LatheGeometry(torsoPts, 28);
-    torsoGeo.rotateY(Math.PI); // align canvas u=0.5 zipper cleanly to +Z front!
-    torsoGeo.scale(1.06, 1.0, 0.62);
-    const torsoMesh = new THREE.Mesh(torsoGeo, uniformMat);
-    torsoMesh.castShadow = true;
-    torsoMesh.receiveShadow = true;
-    bodyInk(torsoMesh, 0.011);
-    torso.add(torsoMesh);
-    extra.r6TorsoMesh = torsoMesh;
-
-    // High matte-black turtleneck collar with slim metallic silver center zipper line + ink rim
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.110, 0.130, 0.16, 22), clothBlackMat);
-    collar.position.set(0, 0.91, -0.005);
-    bodyInk(collar, 0.009);
-    torso.add(collar);
-    const collarZip = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.155, 0.016), silverMat);
-    collarZip.position.set(0, 0.91, 0.118);
-    torso.add(collarZip);
-
-    // REAL 3D S4 Tactical Chest Harness (matching download_(1).jpg, (2).jpg, (3).jpg, Attack_on_titan.jpg!)
-    const makeStrapTube = (pts, r = 0.018, mat = strapMat) => {
-      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
-      const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, r, 6, false), mat);
-      m.scale.set(1.0, 1.0, 0.58); // flatten smoothly like real leather webbing
-      bodyInk(m, 0.004);
-      torso.add(m);
-      return m;
+    const matLookup = {
+      LeviHead: headMat,
+      LeviInk: leviInkMat,
+      LeviHair: hairMat,
+      LeviSuitScout: suitScoutMat,
+      LeviScoutBelt: scoutBeltMat,
+      LeviSuitTorso: suitTorsoMat,
+      LeviBodyBlack: bodyBlackMat,
+      LeviThigh: thighMat,
+      LeviBoot: bootMat,
+      LeviHand: handMat,
+      LeviLeather: leatherMat,
+      LeviSilver: silverMat,
+      LeviCloak: cloakMat,
+      LeviODM: odmMat
     };
-    const makeRing = (type, x, y, z, scale = 1, rotZ = 0) => {
-      const g = new THREE.Group();
-      g.position.set(x, y, z);
-      g.rotation.z = rotZ;
-      g.scale.setScalar(scale);
-      if (type === 'tri') {
-        const tri = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.006, 6, 3), silverMat);
-        tri.rotation.z = -Math.PI * 0.5; // point downward △
-        g.add(tri);
-      } else if (type === 'diamond') {
-        const dia = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0065, 6, 4), silverMat);
-        g.add(dia);
-      } else {
-        const sq = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.046, 0.012), silverMat);
-        const sqIn = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.026, 0.016), clothBlackMat);
-        sq.add(sqIn);
-        g.add(sq);
-      }
-      torso.add(g);
-    };
-    // Note: strap scale.z = 0.58 multiplies z coords by 0.58, so pass worldZ / 0.58!
-    const sz = (z) => z / 0.58;
-    // Horizontal leather chest strap bridging left & right triangular D-rings across upper pecs
-    makeStrapTube([
-      [-0.178, 0.685, sz(0.165)],
-      [-0.085, 0.682, sz(0.184)],
-      [0.0, 0.680, sz(0.190)],
-      [0.085, 0.682, sz(0.184)],
-      [0.178, 0.685, sz(0.165)]
-    ], 0.020);
-    [-1, 1].forEach((side) => {
-      // Triangular D-ring at pec junction
-      makeRing('tri', side * 0.178, 0.678, 0.174, 1.0, side * 0.08);
-      // Side rib strap sweeping diagonally under arm snug against torso
-      makeStrapTube([
-        [side * 0.176, 0.678, sz(0.165)],
-        [side * 0.252, 0.585, sz(0.102)],
-        [side * 0.246, 0.440, sz(0.004)],
-        [side * 0.195, 0.310, sz(-0.118)]
-      ], 0.017);
-      // Diagonal lower-abdominal strap converging onto the center diamond ring!
-      makeStrapTube([
-        [side * 0.228, 0.425, sz(0.080)],
-        [side * 0.135, 0.345, sz(0.128)],
-        [side * 0.030, 0.292, sz(0.146)]
-      ], 0.015);
-      // Vertical shoulder-to-chest buckle strap peeking cleanly below cloak collar
-      makeStrapTube([
-        [side * 0.165, 0.855, sz(0.128)],
-        [side * 0.175, 0.770, sz(0.168)],
-        [side * 0.178, 0.692, sz(0.166)]
-      ], 0.020);
-      makeRing('rect', side * 0.174, 0.768, 0.174, 0.92, side * -0.05);
-    });
-    // Center lower-ab diamond metallic ring (iconic canon S4 detail!)
-    makeRing('diamond', 0, 0.290, 0.162, 1.0, 0);
 
-    // Waist Leather Belt (dark espresso/charcoal) + crisp brushed silver rectangular buckle & keeper loops
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.248, 0.256, 0.078, 24), strapMat);
-    belt.scale.set(1.08, 1.0, 0.66);
-    belt.position.set(0, 0.185, 0);
-    bodyInk(belt, 0.009);
-    torso.add(belt);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.084, 0.028), silverMat);
-    buckle.position.set(0, 0.185, 0.174);
-    bodyInk(buckle, 0.006);
-    torso.add(buckle);
-    const buckleIn = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.050, 0.034), strapMat);
-    buckleIn.position.set(0, 0.185, 0.175);
-    torso.add(buckleIn);
-    [-1, 1].forEach((side) => {
-      const loop = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.086, 0.028), silverMat);
-      loop.position.set(side * 0.125, 0.185, 0.156);
-      loop.rotation.y = side * 0.42;
-      torso.add(loop);
-    });
-
-    // Sleek Sculpted MATTE-CHARCOAL Crossed Waist Cloth Wrap (replaces chunky solid brown cardboard slabs!)
-    const buildWaistWrap = (uSeg, vSeg, evalFn) => {
-      const pos = new Float32Array((uSeg + 1) * (vSeg + 1) * 3);
-      const idx = [];
-      const p = { x: 0, y: 0, z: 0 };
-      for (let j = 0; j <= vSeg; j++) {
-        const v = j / vSeg;
-        for (let i = 0; i <= uSeg; i++) {
-          evalFn(i / uSeg, v, p);
-          const k = (j * (uSeg + 1) + i) * 3;
-          pos[k] = p.x; pos[k + 1] = p.y; pos[k + 2] = p.z;
+    const bindLeviPart = (obj, opts = {}) => {
+      if (!obj) return;
+      obj.traverse((ch) => {
+        if (!ch.isMesh) return;
+        const mapOne = (m) => (m && m.name && matLookup[m.name]) ? matLookup[m.name] : m;
+        if (Array.isArray(ch.material)) {
+          ch.material = ch.material.map(mapOne);
+          ch.castShadow = true;
+          ch.receiveShadow = true;
+        } else if (ch.material) {
+          const nm = ch.material.name || '';
+          ch.material = mapOne(ch.material);
+          if (nm === 'LeviInk') {
+            ch.castShadow = false;
+            ch.receiveShadow = false;
+            ch.userData.isInkOutline = true;
+          } else {
+            ch.castShadow = true;
+            ch.receiveShadow = true;
+          }
+          if (nm === 'LeviHead' && opts.isHead) {
+            extra.r6HeadMesh = ch;
+            extra.faceDecalMesh = ch;
+          }
+          if (nm === 'LeviHair') extra.hairMeshes.push(ch);
+          if (nm === 'LeviSuitTorso') extra.r6TorsoMesh = ch;
         }
-      }
-      for (let j = 0; j < vSeg; j++) {
-        for (let i = 0; i < uSeg; i++) {
-          const a = j * (uSeg + 1) + i, b = a + 1, c = a + (uSeg + 1), d = c + 1;
-          idx.push(a, b, d, a, d, c);
-        }
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setIndex(idx);
-      g.computeVertexNormals();
-      const m = new THREE.Mesh(g, waistWrapMat);
-      m.castShadow = true;
-      bodyInk(m, 0.008);
-      torso.add(m);
-    };
-    // Back/hip fitted wrap curving smoothly around pelvis
-    buildWaistWrap(22, 5, (u, v, out) => {
-      const ang = (u - 0.5) * Math.PI * 1.48; // wraps around back (-Z) & both hips
-      const rx = 0.278 + v * 0.032 + Math.sin(u * Math.PI * 4) * 0.006 * v;
-      const rz = 0.172 + v * 0.022 + Math.cos(u * Math.PI * 5) * 0.005 * v;
-      out.x = Math.sin(ang) * rx;
-      out.z = -Math.cos(ang) * rz;
-      out.y = 0.155 - v * 0.225;
-    });
-    // Asymmetrical crossed front-hip cloth sashes (canonical S4 black X-wrap matching download_(1) & Attack_on_titan.jpg!)
-    [-1, 1].forEach((side) => {
-      buildWaistWrap(12, 4, (u, v, out) => {
-        const ang = side * (1.58 - u * 1.62); // sweeps from outer hip diagonally down across front thigh
-        const rx = 0.280 + v * 0.026 + (side > 0 ? 0.012 : 0.0); // slight layer separation!
-        const rz = 0.174 + v * 0.020 + (side > 0 ? 0.012 : 0.0);
-        const yTop = 0.145 - u * 0.075;
-        out.x = Math.sin(ang) * rx;
-        out.z = Math.cos(ang) * rz;
-        out.y = yTop - v * (0.145 - u * 0.025) + Math.sin(u * Math.PI * 2.5) * 0.006;
       });
-    });
-
-    // 5. SCOUT REGIMENT OLIVE-GREEN CLOAK — SINGLE CONTINUOUS 360°+ GARMENT (ZERO SPLIT SEAM!) + FOLDED HOOD + ANIME INK
-    const cloakGroup = new THREE.Group();
-    torso.add(cloakGroup);
-    extra.leviCloakGroup = cloakGroup;
-    const capeInkMat = new THREE.MeshBasicMaterial({ color: 0x161411, side: THREE.DoubleSide });
-    const addInkShell = (mesh, thickness = 0.013) => {
-      const og = mesh.geometry.clone();
-      og.computeVertexNormals();
-      const op = og.attributes.position, on = og.attributes.normal;
-      for (let i = 0; i < op.count; i++) {
-        op.setXYZ(
-          i,
-          op.getX(i) + on.getX(i) * thickness,
-          op.getY(i) + on.getY(i) * thickness,
-          op.getZ(i) + on.getZ(i) * thickness
-        );
-      }
-      const om = new THREE.Mesh(og, inkMat);
-      mesh.add(om);
-      return om;
     };
 
-    // Unified AoT olive-sage cel-shaded palette matching image_2.png
-    const colTop = new THREE.Color(0x4b634a);
-    const colMid = new THREE.Color(0x3b503a);
-    const colFold = new THREE.Color(0x233122);
-    const tmpC = new THREE.Color();
-
-    // Continuous 360°+ parametric cloak angle:
-    //   s=0.0  -> theta = -PI - 0.16 (front UNDER-layer tucked slightly right of zipper, +X)
-    //   s=0.25 -> theta = -PI/2      (viewer-LEFT shoulder, -X)
-    //   s=0.50 -> theta = 0          (back spine, -Z, Wings of Freedom!)
-    //   s=0.75 -> theta = +PI/2      (viewer-RIGHT shoulder, +X)
-    //   s=1.0  -> theta = +PI + 0.21 (front OVER-layer crossing OVER under-layer to button at -X!)
-    const thetaMin = -Math.PI - 0.16;
-    const thetaMax = Math.PI + 0.21;
-    const uSegs = 56, vSegs = 18;
-    const capeVertCount = (uSegs + 1) * (vSegs + 1);
-
-    const evalCapeAngle = (theta, v, elapsed, billow, amp, freq, latAmp, out) => {
-      // f = 0 at back spine (-Z), 0.5 at sides (±X), 1.0 at front center (+Z)
-      const f = (1 - Math.cos(theta)) * 0.5;
-      const backMask = Math.pow(Math.max(0, 1 - f), 1.30); // 1 full back, 0 pinned tight at front collar/button
-      const absSin = Math.abs(Math.sin(theta));
-      const shMask = Math.pow(absSin, 1.25); // peaks smoothly over both shoulders (±PI/2)
-
-      // Smooth unbroken hem silhouette (exact image_2.png swoop with broad back corners!):
-      //   front button (f=1): yBot = 0.805 (clean inverted-V opening!)
-      //   mid-side     (f=0.5): yBot = 0.22 (sweeps diagonally past elbow!)
-      //   back spine   (f=0): yBot = -0.14 (broad flowing Scout cape!)
-      const yBot = -0.14 + Math.pow(f, 1.38) * 0.945;
-
-      // Neck seam hugs turtleneck (r=0.145), flaring cleanly OVER black deltoid spheres (±0.444, y=0.945, z=±0.10)
-      const rxTop = 0.158 + shMask * 0.078;
-      const rzTop = 0.148 + shMask * 0.028;
-      const rxMid = 0.376 + shMask * 0.146;
-      const rzMid = 0.224 + (1 - f) * 0.030;
-      const rxBot = 0.445 + shMask * 0.130 + (1 - f) * 0.235;
-      const rzBot = 0.242 + (1 - f) * 0.115;
-
-      const rx = v < 0.38
-        ? rxTop + (rxMid - rxTop) * Math.sin((v / 0.38) * Math.PI * 0.5)
-        : rxMid + (rxBot - rxMid) * ((v - 0.38) / 0.62);
-      const rz = v < 0.38
-        ? rzTop + (rzMid - rzTop) * Math.sin((v / 0.38) * Math.PI * 0.5)
-        : rzMid + (rzBot - rzMid) * ((v - 0.38) / 0.62);
-
-      // Dip front collar slightly to reveal black turtleneck + white zipper while clearing deltoid caps 100%!
-      const frontDrop = Math.pow(Math.max(0, f - 0.55) / 0.45, 1.3) * 0.034;
-      const yTop = 0.942 - frontDrop + shMask * 0.030;
-      // Smooth shoulder dome strictly above black deltoids from every angle (front, side, 3/4 back!)
-      const shArch = Math.pow(Math.sin(Math.pow(v, 0.70) * Math.PI), 0.90) * (0.095 * shMask);
-
-      // Overlap separation strictly in the front crossing zone so OVER-layer sits crisply above UNDER-layer!
-      let rBias = 0;
-      if (theta < -Math.PI + 0.36) {
-        const tu = Math.min(1, (-Math.PI + 0.36 - theta) / 0.52);
-        rBias -= 0.048 * tu; // tucked inward cleanly underneath!
-      } else if (theta > Math.PI - 0.52) {
-        const to = Math.min(1, (theta - (Math.PI - 0.52)) / 0.73);
-        rBias += 0.078 * to; // lifted outward crisply on top!
-      }
-
-      // Sculpted vertical cloth pleats (subtle on front/shoulders, richer down back cape!)
-      const pleat = Math.sin(theta * 4.5) * (0.012 + 0.038 * v * v) * (0.35 + 0.65 * backMask);
-      // Dynamic traveling cloth ripple waves (pinned rock-solid at collar & button, billows wildly at back!)
-      const w = Math.pow(v, 1.28) * (0.14 + 0.86 * backMask);
-      const wave1 = Math.sin(v * 5.6 - elapsed * freq + theta * 1.6) * amp * w;
-      const wave2 = Math.cos(v * 8.4 - elapsed * (freq * 1.35) - theta * 2.2) * (amp * 0.38) * w;
-      const edgeFlutter = Math.sin(elapsed * (freq * 0.88) + v * 3.6 + theta * 2.4) * latAmp * absSin * w;
-      const hemCurve = -Math.pow(absSin, 1.8) * 0.032 * v * backMask;
-
-      // Sweep rear cape cleanly behind torso (-0.189) AND ODM turbine (-0.32)!
-      const backPush = Math.pow(Math.max(0, 1 - f), 1.05) * (0.068 + 0.085 * v * v + billow * Math.pow(v, 1.22));
-      const rScale = 1 + rBias;
-      const radX = rx * rScale + pleat * 0.65;
-      const radZ = rz * rScale + pleat * 0.90;
-
-      out.x = Math.sin(theta) * radX + edgeFlutter;
-      out.z = -Math.cos(theta) * radZ - backPush + (wave1 + wave2) * (-Math.cos(theta) * 0.75 - 0.25 * backMask);
-      out.y = yTop + (yBot - yTop) * Math.pow(v, 0.96) + shArch + hemCurve + (billow * 0.26 * w) + (wave1 * 0.18);
+    const addProcInk = (mesh, sx = 1.07, sy = 1.01, sz = 1.07) => {
+      const ink = new THREE.Mesh(mesh.geometry, leviInkMat);
+      ink.scale.set(sx, sy, sz);
+      ink.castShadow = false;
+      ink.receiveShadow = false;
+      ink.userData.isInkOutline = true;
+      mesh.add(ink);
     };
 
-    const evalCapeSV = (s, v, elapsed, billow, amp, freq, latAmp, out) => {
-      // Diagonal leading edge on OVER-layer (s=1) sweeps from right neck collar (theta=PI-0.06) down-left to button (theta=PI+0.21)!
-      const thetaBot = thetaMin + s * (thetaMax - thetaMin);
-      const overEdgeT = Math.max(0, (s - 0.82) / 0.18);
-      const theta = thetaBot - overEdgeT * 0.26 * (1 - v);
-      evalCapeAngle(theta, v, elapsed, billow, amp, freq, latAmp, out);
-    };
-
-    const capeBaseMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.86,
-      metalness: 0.02,
-      side: THREE.FrontSide
-    });
-    const capeBackMat = new THREE.MeshStandardMaterial({
-      color: 0x202d20,
-      roughness: 0.94,
-      metalness: 0.02,
-      side: THREE.BackSide
-    });
-
-    const outerPos = new Float32Array(capeVertCount * 3);
-    const outerCol = new Float32Array(capeVertCount * 3);
-    const outerUv = new Float32Array(capeVertCount * 2);
-    const innerPos = new Float32Array(capeVertCount * 3);
-    const capeOutlinePos = new Float32Array(capeVertCount * 3);
-    const capeIdx = [];
-
-    for (let j = 0; j <= vSegs; j++) {
-      const v = j / vSegs;
-      for (let i = 0; i <= uSegs; i++) {
-        const s = i / uSegs;
-        const theta = thetaMin + s * (thetaMax - thetaMin);
-        const idx = j * (uSegs + 1) + i;
-        outerUv[idx * 2] = s;
-        outerUv[idx * 2 + 1] = 1 - v;
-        // Subtle cel-shaded fold creases + cast shadow under the front OVER-layer!
-        const foldShade = Math.max(0, -Math.sin(theta * 4.5)) * (0.22 + 0.36 * v);
-        const underShadow = theta < -Math.PI + 0.30 ? 0.34 : 0;
-        tmpC.copy(colTop).lerp(colMid, Math.pow(v, 0.85)).lerp(colFold, Math.min(0.85, foldShade + underShadow));
-        outerCol[idx * 3] = tmpC.r;
-        outerCol[idx * 3 + 1] = tmpC.g;
-        outerCol[idx * 3 + 2] = tmpC.b;
-      }
-    }
-    for (let j = 0; j < vSegs; j++) {
-      for (let i = 0; i < uSegs; i++) {
-        const a = j * (uSegs + 1) + i;
-        const b = a + 1;
-        const c = a + (uSegs + 1);
-        const d = c + 1;
-        capeIdx.push(a, b, d, a, d, c);
-      }
-    }
-    const outerGeo = new THREE.BufferGeometry();
-    outerGeo.setAttribute('position', new THREE.BufferAttribute(outerPos, 3));
-    outerGeo.setAttribute('color', new THREE.BufferAttribute(outerCol, 3));
-    outerGeo.setAttribute('uv', new THREE.BufferAttribute(outerUv, 2));
-    outerGeo.setIndex(capeIdx);
-    const outerCape = new THREE.Mesh(outerGeo, capeBaseMat);
-    outerCape.castShadow = true;
-    outerCape.receiveShadow = true;
-    cloakGroup.add(outerCape);
-
-    const innerGeo = new THREE.BufferGeometry();
-    innerGeo.setAttribute('position', new THREE.BufferAttribute(innerPos, 3));
-    innerGeo.setIndex(capeIdx);
-    const innerCape = new THREE.Mesh(innerGeo, capeBackMat);
-    cloakGroup.add(innerCape);
-
-    // Subtle dark anime back-face ink expansion shell along the entire unified cloak
-    const capeOutlineGeo = new THREE.BufferGeometry();
-    capeOutlineGeo.setAttribute('position', new THREE.BufferAttribute(capeOutlinePos, 3));
-    capeOutlineGeo.setIndex(capeIdx);
-    const capeOutlineMesh = new THREE.Mesh(capeOutlineGeo, inkMat);
-    cloakGroup.add(capeOutlineMesh);
-
-    // Continuous crisp anime ink border along the ENTIRE lower hem (v=1) + front OVER diagonal overlap edge (s=1)!
-    const rimPairs = [];
-    for (let i = 0; i <= uSegs; i++) rimPairs.push([vSegs, i, 0, -1]);     // sweeping lower hem
-    for (let j = vSegs - 1; j >= 0; j--) rimPairs.push([j, uSegs, -1, 0]); // front OVER diagonal seam!
-    const rimVerts = new Float32Array(rimPairs.length * 2 * 3);
-    const rimIdx = [];
-    for (let k = 0; k < rimPairs.length - 1; k++) {
-      // Split strip cleanly at seam-turn corner? No, continuous corner looks super sharp!
-      const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
-      rimIdx.push(a, b, d, a, d, c);
-    }
-    const rimGeo = new THREE.BufferGeometry();
-    rimGeo.setAttribute('position', new THREE.BufferAttribute(rimVerts, 3));
-    rimGeo.setIndex(rimIdx);
-    const rimMesh = new THREE.Mesh(rimGeo, capeInkMat);
-    cloakGroup.add(rimMesh);
-
-    // Conforming Wings of Freedom crest locked seamlessly onto the back spine of the unified cloth!
-    const wU = 8, wV = 8;
-    const wingsPos = new Float32Array((wU + 1) * (wV + 1) * 3);
-    const wingsUv = new Float32Array((wU + 1) * (wV + 1) * 2);
-    const wingsIdx = [];
-    for (let j = 0; j <= wV; j++) {
-      for (let i = 0; i <= wU; i++) {
-        const idx = j * (wU + 1) + i;
-        // Looking from behind (-Z -> +Z), +X is viewer's LEFT, -X is viewer's RIGHT -> flip U so blue wing stays LEFT!
-        wingsUv[idx * 2] = 1 - i / wU;
-        wingsUv[idx * 2 + 1] = 1 - j / wV;
-      }
-    }
-    for (let j = 0; j < wV; j++) {
-      for (let i = 0; i < wU; i++) {
-        const a = j * (wU + 1) + i, b = a + 1, c = a + (wU + 1), d = c + 1;
-        wingsIdx.push(a, b, d, a, d, c);
-      }
-    }
-    const wingsGeo = new THREE.BufferGeometry();
-    wingsGeo.setAttribute('position', new THREE.BufferAttribute(wingsPos, 3));
-    wingsGeo.setAttribute('uv', new THREE.BufferAttribute(wingsUv, 2));
-    wingsGeo.setIndex(wingsIdx);
-    const wingsMat = new THREE.MeshBasicMaterial({
-      map: this.leviWingsTex || null,
-      transparent: true,
-      alphaTest: 0.06,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-      side: THREE.FrontSide
-    });
-    const wingsMesh = new THREE.Mesh(wingsGeo, wingsMat);
-    wingsMesh.visible = !!this.leviWingsTex;
-    cloakGroup.add(wingsMesh);
-    extra.leviWingsMesh = wingsMesh;
-    extra.leviCloakPivot = null;
-    extra.leviCapeLeft = null;
-    extra.leviCapeRight = null;
-
-    // Sculpted folded scarf-collar framing the base of the black turtleneck (V-notch under chin!)
-    const collarRollGeo = new THREE.TorusGeometry(0.178, 0.036, 12, 28, Math.PI * 1.66);
-    {
-      const cp = collarRollGeo.attributes.position;
-      for (let i = 0; i < cp.count; i++) {
-        cp.setXYZ(i, cp.getX(i) * 1.08, cp.getY(i) * 0.94, cp.getZ(i));
-      }
-      collarRollGeo.computeVertexNormals();
-    }
-    const collarRoll = new THREE.Mesh(collarRollGeo, capeMat);
-    collarRoll.rotation.set(Math.PI * 0.5 + 0.16, 0, Math.PI * 0.67);
-    collarRoll.position.set(0, 0.905, -0.012);
-    collarRoll.castShadow = true;
-    addInkShell(collarRoll, 0.012);
-    cloakGroup.add(collarRoll);
-
-    // Folded anime teardrop resting hood draping smoothly down the upper back (matching image_2.png — NOT a donut!)
-    const hoodGeo = (() => {
-      const hU = 18, hV = 12;
-      const pos = new Float32Array((hU + 1) * (hV + 1) * 3);
-      const col = new Float32Array((hU + 1) * (hV + 1) * 3);
-      const idx = [];
-      for (let j = 0; j <= hV; j++) {
-        const v = j / hV; // 0 = neck seam, 1 = soft rounded hood tip resting flush above crest
-        const width = 0.255 * Math.sin(Math.pow(v, 0.58) * Math.PI * 0.85 + 0.30);
-        const y = 0.948 - v * 0.228 + Math.sin(v * Math.PI) * 0.026;
-        const zBack = -0.118 - Math.sin(Math.pow(v, 0.72) * Math.PI) * 0.115 - v * 0.112;
-        for (let i = 0; i <= hU; i++) {
-          const uNorm = (i / hU) * 2 - 1;
-          const arch = Math.sqrt(Math.max(0.02, 1 - uNorm * uNorm));
-          const x = uNorm * width;
-          const z = zBack - arch * 0.036 * (1 - v * 0.35);
-          const py = y + arch * 0.022 * Math.sin(v * Math.PI);
-          const k3 = (j * (hU + 1) + i) * 3;
-          pos[k3] = x;
-          pos[k3 + 1] = py;
-          pos[k3 + 2] = z;
-          const shade = v * 0.42 + (1 - arch) * 0.25;
-          tmpC.copy(colTop).lerp(colMid, Math.min(1, shade)).lerp(colFold, v > 0.72 ? (v - 0.72) * 1.4 : 0);
-          col[k3] = tmpC.r;
-          col[k3 + 1] = tmpC.g;
-          col[k3 + 2] = tmpC.b;
-        }
-      }
-      for (let j = 0; j < hV; j++) {
-        for (let i = 0; i < hU; i++) {
-          const a = j * (hU + 1) + i, b = a + 1, c = a + (hU + 1), d = c + 1;
-          idx.push(a, c, d, a, d, b);
-        }
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      g.setIndex(idx);
-      g.computeVertexNormals();
-      return g;
-    })();
-    const foldedHood = new THREE.Mesh(hoodGeo, new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.02,
-      side: THREE.DoubleSide
-    }));
-    foldedHood.castShadow = true;
-    addInkShell(foldedHood, 0.013);
-    cloakGroup.add(foldedHood);
-
-    // Single off-center bright silver button pinning the OVER-layer onto the UNDER-layer!
-    const claspMat = new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.34, metalness: 0.42 });
-    const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.018, 16), claspMat);
-    clasp.rotation.set(Math.PI * 0.5 - 0.36, 0, 0.10);
-    const claspInk = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 16), inkMat);
-    clasp.add(claspInk);
-    {
-      const bPt = { x: 0, y: 0, z: 0 };
-      evalCapeSV(0.985, 0.68, 0, 0.14, 0.028, 2.6, 0.012, bPt);
-      clasp.position.set(bPt.x - 0.002, bPt.y + 0.005, bPt.z + 0.018);
-    }
-    cloakGroup.add(clasp);
-
-    // Live per-frame unified cloth updater (uses true vertex normals around ALL 360°!)
-    const tmpPt = { x: 0, y: 0, z: 0 };
-    const updateCapeCloth = (elapsed, billow, amp, freq, latAmp) => {
-      for (let j = 0; j <= vSegs; j++) {
-        const v = j / vSegs;
-        for (let i = 0; i <= uSegs; i++) {
-          const s = i / uSegs;
-          evalCapeSV(s, v, elapsed, billow, amp, freq, latAmp, tmpPt);
-          const k3 = (j * (uSegs + 1) + i) * 3;
-          outerPos[k3] = tmpPt.x;
-          outerPos[k3 + 1] = tmpPt.y;
-          outerPos[k3 + 2] = tmpPt.z;
-        }
-      }
-      outerGeo.attributes.position.needsUpdate = true;
-      outerGeo.computeVertexNormals();
-      const norm = outerGeo.attributes.normal;
-
-      for (let i = 0; i < capeVertCount; i++) {
-        const k3 = i * 3;
-        const nx = norm.getX(i), ny = norm.getY(i), nz = norm.getZ(i);
-        // Inner dark lining cleanly offset inward along true surface normal (zero z-fighting anywhere!)
-        innerPos[k3] = outerPos[k3] - nx * 0.011;
-        innerPos[k3 + 1] = outerPos[k3 + 1] - ny * 0.011;
-        innerPos[k3 + 2] = outerPos[k3 + 2] - nz * 0.011;
-        // Subtle outer BackSide ink shell
-        capeOutlinePos[k3] = outerPos[k3] + nx * 0.011;
-        capeOutlinePos[k3 + 1] = outerPos[k3 + 1] + ny * 0.008;
-        capeOutlinePos[k3 + 2] = outerPos[k3 + 2] + nz * 0.011;
-      }
-      innerGeo.attributes.position.needsUpdate = true;
-      capeOutlineGeo.attributes.position.needsUpdate = true;
-      innerGeo.computeVertexNormals();
-
-      // Update continuous anime ink rim along full lower hem + front OVER diagonal seam!
-      const rimThick = 0.016;
-      for (let k = 0; k < rimPairs.length; k++) {
-        const [rj, ri, tU, tY] = rimPairs[k];
-        const vi = rj * (uSegs + 1) + ri;
-        const k3 = vi * 3;
-        const px = outerPos[k3], py = outerPos[k3 + 1], pz = outerPos[k3 + 2];
-        const nx = norm.getX(vi), ny = norm.getY(vi), nz = norm.getZ(vi);
-        const rk = k * 6;
-        rimVerts[rk] = px + nx * 0.003;
-        rimVerts[rk + 1] = py + ny * 0.003;
-        rimVerts[rk + 2] = pz + nz * 0.003;
-        // Extend rim cleanly downward for hem, and sideways/inward along overlap diagonal!
-        rimVerts[rk + 3] = px + nx * 0.005 + (tU ? -0.014 : 0);
-        rimVerts[rk + 4] = py + ny * 0.005 + (tY ? -rimThick : -0.004);
-        rimVerts[rk + 5] = pz + nz * 0.005 + (tU ? 0.004 : 0);
-      }
-      rimGeo.attributes.position.needsUpdate = true;
-
-      // Update Wings of Freedom crest locked seamlessly onto the back spine of the unified cloth!
-      for (let j = 0; j <= wV; j++) {
-        const v = 0.23 + (j / wV) * 0.44;
-        for (let i = 0; i <= wU; i++) {
-          const theta = -0.44 + (i / wU) * 0.88;
-          evalCapeAngle(theta, v, elapsed, billow, amp, freq, latAmp, tmpPt);
-          const wk = (j * (wU + 1) + i) * 3;
-          wingsPos[wk] = tmpPt.x + Math.sin(theta) * 0.009;
-          wingsPos[wk + 1] = tmpPt.y;
-          wingsPos[wk + 2] = tmpPt.z - Math.cos(theta) * 0.011;
-        }
-      }
-      wingsGeo.attributes.position.needsUpdate = true;
-    };
-    updateCapeCloth(0, 0.14, 0.028, 2.6, 0.012);
-    extra.updateLeviCapeCloth = updateCapeCloth;
-    extra.leviCapeState = { billow: 0.14, amp: 0.028, freq: 2.6, latAmp: 0.012 };
-
-
-    // 6. FULL 3D ODM GEAR (Dual Hip Scabbards, Gas Cylinders, Anchor Pods, Back Wire Turbine & Anime Ink Outlines)
-    [-1, 1].forEach((side) => {
-      const odmHip = new THREE.Group();
-      odmHip.position.set(side * 0.318, 0.02, -0.03);
-      odmHip.rotation.x = 0.34;
-      odmHip.rotation.z = side * -0.10;
-      torso.add(odmHip);
-
-      // Ribbed rectangular blade housing box with crisp anime ink outline
-      const scab = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.78, 0.220), scabbardMat);
-      scab.position.y = -0.38;
-      scab.castShadow = true;
-      bodyInk(scab, 0.008);
-      odmHip.add(scab);
-
-      // Steel gas canister cylinder mounted cleanly on outer top face
-      const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.051, 0.62, 16), gasMat);
-      gas.position.set(side * 0.048, -0.32, 0.05);
-      bodyInk(gas, 0.006);
-      odmHip.add(gas);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.061, 0.061, 0.052, 16), silverMat);
-      cap.position.set(side * 0.048, 0.0, 0.05);
-      bodyInk(cap, 0.005);
-      odmHip.add(cap);
-
-      // Rear lower muzzle nozzles
-      [-0.06, 0.0, 0.06].forEach((nz) => {
-        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.11, 8), silverMat);
-        tip.position.set(0, -0.81, nz);
-        odmHip.add(tip);
-      });
-
-      // Sleek hip grapple anchor launcher pod on belt
-      const anchor = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.132, 0.102), silverMat);
-      anchor.position.set(side * 0.305, 0.19, 0.02);
-      bodyInk(anchor, 0.006);
-      torso.add(anchor);
-
-      // Curved steel cable connecting anchor pod to rear turbine spool
-      const cableCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.305, 0.18, 0.0),
-        new THREE.Vector3(side * 0.335, 0.06, -0.14),
-        new THREE.Vector3(side * 0.14, 0.12, -0.25)
-      ]);
-      const cable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 10, 0.012, 6, false), bootMat);
-      torso.add(cable);
-    });
-
-    // Rear Lower-Back Wire Spool Turbine Unit (with crisp anime ink!)
-    const turbine = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.155, 20), silverMat);
-    turbine.rotation.x = Math.PI * 0.5;
-    turbine.position.set(0, 0.15, -0.24);
-    bodyInk(turbine, 0.008);
-    torso.add(turbine);
-    const turbHub = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.185, 16), bootMat);
-    turbHub.rotation.x = Math.PI * 0.5;
-    turbHub.position.set(0, 0.15, -0.24);
-    torso.add(turbHub);
-
-    // 7. ARTICULATED ANIME ARMS (matte folded sleeves + brushed steel bands + pale anime skin hands!)
+    // 3. ARTICULATED ARMS (Form 0 Tan Survey Corps Jacket Sleeves <-> Form 1 S4 Black Compression + 3 Silver Bands!) + SCULPTED 5-FINGER HANDS + SEGMENTED BLADES + GRAPPLE CABLES
+    const armHandPivots = {};
+    extra.leviS4ArmBands = [];
+    extra.leviScoutCuffs = [];
     const buildArm = (armGroup, side) => {
-      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.102, 16, 14), clothBlackMat);
-      deltoid.scale.set(0.95, 0.96, 0.90);
-      deltoid.position.set(side * -0.024, -0.04, 0);
+      // Rounded deltoid shoulder cap tucked cleanly into athletic V-taper torso
+      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), clothBlackMat);
+      deltoid.scale.set(0.95, 1.02, 0.92);
+      deltoid.position.set(side * -0.025, -0.02, 0);
       deltoid.castShadow = true;
+      addProcInk(deltoid, 1.04, 1.04, 1.04);
       armGroup.add(deltoid);
 
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.078, 0.48, 18), sleeveMat);
-      upper.position.y = -0.26;
+      // Anatomically sculpted tight upper-arm sleeve (bicep/tricep taper)
+      const upperPts = [
+        new THREE.Vector2(0.070, -0.405),
+        new THREE.Vector2(0.075, -0.340),
+        new THREE.Vector2(0.086, -0.220),
+        new THREE.Vector2(0.095, -0.100),
+        new THREE.Vector2(0.092, -0.020),
+        new THREE.Vector2(0.068,  0.020)
+      ];
+      const upperGeo = new THREE.LatheGeometry(upperPts, 20);
+      const upper = new THREE.Mesh(upperGeo, sleeveMat);
       upper.castShadow = true;
-      bodyInk(upper, 0.008);
+      upper.receiveShadow = true;
+      addProcInk(upper, 1.045, 1.005, 1.045);
       armGroup.add(upper);
 
-      // Sleek brushed metallic upper-arm tactical band (with thin dark ink border!)
-      const uBand = new THREE.Mesh(new THREE.CylinderGeometry(0.090, 0.087, 0.036, 18), silverMat);
-      uBand.position.y = -0.34;
-      bodyInk(uBand, 0.004);
+      // Form 1 ONLY: Crisp 3D brushed-silver upper-bicep tactical band
+      const uBand = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.088, 0.036, 20), silverMat);
+      uBand.position.y = -0.245;
+      uBand.visible = false;
+      addProcInk(uBand, 1.04, 1.12, 1.04);
       armGroup.add(uBand);
+      extra.leviS4ArmBands.push(uBand);
 
       // Elbow joint hinge (negative rotation.x bends forearm forward!)
       const elbowPivot = new THREE.Group();
-      elbowPivot.position.set(0, -0.49, 0);
+      elbowPivot.position.set(0, -0.40, 0);
       elbowPivot.rotation.x = side < 0 ? -0.28 : -0.34;
       armGroup.add(elbowPivot);
 
-      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.077, 16, 14), clothBlackMat);
+      const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.073, 16, 14), clothBlackMat);
       elbowCap.castShadow = true;
-      bodyInk(elbowCap, 0.007);
       elbowPivot.add(elbowCap);
 
-      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.055, 0.45, 18), sleeveMat);
-      fore.position.y = -0.22;
+      // Anatomically sculpted forearm sleeve tapering cleanly into wrist
+      const forePts = [
+        new THREE.Vector2(0.052, -0.390),
+        new THREE.Vector2(0.058, -0.300),
+        new THREE.Vector2(0.072, -0.150),
+        new THREE.Vector2(0.075, -0.060),
+        new THREE.Vector2(0.068,  0.000)
+      ];
+      const foreGeo = new THREE.LatheGeometry(forePts, 20);
+      const fore = new THREE.Mesh(foreGeo, sleeveMat);
       fore.castShadow = true;
-      bodyInk(fore, 0.007);
+      fore.receiveShadow = true;
+      addProcInk(fore, 1.05, 1.005, 1.05);
       elbowPivot.add(fore);
 
-      // Sleek forearm & wrist brushed metallic bands
-      const fBand = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.070, 0.032, 18), silverMat);
-      fBand.position.y = -0.11;
-      bodyInk(fBand, 0.004);
+      // Form 0 ONLY: Survey Corps Jacket buttoned wrist cuff
+      const sCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.059, 0.048, 20), scoutCuffMat);
+      sCuff.position.y = -0.355;
+      addProcInk(sCuff, 1.05, 1.10, 1.05);
+      elbowPivot.add(sCuff);
+      extra.leviScoutCuffs.push(sCuff);
+
+      // Form 1 ONLY: Crisp 3D brushed-silver forearm band & wrist cuff band
+      const fBand = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.073, 0.034, 20), silverMat);
+      fBand.position.y = -0.105;
+      fBand.visible = false;
+      addProcInk(fBand, 1.05, 1.12, 1.05);
       elbowPivot.add(fBand);
-      const wBand = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.057, 0.030, 18), silverMat);
-      wBand.position.y = -0.40;
-      bodyInk(wBand, 0.004);
+      const wBand = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.055, 0.034, 20), silverMat);
+      wBand.position.y = -0.355;
+      wBand.visible = false;
+      addProcInk(wBand, 1.05, 1.12, 1.05);
       elbowPivot.add(wBand);
+      extra.leviS4ArmBands.push(fBand, wBand);
 
-      // Bare pale anime skin hand matching canon S4 references (download_(1)-(4), Attack_on_titan.jpg!)
-      const handGrp = new THREE.Group();
-      handGrp.position.set(0, -0.49, 0.008);
-      elbowPivot.add(handGrp);
-      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.054, 14, 12), handSkinMat);
-      palm.scale.set(0.76, 1.24, 0.92);
-      bodyInk(palm, 0.005);
-      handGrp.add(palm);
-      const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.072, 8), handSkinMat);
-      thumb.position.set(side * -0.024, 0.005, 0.036);
-      thumb.rotation.set(0.55, 0, side * 0.42);
-      bodyInk(thumb, 0.003);
-      handGrp.add(thumb);
-      const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.068, 0.052), handSkinMat);
-      fingers.position.set(0, -0.052, 0.016);
-      fingers.rotation.x = 0.32;
-      bodyInk(fingers, 0.004);
-      handGrp.add(fingers);
-      extra.armMeshes.push(upper, fore);
+      // Wrist mount for real 350-tri sculpted 5-finger bare hand from levi.glb
+      const handPivot = new THREE.Group();
+      handPivot.position.set(0, -0.355, 0.0);
+      elbowPivot.add(handPivot);
+      armHandPivots[side < 0 ? 'l' : 'r'] = handPivot;
 
-      // Iconic Dual Ultrahard Steel Blade (Right hand in signature Levi reverse-grip!)
+      // Iconic Dual MLBB Segmented Ultrahard Steel ODM Blades seated cleanly inside the palm & fingers!
       const swordPivot = new THREE.Group();
-      swordPivot.position.set(0, -0.51, 0.03);
+      swordPivot.position.set(side * -0.022, -0.465, 0.026);
       if (side < 0) swordPivot.rotation.set(-Math.PI * 0.56, 0.14, 0.16);
       else swordPivot.rotation.set(Math.PI * 0.44, -0.10, -0.12);
       elbowPivot.add(swordPivot);
 
-      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.24, 0.052), gripMat);
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.25, 0.052), gripMat);
       hilt.position.set(0, -0.02, 0);
-      bodyInk(hilt, 0.004);
+      addProcInk(hilt, 1.18, 1.04, 1.14);
       swordPivot.add(hilt);
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.030, 0.132), silverMat);
-      guard.position.set(0, 0.10, 0.02);
-      bodyInk(guard, 0.004);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.030, 0.145), silverMat);
+      guard.position.set(0, 0.10, 0.022);
+      addProcInk(guard, 1.14, 1.18, 1.06);
       swordPivot.add(guard);
-      const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.09, 0.032), silverMat);
-      trigger.position.set(0, 0.0, 0.045);
+      const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.095, 0.034), silverMat);
+      trigger.position.set(0, 0.0, 0.046);
       swordPivot.add(trigger);
 
-      // Sleek tapered gleaming ultrahard steel blade
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.016, 1.18, 0.072), bladeMat);
-      blade.position.set(0, 0.70, 0.01);
+      // Sleek tapered segmented ultrahard steel blade + thin crisp MLBB anime ink outline
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.014, 1.24, 0.070), bladeMat);
+      blade.position.set(0, 0.73, 0.01);
       blade.castShadow = true;
+      addProcInk(blade, 1.38, 1.008, 1.12);
       swordPivot.add(blade);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.12, 4), bladeMat);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.13, 4), bladeMat);
       tip.scale.set(0.22, 1.0, 1.0);
       tip.rotation.y = Math.PI * 0.25;
-      tip.position.set(0, 1.35, 0.01);
+      tip.position.set(0, 1.41, 0.01);
+      addProcInk(tip, 1.22, 1.07, 1.22);
       swordPivot.add(tip);
 
-      // Subtle glowing Ackerman wind/steam edge sheath (lights up in Form 1!)
-      const auraBlade = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 1.32), bladeAuraMat);
-      auraBlade.position.set(0, 0.74, 0.02);
+      // Signature MLBB curved black ODM grapple cable looping gracefully from hilt back toward hip gear!
+      const cableCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.13, -0.01),
+        new THREE.Vector3(side * 0.09, -0.26, -0.18),
+        new THREE.Vector3(side * 0.05, -0.12, -0.34),
+        new THREE.Vector3(side * -0.08, 0.14, -0.26)
+      ]);
+      const cableMesh = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 14, 0.0055, 6, false), cableMat);
+      cableMesh.userData.isInkOutline = true;
+      swordPivot.add(cableMesh);
+
+      // Form 1 Ackerman glowing wind/steam blade edge sheath
+      const auraBlade = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 1.36), bladeAuraMat);
+      auraBlade.position.set(0, 0.76, 0.02);
       auraBlade.rotation.y = Math.PI * 0.5;
       swordPivot.add(auraBlade);
       extra.leviBladeAuras.push(auraBlade);
+      extra.armMeshes.push(upper, fore);
 
       if (side < 0) extra.leviElbowL = elbowPivot;
       else extra.leviElbowR = elbowPivot;
@@ -12714,125 +12274,22 @@ class CharacterModelFactory {
     buildArm(lArm, -1);
     buildArm(rArm, 1);
 
-    // 8. ARTICULATED ANIME LEGS (matte pants + REAL 3D raised wrap straps + contoured knee guards + inked boots!)
-    const addLegStrap = (parent, pts, r = 0.011, mat = thighStrapMat) => {
-      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
-      const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, r, 6, false), mat);
-      parent.add(m);
-    };
-    const buildLeg = (legGroup, side) => {
-      const hipCap = new THREE.Mesh(new THREE.SphereGeometry(0.126, 16, 14), legMat);
-      hipCap.position.y = -0.02;
-      legGroup.add(hipCap);
-
-      const thighGeo = new THREE.CylinderGeometry(0.130, 0.095, 0.68, 20);
-      thighGeo.rotateY(Math.PI * 0.5);
-      const thigh = new THREE.Mesh(thighGeo, legMat);
-      thigh.position.y = -0.34;
-      thigh.castShadow = true;
-      bodyInk(thigh, 0.009);
-      legGroup.add(thigh);
-
-      // Real 3D upper-thigh double bands + sleek diagonal X wrap straps (matching download_(1) & (4)!)
-      [-0.14, -0.23].forEach((yy, bi) => {
-        const rr = 0.126 - bi * 0.005;
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr - 0.002, 0.028, 20), silverMat);
-        band.position.y = yy;
-        bodyInk(band, 0.004);
-        legGroup.add(band);
-      });
-      // Crisscrossing 3D diagonal leg harness straps (dark leather + muted metallic sheen)
-      const diagR = (yy) => 0.130 + ((yy + 0.0) / -0.68) * (0.095 - 0.130) + 0.002;
-      const makeDiagPts = (y0, y1, dir) => {
-        const pts = [];
-        for (let k = 0; k <= 10; k++) {
-          const t = k / 10;
-          const yy = y0 + (y1 - y0) * t;
-          const ang = dir * (-1.3 + t * 2.6);
-          const rr = diagR(yy);
-          pts.push([Math.sin(ang) * rr, yy, Math.cos(ang) * rr]);
-        }
-        return pts;
-      };
-      addLegStrap(legGroup, makeDiagPts(-0.26, -0.56, 1), 0.011, silverMat);
-      addLegStrap(legGroup, makeDiagPts(-0.26, -0.56, -1), 0.011, silverMat);
-
-      // Knee joint hinge (positive rotation.x bends shin backward!)
+    // 4. ARTICULATED LEG JOINT HIERARCHY (exact levi.glb hip -> knee -> ankle pivots!)
+    const legPivots = {};
+    [-1, 1].forEach((side) => {
+      const legGroup = side < 0 ? lLeg : rLeg;
+      const key = side < 0 ? 'l' : 'r';
       const kneePivot = new THREE.Group();
-      kneePivot.position.set(0, -0.68, 0);
-      kneePivot.rotation.x = side < 0 ? 0.12 : 0.10;
+      kneePivot.position.set(side * 0.018, -0.569, -0.018);
+      kneePivot.rotation.x = side < 0 ? 0.10 : 0.08;
       legGroup.add(kneePivot);
 
-      const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.098, 16, 14), bootMat);
-      kneeCap.castShadow = true;
-      bodyInk(kneeCap, 0.008);
-      kneePivot.add(kneeCap);
-
-      // Sleek curved contoured anime knee guard (replaces bulky boxy gray picture frame!)
-      const kpOuterGeo = new THREE.CylinderGeometry(0.114, 0.106, 0.150, 14, 1, false, -0.68, 1.36);
-      const kneeGuard = new THREE.Mesh(kpOuterGeo, thighStrapMat);
-      kneeGuard.position.set(0, -0.008, 0.004);
-      bodyInk(kneeGuard, 0.007);
-      kneePivot.add(kneeGuard);
-      const kpTrimGeo = new THREE.CylinderGeometry(0.118, 0.116, 0.022, 14, 1, false, -0.66, 1.32);
-      const kpTopTrim = new THREE.Mesh(kpTrimGeo, silverMat);
-      kpTopTrim.position.set(0, 0.064, 0.004);
-      kneePivot.add(kpTopTrim);
-      const kpBotTrim = new THREE.Mesh(kpTrimGeo, silverMat);
-      kpBotTrim.position.set(0, -0.078, 0.004);
-      kneePivot.add(kpBotTrim);
-
-      // Sculpted calf / combat boot shaft
-      const calfGeo = new THREE.CylinderGeometry(0.102, 0.074, 0.70, 20);
-      calfGeo.rotateY(Math.PI * 0.5);
-      const calf = new THREE.Mesh(calfGeo, legMat);
-      calf.position.y = -0.35;
-      calf.castShadow = true;
-      bodyInk(calf, 0.008);
-      kneePivot.add(calf);
-
-      // Real 3D shin criss-cross boot straps (subtle matte charcoal-steel!)
-      const calfR = (yy) => 0.102 + (yy / -0.70) * (0.074 - 0.102) + 0.006;
-      const makeCalfPts = (y0, y1, dir) => {
-        const pts = [];
-        for (let k = 0; k <= 10; k++) {
-          const t = k / 10;
-          const yy = y0 + (y1 - y0) * t;
-          const ang = dir * (-1.1 + t * 2.2);
-          const rr = calfR(yy);
-          pts.push([Math.sin(ang) * rr, yy, Math.cos(ang) * rr]);
-        }
-        return pts;
-      };
-      addLegStrap(kneePivot, makeCalfPts(-0.18, -0.52, 1), 0.009, thighStrapMat);
-      addLegStrap(kneePivot, makeCalfPts(-0.18, -0.52, -1), 0.009, thighStrapMat);
-
-      const ankleBand = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.083, 0.036, 18), silverMat);
-      ankleBand.position.y = -0.66;
-      bodyInk(ankleBand, 0.004);
-      kneePivot.add(ankleBand);
-
-      // Ankle joint hinge (sole bottom stays EXACTLY at y = -0.68 - 0.71 - 0.07 - 0.08 = -1.54!)
       const anklePivot = new THREE.Group();
-      anklePivot.position.set(0, -0.71, 0);
-      anklePivot.rotation.x = side < 0 ? -0.07 : -0.15;
+      anklePivot.position.set(side * 0.065, -0.770, -0.018);
+      anklePivot.rotation.x = side < 0 ? -0.06 : -0.10;
       kneePivot.add(anklePivot);
 
-      const ankleCap = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), bootMat);
-      bodyInk(ankleCap, 0.006);
-      anklePivot.add(ankleCap);
-
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.140, 0.154, 0.282), bootMat);
-      foot.position.set(0, -0.07, 0.068);
-      foot.castShadow = true;
-      bodyInk(foot, 0.007);
-      anklePivot.add(foot);
-      const toeStrap = new THREE.Mesh(new THREE.BoxGeometry(0.146, 0.034, 0.056), silverMat);
-      toeStrap.position.set(0, -0.028, 0.132);
-      bodyInk(toeStrap, 0.004);
-      anklePivot.add(toeStrap);
-      extra.legMeshes.push(thigh, calf);
-
+      legPivots[key] = { thigh: legGroup, calf: kneePivot, foot: anklePivot };
       if (side < 0) {
         extra.leviKneeL = kneePivot;
         extra.leviAnkleL = anklePivot;
@@ -12840,11 +12297,125 @@ class CharacterModelFactory {
         extra.leviKneeR = kneePivot;
         extra.leviAnkleR = anklePivot;
       }
-    };
-    buildLeg(lLeg, -1);
-    buildLeg(rLeg, 1);
+    });
 
-    // 9. Register live Levi instance for immediate PNG swap & Form 1 Ackerman aura!
+    // Cloak container group on torso (live vertex-ripple physics initialized once levi_cloak.glb loads!)
+    const cloakGroup = new THREE.Group();
+    torso.add(cloakGroup);
+    extra.leviCloakGroup = cloakGroup;
+    extra.leviCapeState = { billow: 0.14, amp: 0.028, freq: 2.6, latAmp: 0.012 };
+
+    // 5. ASYNC LOAD ALL 14 REAL ARTICULATED BINARY .GLB PARTS FOR DUAL-FORM LEVI ACKERMAN!
+    const mDir = 'assets/models/levi/';
+    const gVer = '?v=115';
+    const glbPromise = Promise.all([
+      this.loadGlbPart(mDir + 'levi_head.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_hair.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_torso_scout.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_torso.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_cloak.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_odm.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_lhand.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_rhand.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_lthigh.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_lcalf.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_lfoot.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_rthigh.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_rcalf.glb' + gVer),
+      this.loadGlbPart(mDir + 'levi_rfoot.glb' + gVer)
+    ]).then(([
+      gHead, gHair, gTorsoScout, gTorso, gCloak, gOdm,
+      gLHand, gRHand,
+      gLThigh, gLCalf, gLFoot,
+      gRThigh, gRCalf, gRFoot
+    ]) => {
+      const isF1 = (extra.leviFormIndex | 0) >= 1;
+      if (gHead) { bindLeviPart(gHead, { isHead: true }); head.add(gHead); }
+      if (gHair) { bindLeviPart(gHair); head.add(gHair); }
+      if (gTorsoScout) {
+        bindLeviPart(gTorsoScout);
+        gTorsoScout.visible = !isF1;
+        torso.add(gTorsoScout);
+        extra.leviTorsoScout = gTorsoScout;
+      }
+      if (gTorso) {
+        bindLeviPart(gTorso);
+        gTorso.visible = isF1;
+        torso.add(gTorso);
+        extra.leviTorsoS4 = gTorso;
+      }
+      if (gOdm) { bindLeviPart(gOdm); torso.add(gOdm); }
+      if (gLHand) { bindLeviPart(gLHand); armHandPivots.l.add(gLHand); }
+      if (gRHand) { bindLeviPart(gRHand); armHandPivots.r.add(gRHand); }
+      if (gLThigh) { bindLeviPart(gLThigh); legPivots.l.thigh.add(gLThigh); }
+      if (gLCalf)  { bindLeviPart(gLCalf);  legPivots.l.calf.add(gLCalf); }
+      if (gLFoot)  { bindLeviPart(gLFoot);  legPivots.l.foot.add(gLFoot); }
+      if (gRThigh) { bindLeviPart(gRThigh); legPivots.r.thigh.add(gRThigh); }
+      if (gRCalf)  { bindLeviPart(gRCalf);  legPivots.r.calf.add(gRCalf); }
+      if (gRFoot)  { bindLeviPart(gRFoot);  legPivots.r.foot.add(gRFoot); }
+
+      if (gCloak) {
+        bindLeviPart(gCloak);
+        cloakGroup.add(gCloak);
+        // Setup live non-destructive vertex cloth ripple & billow on the sculpted 3D Scout cloak!
+        const cloakDeformTargets = [];
+        gCloak.traverse((ch) => {
+          if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes.position) return;
+          ch.geometry = ch.geometry.clone(); // per-instance geometry for mirror matches!
+          const posAttr = ch.geometry.attributes.position;
+          const rest = new Float32Array(posAttr.array.length);
+          rest.set(posAttr.array);
+          cloakDeformTargets.push({ geo: ch.geometry, posAttr, rest });
+        });
+        extra.updateLeviCapeCloth = (elapsed, billow, amp, freq, latAmp) => {
+          for (let ti = 0; ti < cloakDeformTargets.length; ti++) {
+            const tgt = cloakDeformTargets[ti];
+            const arr = tgt.posAttr.array;
+            const rest = tgt.rest;
+            for (let i = 0; i < arr.length; i += 3) {
+              const x0 = rest[i], y0 = rest[i + 1], z0 = rest[i + 2];
+              // Pin top collar & folded hood rock-solid (y0 >= 0.85), wave smoothly down to flowing hem (y0 ~ 0.08)!
+              const v = Math.max(0, Math.min(1, (0.92 - y0) / 0.84));
+              if (v <= 0.02) {
+                arr[i] = x0; arr[i + 1] = y0; arr[i + 2] = z0;
+                continue;
+              }
+              const backMask = Math.max(0, Math.min(1, (-z0 + 0.12) / 0.65));
+              const w = v * v * (0.18 + 0.82 * backMask);
+              const wave = Math.sin(v * 5.2 - elapsed * freq + x0 * 3.1) * amp * 1.15 * w;
+              const sway = Math.cos(elapsed * (freq * 0.85) + y0 * 4.2 + x0 * 2.4) * latAmp * w;
+              arr[i]     = x0 + sway;
+              arr[i + 1] = y0 + (billow - 0.14) * 0.22 * w + wave * 0.20;
+              arr[i + 2] = z0 - (billow - 0.14) * 0.68 * w + wave;
+            }
+            tgt.posAttr.needsUpdate = true;
+          }
+        };
+      }
+
+      // Bind textures if they already finished loading before GLBs resolved
+      if (this.leviModelTex) {
+        const m = this.leviModelTex;
+        const f1Now = (extra.leviFormIndex | 0) >= 1;
+        if (m.headIdle) { headMat.map = m.headIdle; headMat.needsUpdate = true; }
+        if (m.hair) { hairMat.map = m.hair; hairMat.needsUpdate = true; }
+        if (m.bodyBlack) { bodyBlackMat.map = m.bodyBlack; bodyBlackMat.needsUpdate = true; handMat.map = m.bodyBlack; handMat.needsUpdate = true; }
+        thighMat.map = f1Now ? m.bodyBlack : (m.bodyScoutThigh || m.bodyBlack); thighMat.needsUpdate = true;
+        bootMat.map = f1Now ? m.bodyBlack : (m.bodyScoutBoot || m.bodyBlack); bootMat.needsUpdate = true;
+        if (m.bodyScoutBelt) { scoutBeltMat.map = m.bodyScoutBelt; scoutBeltMat.needsUpdate = true; }
+        if (m.suitTorso) { suitTorsoMat.map = m.suitTorso; suitTorsoMat.needsUpdate = true; }
+        if (m.suitScout) { suitScoutMat.map = m.suitScout; suitScoutMat.needsUpdate = true; }
+        if (m.odm) { odmMat.map = m.odm; odmMat.needsUpdate = true; }
+        cloakMat.map = f1Now ? m.cloak : (m.cloakScout || m.cloak); cloakMat.needsUpdate = true;
+      }
+
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('anime-assets-ready', { detail: { charId: 'levi' } }));
+      }
+    });
+    this.pendingAssetPromises.push(glbPromise);
+
+    // 6. Form 1 Ackerman Steam Ring & Live Registration
     const steamMat = new THREE.MeshBasicMaterial({
       color: 0xbae6fd,
       transparent: true,
@@ -13339,19 +12910,41 @@ class CharacterModelFactory {
       visual.auraShell.material.opacity = 0;
     }
 
-    // --- LEVI ACKERMAN (0 = Scout Captain | 1 = Ackerman Awakened cyan-silver steam & blazing blades!) ---
+    // --- LEVI ACKERMAN (0 = MLBB Classic Survey Corps Uniform | 1 = Ackerman Awakened S4 Black Tactical Suit + Blazing Blades!) ---
     if (visual.charId === 'levi') {
       const fi = Math.max(0, Math.min(1, formIndex | 0));
+      const isF1 = fi >= 1;
       ex.leviFormIndex = fi;
+      // Swap Form 0 (Survey Corps Cropped Jacket + White Breeches + Tall Brown Boots) <-> Form 1 (S4 Black Tactical Suit)!
+      if (ex.leviTorsoScout) ex.leviTorsoScout.visible = !isF1;
+      if (ex.leviTorsoS4) ex.leviTorsoS4.visible = isF1;
+      if (ex.leviS4ArmBands) ex.leviS4ArmBands.forEach((b) => { b.visible = isF1; });
+      if (ex.leviScoutCuffs) ex.leviScoutCuffs.forEach((c) => { c.visible = !isF1; });
+      const mt = this.leviModelTex;
+      const procTex = this.getLeviTextures();
+      if (ex.leviMats) {
+        if (mt) {
+          if (ex.leviMats.thigh) { ex.leviMats.thigh.map = isF1 ? mt.bodyBlack : (mt.bodyScoutThigh || mt.bodyBlack); ex.leviMats.thigh.needsUpdate = true; }
+          if (ex.leviMats.boot) { ex.leviMats.boot.map = isF1 ? mt.bodyBlack : (mt.bodyScoutBoot || mt.bodyBlack); ex.leviMats.boot.needsUpdate = true; }
+          if (ex.leviMats.cloak) { ex.leviMats.cloak.map = isF1 ? mt.cloak : (mt.cloakScout || mt.cloak); ex.leviMats.cloak.needsUpdate = true; }
+        }
+        if (ex.leviMats.sleeve && procTex) {
+          ex.leviMats.sleeve.map = isF1 ? procTex.sleeveTex : procTex.sleeveScoutTex;
+          ex.leviMats.sleeve.needsUpdate = true;
+        }
+        if (ex.leviMats.shoulder) {
+          ex.leviMats.shoulder.color.setHex(isF1 ? 0x161922 : 0xb07a52);
+        }
+      }
       if (ex.leviBladeAuraMat) {
-        ex.leviBladeAuraMat.opacity = fi >= 1 ? 0.56 : 0.0;
+        ex.leviBladeAuraMat.opacity = isF1 ? 0.56 : 0.0;
       }
       if (ex.leviSteamRing && ex.leviSteamRing.material) {
-        ex.leviSteamRing.material.opacity = fi >= 1 ? 0.42 : 0.0;
+        ex.leviSteamRing.material.opacity = isF1 ? 0.42 : 0.0;
       }
       if (ex.astdBackAura && ex.flameMat) {
-        ex.astdBackAura.visible = fi >= 1;
-        ex.astdBackAura.scale.setScalar(fi >= 1 ? 1.04 : 1.0);
+        ex.astdBackAura.visible = isF1;
+        ex.astdBackAura.scale.setScalar(isF1 ? 1.04 : 1.0);
         ex.flameMat.map = this.createFlameAuraTexture('rgba(125, 211, 252, 0.85)', 'rgba(226, 232, 240, 0.45)');
         ex.flameMat.needsUpdate = true;
       }
