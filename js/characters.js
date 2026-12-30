@@ -55,17 +55,17 @@ window.AnimeArena.CHARACTERS = {
         id: 'shadow_monarch',
         name: 'Shadow Monarch',
         badge: 'MONARCH',
-        powerMult: 1.25,
+        powerMult: 1.22,
         speedMult: 1.18,
         auraColor: '#a855f7',
         transformCost: 50,
         skills: [
-          { slot: 1, key: '1', id: 'rulers_authority', name: "Ruler's Authority", shortName: "Ruler's Auth", desc: 'Điều khiển 4 dao găm bóng tối bắn phá giáp theo hướng ngắm (tăng DMG trong Lãnh Địa).', cooldown: 6.0, energyCost: 18, damage: 220, count: 4, range: 46, type: 'sj_rulers_authority', color: '#38bdf8', icon: 'barrage' },
-          { slot: 2, key: '2', id: 'monarch_domain', name: "Monarch's Domain", shortName: 'Lãnh Địa', desc: 'Mở Lãnh Địa Quân Vương 10s: +15% DMG, +15% DEF & tăng tốc toàn đội bóng!', cooldown: 9.5, energyCost: 20, damage: 135, range: 22, type: 'sj_monarch_domain', color: '#7c3aed', icon: 'domain' },
+          { slot: 1, key: '1', id: 'rulers_authority', name: "Ruler's Authority", shortName: "Ruler's Auth", desc: 'Điều khiển 4 dao găm bóng tối bắn phá giáp theo hướng ngắm (tăng DMG trong Lãnh Địa).', cooldown: 6.0, energyCost: 18, damage: 215, count: 4, range: 46, type: 'sj_rulers_authority', color: '#38bdf8', icon: 'barrage' },
+          { slot: 2, key: '2', id: 'monarch_domain', name: "Monarch's Domain", shortName: 'Lãnh Địa', desc: 'Mở Lãnh Địa Quân Vương 7.5s: +10% DMG, +10% DEF & tăng tốc toàn đội bóng!', cooldown: 14.0, energyCost: 22, damage: 130, range: 22, type: 'sj_monarch_domain', color: '#7c3aed', icon: 'domain' },
           { slot: 3, key: '3', id: 'summon_igris', name: 'Summon: Igris', shortName: 'Summon: Igris', desc: 'Triệu hồi Huyết Hồng Kỵ Sĩ Igris lao tới chém ngang đập bay đối thủ!', cooldown: 8.0, energyCost: 22, damage: 205, range: 32, type: 'sj_summon_igris', color: '#dc2626', icon: 'clones' },
-          { slot: 4, key: '4', id: 'eternal_darkness_slash', name: 'Eternal Darkness Slash', shortName: 'Eternal Slash', desc: 'Dồn bóng tối vào song đao Kamish Wrath tung nhát chém hủy diệt phá giáp.', cooldown: 7.2, energyCost: 22, damage: 220, range: 26, type: 'sj_eternal_slash', color: '#e11d48', icon: 'slash' },
-          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Không Gian Trảm', shortName: 'Trảm Tím', desc: 'Song đao Kamish Wrath chém xé không gian tím thẫm liên hoàn 4 đòn (+200% tầm)!', cooldown: 0.34, energyCost: 0, damage: 68, range: 12.6, type: 'jinwoo_spatial_m1', color: '#7e22ce', icon: 'slash' },
-          { slot: 6, key: '5', id: 'army_of_shadows', name: 'ARMY OF SHADOWS! (Đại Quân Bóng Tối)', shortName: 'ARMY (8)', desc: 'Triệu hồi 8 Bóng Binh tinh nhuệ (Knight / Mage / Healer) bao vây chiến trường!', cooldown: 14.0, energyCost: 42, damage: 95, count: 8, range: 48, type: 'sj_army_of_shadows', color: '#a855f7', icon: 'ultimate' }
+          { slot: 4, key: '4', id: 'eternal_darkness_slash', name: 'Eternal Darkness Slash', shortName: 'Eternal Slash', desc: 'Dồn bóng tối vào song đao Kamish Wrath tung nhát chém hủy diệt phá giáp.', cooldown: 7.2, energyCost: 22, damage: 215, range: 26, type: 'sj_eternal_slash', color: '#e11d48', icon: 'slash' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Không Gian Trảm', shortName: 'Trảm Tím', desc: 'Song đao Kamish Wrath chém xé không gian tím thẫm liên hoàn 4 đòn (+200% tầm)!', cooldown: 0.34, energyCost: 0, damage: 66, range: 12.6, type: 'jinwoo_spatial_m1', color: '#7e22ce', icon: 'slash' },
+          { slot: 6, key: '5', id: 'army_of_shadows', name: 'ARMY OF SHADOWS! (Đại Quân Bóng Tối)', shortName: 'ARMY (8)', desc: 'Triệu hồi 8 Bóng Binh tinh nhuệ (tối đa 2 Healer hồi máu) bao vây chiến trường!', cooldown: 15.0, energyCost: 42, damage: 90, count: 8, range: 48, type: 'sj_army_of_shadows', color: '#a855f7', icon: 'ultimate' }
         ]
       },
       {
@@ -73,16 +73,16 @@ window.AnimeArena.CHARACTERS = {
         id: 'shadow_monarch_helmet',
         name: 'Shadow Monarch — Mũ Giáp',
         badge: 'CHÚA TỂ',
-        powerMult: 1.50,
-        speedMult: 1.32,
+        powerMult: 1.42,
+        speedMult: 1.30,
         auraColor: '#c084fc',
         skills: [
           { slot: 1, key: '1', id: 'temporal_rift', name: 'Temporal Rift', shortName: 'Temporal Rift', desc: 'Tạo khe nứt thời không dịch chuyển tới Bóng Binh hoặc áp sát đối thủ chém chớp nhoáng.', cooldown: 6.0, energyCost: 14, damage: 110, range: 60, type: 'sj_temporal_rift', color: '#38bdf8', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'arise_18', name: 'ARISE! (18 Shadow Soldiers)', shortName: 'ARISE (18)', desc: 'Hô "ARISE!" triệu hồi 18 Bóng Binh (Knights, Mages, Healers) tràn ngập chiến trường!', cooldown: 15.5, energyCost: 34, damage: 80, count: 18, range: 52, type: 'sj_arise', color: '#a855f7', icon: 'clones' },
-          { slot: 3, key: '3', id: 'monarchs_wrath', name: "Monarch's Wrath", shortName: 'Wrath', desc: 'Phóng làn sóng năng lượng hắc ám hủy diệt phá giáp toàn đường thẳng.', cooldown: 5.8, energyCost: 20, damage: 190, range: 46, type: 'sj_monarch_wrath', color: '#9333ea', icon: 'beam' },
-          { slot: 4, key: '4', id: 'endless_eclipse', name: 'Endless Eclipse', shortName: 'Eclipse', desc: 'Tạo hố đen xoáy năng lượng hút chặt đối thủ rồi phát nổ dữ dội!', cooldown: 10.0, energyCost: 28, damage: 260, range: 40, type: 'sj_endless_eclipse', color: '#c084fc', icon: 'gravity' },
-          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Không Gian Trảm', shortName: 'Trảm Tím', desc: 'Lưỡi đao Chúa Tể chém xé toạc không gian tím thẫm liên hoàn 4 đòn (+200% tầm)!', cooldown: 0.34, energyCost: 0, damage: 82, range: 13.2, type: 'jinwoo_spatial_m1', color: '#7e22ce', icon: 'slash' },
-          { slot: 6, key: '5', id: 'eclipse_cataclysm', name: 'ENDLESS ECLIPSE EX!', shortName: 'ECLIPSE EX', desc: 'Bão hố đen hắc ám hút toàn sân & phát nổ cực đại của Chúa Tể Bóng Tối!', cooldown: 14.0, energyCost: 44, damage: 340, range: 52, type: 'sj_endless_eclipse', color: '#c084fc', icon: 'ultimate' }
+          { slot: 2, key: '2', id: 'arise_18', name: 'ARISE! (18 Shadow Soldiers)', shortName: 'ARISE (18)', desc: 'Hô "ARISE!" triệu hồi 18 Bóng Binh (tối đa 2 Healer +10 HP/s, tồn tại 10s)!', cooldown: 18.0, energyCost: 40, damage: 76, count: 18, range: 52, type: 'sj_arise', color: '#a855f7', icon: 'clones' },
+          { slot: 3, key: '3', id: 'monarchs_wrath', name: "Monarch's Wrath", shortName: 'Wrath', desc: 'Phóng làn sóng năng lượng hắc ám hủy diệt phá giáp toàn đường thẳng.', cooldown: 6.2, energyCost: 20, damage: 185, range: 46, type: 'sj_monarch_wrath', color: '#9333ea', icon: 'beam' },
+          { slot: 4, key: '4', id: 'endless_eclipse', name: 'Endless Eclipse', shortName: 'Eclipse', desc: 'Tạo hố đen xoáy năng lượng hút chặt đối thủ rồi phát nổ dữ dội!', cooldown: 10.5, energyCost: 28, damage: 250, range: 40, type: 'sj_endless_eclipse', color: '#c084fc', icon: 'gravity' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Không Gian Trảm', shortName: 'Trảm Tím', desc: 'Lưỡi đao Chúa Tể chém xé toạc không gian tím thẫm liên hoàn 4 đòn (+200% tầm)!', cooldown: 0.34, energyCost: 0, damage: 78, range: 13.2, type: 'jinwoo_spatial_m1', color: '#7e22ce', icon: 'slash' },
+          { slot: 6, key: '5', id: 'eclipse_cataclysm', name: 'ENDLESS ECLIPSE EX!', shortName: 'ECLIPSE EX', desc: 'Bão hố đen hắc ám hút toàn sân & phát nổ cực đại của Chúa Tể Bóng Tối!', cooldown: 14.5, energyCost: 44, damage: 325, range: 52, type: 'sj_endless_eclipse', color: '#c084fc', icon: 'ultimate' }
         ]
       }
     ]
@@ -92,12 +92,12 @@ window.AnimeArena.CHARACTERS = {
   // 2. GILGAMESH — FATE / ANIME BATTLE ARENA (ABA)
   //    Base (Pinpoint Shot, Exterminate, Rapid Fire, ZASSHU Counter)
   //    -> [F] Awakening: "Pathetic Mongrels..." (37 Gates, Enuma Elish, Heaven's Throne, Enkidu)
-  //    + Passive: HP <= 30% -> Bất Tử 10s & Tất Sát (-9999)!
+  //    + Passive (PvP Balanced): HP <= 30% -> Bất Tử 3.0s & +35% DMG!
   // ==========================================================
   gilgamesh: {
     id: 'gilgamesh',
     name: 'Gilgamesh',
-    title: 'Vua Anh Hùng (ABA Awakening + HP≤30% Bất Tử 10s!)',
+    title: 'Vua Anh Hùng (ABA Awakening + HP≤30% Bất Tử 3s & +35% DMG)',
     series: 'Fate/Grand Order',
     seriesTag: 'FATE / ABA',
     themeColor: '#eab308',
@@ -107,12 +107,12 @@ window.AnimeArena.CHARACTERS = {
     stats: {
       maxHp: 1200,
       maxEnergy: 100,
-      speed: 13.5,
+      speed: 14.0,
       jumpForce: 15.0,
       baseDamage: 42,
       defense: 0.14
     },
-    description: 'Giáp vàng Babylon chuẩn ABA. Base: Pinpoint Shot, Exterminate, Rapid Fire, ZASSHU! Nhấn [F] (50 EN) thức tỉnh "Pathetic Mongrels..." (37 Gates, Enuma Elish bay trời, Heaven\'s Throne Vimana, Enkidu). HP ≤ 30%: BẤT TỬ 10s & TẤT SÁT!',
+    description: 'Giáp vàng Babylon chuẩn ABA (cân bằng PvP). Base: Pinpoint Shot, Exterminate, Rapid Fire, ZASSHU! Nhấn [F] (50 EN) thức tỉnh "Pathetic Mongrels..." (37 Gates, Enuma Elish, Vimana, Enkidu). HP ≤ 30%: Bất tử 3.0s & +35% DMG!',
     onlineModelHints: {
       githubRepo: null,
       keywords: ['gilgamesh', 'fate'],
@@ -128,12 +128,12 @@ window.AnimeArena.CHARACTERS = {
         speedMult: 1.0,
         auraColor: '#facc15',
         skills: [
-          { slot: 1, key: '1', id: 'pinpoint_shot', name: 'Pinpoint Shot (16 Cổng Babylon)', shortName: 'Pinpoint 16', desc: 'Mở 16 Cổng Gate of Babylon sau lưng bắn mưa kiếm vàng chuẩn xác!', cooldown: 5.2, energyCost: 18, damage: 16, count: 16, range: 48, type: 'aba_gates_barrage', color: '#facc15', icon: 'barrage' },
-          { slot: 2, key: '2', id: 'exterminate', name: 'Exterminate (Vòm Pháo Nổ)', shortName: 'Exterminate', desc: 'Mở vòng vòm cổng Babylon phía trước oanh tạc hàng loạt vụ nổ phá giáp!', cooldown: 6.5, energyCost: 22, damage: 155, range: 30, type: 'aba_exterminate', color: '#f97316', icon: 'domain' },
-          { slot: 3, key: '3', id: 'rapid_fire', name: 'Rapid Fire (6 Cổng Xoay)', shortName: 'Rapid Fire', desc: 'Triệu hồi 6 cổng Babylon xoay liên tục quanh người xả kiếm không ngừng!', cooldown: 6.0, energyCost: 20, damage: 15, count: 12, range: 44, type: 'aba_rapid_fire', color: '#fde047', icon: 'slash' },
-          { slot: 4, key: '4', id: 'zasshu', name: 'ZASSHU! (Phản Đòn Enkidu)', shortName: 'ZASSHU!', desc: 'Gọi địch là "Tạp Chủng!" — Phản đòn 2.5s: kẻ nào đánh trúng lập tức bị xích Enkidu trói & đâm xuyên!', cooldown: 7.5, energyCost: 18, damage: 165, range: 42, type: 'aba_zasshu_counter', color: '#fde047', icon: 'shield' },
+          { slot: 1, key: '1', id: 'pinpoint_shot', name: 'Pinpoint Shot (16 Cổng Babylon)', shortName: 'Pinpoint 16', desc: 'Mở 16 Cổng Gate of Babylon sau lưng bắn mưa kiếm vàng chuẩn xác (tổng 165 DMG)!', cooldown: 5.5, energyCost: 18, damage: 165, count: 16, range: 48, type: 'aba_gates_barrage', color: '#facc15', icon: 'barrage' },
+          { slot: 2, key: '2', id: 'exterminate', name: 'Exterminate (Vòm Pháo Nổ)', shortName: 'Exterminate', desc: 'Mở vòng vòm cổng Babylon phía trước oanh tạc hàng loạt vụ nổ phá giáp (tổng 175 DMG)!', cooldown: 6.8, energyCost: 22, damage: 175, range: 30, type: 'aba_exterminate', color: '#f97316', icon: 'domain' },
+          { slot: 3, key: '3', id: 'rapid_fire', name: 'Rapid Fire (6 Cổng Xoay)', shortName: 'Rapid Fire', desc: 'Triệu hồi 6 cổng Babylon xoay liên tục quanh người xả 12 thanh kiếm (tổng 150 DMG)!', cooldown: 6.0, energyCost: 20, damage: 150, count: 12, range: 44, type: 'aba_rapid_fire', color: '#fde047', icon: 'slash' },
+          { slot: 4, key: '4', id: 'zasshu', name: 'ZASSHU! (Phản Đòn Enkidu)', shortName: 'ZASSHU!', desc: 'Gọi địch là "Tạp Chủng!" — Phản đòn 1.6s: kẻ nào đánh trúng lập tức bị xích Enkidu trói 1.2s & đâm xuyên!', cooldown: 8.0, energyCost: 18, damage: 155, range: 42, type: 'aba_zasshu_counter', color: '#fde047', icon: 'shield' },
           { slot: 5, key: 'M1', id: 'basic_attack', name: 'Xiềng Xích Babylon (M1)', shortName: 'Xích (M1)', desc: 'Mở cổng không gian bắn xích vàng đâm xuyên liên hoàn 4 đòn (tầm trung).', cooldown: 0.30, energyCost: 0, damage: 42, range: 12.5, type: 'aba_chain_m1', color: '#facc15', icon: 'sword' },
-          { slot: 6, key: '5', id: 'royal_volley', name: 'Vương Khố Khai Mở', shortName: 'Vương Khố', desc: 'Giải phóng 20 Bảo Khí đồng loạt cùng sóng chấn động hoàng kim.', cooldown: 12.5, energyCost: 38, damage: 18, count: 20, range: 50, type: 'aba_gates_barrage', color: '#facc15', icon: 'ultimate' }
+          { slot: 6, key: '5', id: 'royal_volley', name: 'Vương Khố Khai Mở', shortName: 'Vương Khố', desc: 'Giải phóng 20 Bảo Khí đồng loạt cùng sóng chấn động hoàng kim (tổng 270 DMG).', cooldown: 13.0, energyCost: 38, damage: 270, count: 20, range: 50, type: 'aba_gates_barrage', color: '#facc15', icon: 'ultimate' }
         ]
       },
       {
@@ -145,12 +145,12 @@ window.AnimeArena.CHARACTERS = {
         speedMult: 1.15,
         auraColor: '#ef4444',
         skills: [
-          { slot: 1, key: '1', id: 'gates_37', name: 'Gates of Babylon (37 Cổng!)', shortName: '37 Gates!', desc: 'Mở đồng loạt 37 Cổng Babylon rợp trời xả bão Bảo Khí đa dạng truy đuổi!', cooldown: 5.8, energyCost: 22, damage: 13, count: 37, range: 54, type: 'aba_gates_barrage', color: '#fde047', icon: 'barrage' },
-          { slot: 2, key: '2', id: 'enuma_elish_aba', name: 'ENUMA ELISH! (Khai Thiên Lập Địa)', shortName: 'Enuma Elish', desc: 'Bay lên trời xoay 3 tầng kiếm Ea tụ cầu đỏ rồi bắn tia xé rách không gian!', cooldown: 9.5, energyCost: 34, damage: 320, range: 64, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'beam' },
-          { slot: 3, key: '3', id: 'heavens_throne', name: 'Heaven\'s Throne (Vimana Oanh Tạc)', shortName: 'Vimana Bay', desc: 'Cưỡi ngai vàng Vimana bay lướt trên không thả mưa kiếm Babylon xuống mặt đất!', cooldown: 7.5, energyCost: 24, damage: 210, range: 56, type: 'aba_heavens_throne', color: '#facc15', icon: 'teleport' },
-          { slot: 4, key: '4', id: 'enkidu_aba', name: 'Enkidu: Chains of Heaven', shortName: 'Xiềng Enkidu', desc: 'Trói chặt mục tiêu bất chấp đỡ đòn bằng xích thần vàng và đâm xuyên 8 ngọn giáo!', cooldown: 6.8, energyCost: 20, damage: 175, range: 44, type: 'aba_enkidu_pierce', color: '#fde047', icon: 'gravity' },
+          { slot: 1, key: '1', id: 'gates_37', name: 'Gates of Babylon (37 Cổng!)', shortName: '37 Gates!', desc: 'Mở đồng loạt 37 Cổng Babylon rợp trời xả bão Bảo Khí truy đuổi (tổng 235 DMG gốc)!', cooldown: 7.5, energyCost: 22, damage: 235, count: 37, range: 54, type: 'aba_gates_barrage', color: '#fde047', icon: 'barrage' },
+          { slot: 2, key: '2', id: 'enuma_elish_aba', name: 'ENUMA ELISH! (Khai Thiên Lập Địa)', shortName: 'Enuma Elish', desc: 'Bay lên trời xoay 3 tầng kiếm Ea tụ cầu đỏ rồi bắn tia xé rách không gian!', cooldown: 10.5, energyCost: 34, damage: 265, range: 64, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'beam' },
+          { slot: 3, key: '3', id: 'heavens_throne', name: 'Heaven\'s Throne (Vimana Oanh Tạc)', shortName: 'Vimana Bay', desc: 'Cưỡi ngai vàng Vimana bay lướt trên không thả mưa kiếm Babylon xuống mặt đất!', cooldown: 8.2, energyCost: 24, damage: 220, range: 56, type: 'aba_heavens_throne', color: '#facc15', icon: 'teleport' },
+          { slot: 4, key: '4', id: 'enkidu_aba', name: 'Enkidu: Chains of Heaven', shortName: 'Xiềng Enkidu', desc: 'Trói chặt mục tiêu 1.2s bất chấp đỡ đòn bằng xích thần vàng và đâm xuyên 6 ngọn giáo!', cooldown: 7.5, energyCost: 20, damage: 170, range: 44, type: 'aba_enkidu_pierce', color: '#fde047', icon: 'gravity' },
           { slot: 5, key: 'M1', id: 'basic_attack', name: 'Thiên Xích Enkidu (M1)', shortName: 'Xích (M1)', desc: 'Mở cổng không gian phóng xích Enkidu vàng-đỏ siêu tốc liên hoàn 4 đòn!', cooldown: 0.27, energyCost: 0, damage: 46, range: 14.0, type: 'aba_chain_m1', color: '#ef4444', icon: 'sword' },
-          { slot: 6, key: '5', id: 'enuma_full_aba', name: 'CHUNG CỰC ENUMA ELISH — CHỐNG THẾ GIỚI!', shortName: 'Ea Tối Thượng', desc: 'Toàn lực Anti-World Enuma Elish thiêu rụi toàn bộ đấu trường!', cooldown: 14.5, energyCost: 44, damage: 380, range: 68, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'ultimate' }
+          { slot: 6, key: '5', id: 'enuma_full_aba', name: 'CHUNG CỰC ENUMA ELISH — CHỐNG THẾ GIỚI!', shortName: 'Ea Tối Thượng', desc: 'Toàn lực Anti-World Enuma Elish thiêu rụi toàn bộ đấu trường!', cooldown: 14.5, energyCost: 44, damage: 340, range: 68, type: 'aba_enuma_elish_air', color: '#ef4444', icon: 'ultimate' }
         ]
       }
     ]
@@ -172,14 +172,14 @@ window.AnimeArena.CHARACTERS = {
     accentColor: '#7c3aed',
     glowColor: '#38bdf8',
     stats: {
-      maxHp: 1380,
+      maxHp: 1300,
       maxEnergy: 100,
       speed: 13.6,
       jumpForce: 15.2,
       baseDamage: 48,
-      defense: 0.18
+      defense: 0.16
     },
-    description: 'Tứ Hoàng Bách Thú Kaido — Sinh Vật Mạnh Nhất Thế Giới với 3 hình thái: Tứ Hoàng (+50% kích thước) → Thú Nhân Thanh Long Hybrid (xanh vảy rồng, +50% to hơn Form 1) → Thanh Long Khổng Lồ (Boro Breath, Dragon Twister, Hỏa Long Đại Cự)!',
+    description: 'Tứ Hoàng Bách Thú Kaido — Sinh Vật Mạnh Nhất Thế Giới với 3 hình thái: Tứ Hoàng → Thú Nhân Thanh Long Hybrid → Thanh Long Khổng Lồ (Boro Breath, Dragon Twister, Hỏa Long Đại Cự)!',
     onlineModelHints: {
       githubRepo: null,
       keywords: ['kaido', 'azure_dragon'],
@@ -196,12 +196,12 @@ window.AnimeArena.CHARACTERS = {
         auraColor: '#7c3aed',
         transformCost: 50,
         skills: [
-          { slot: 1, key: '1', id: 'thunder_bagua', name: 'Thunder Bagua', shortName: 'Lôi Minh', desc: 'Lao tốc độ sấm sét vung chùy Hassaikai bọc Haki Bá Vương tím-đen đập bay đối thủ!', cooldown: 5.5, energyCost: 16, damage: 165, range: 28, type: 'kaido_thunder_bagua', color: '#9333ea', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'demolition_gust', name: 'Demolition Gust', shortName: 'Hoại Phong', desc: 'Vung chùy tạo những lưỡi gió sắc lẹm màu lục-ngọc cắt xé mặt đất từ xa!', cooldown: 4.8, energyCost: 14, damage: 135, range: 44, type: 'kaido_demolition_gust', color: '#10b981', icon: 'wind' },
-          { slot: 3, key: '3', id: 'bellowing_thunder', name: 'Bellowing Thunder', shortName: 'Lôi Gầm', desc: 'Đập chùy Hassaikai bùng nổ sét đỏ-tím làm nứt vỡ địa chấn xung quanh!', cooldown: 6.0, energyCost: 18, damage: 170, range: 20, type: 'kaido_bellowing_thunder', color: '#dc2626', icon: 'fist' },
+          { slot: 1, key: '1', id: 'thunder_bagua', name: 'Thunder Bagua', shortName: 'Lôi Minh', desc: 'Lao tốc độ sấm sét vung chùy Hassaikai bọc Haki Bá Vương tím-đen đập bay đối thủ!', cooldown: 5.5, energyCost: 16, damage: 160, range: 28, type: 'kaido_thunder_bagua', color: '#9333ea', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'demolition_gust', name: 'Demolition Gust', shortName: 'Hoại Phong', desc: 'Vung chùy tạo 3 lưỡi gió sắc lẹm màu lục-ngọc cắt xé mặt đất từ xa!', cooldown: 5.0, energyCost: 14, damage: 135, range: 44, type: 'kaido_demolition_gust', color: '#10b981', icon: 'wind' },
+          { slot: 3, key: '3', id: 'bellowing_thunder', name: 'Bellowing Thunder', shortName: 'Lôi Gầm', desc: 'Đập chùy Hassaikai bùng nổ sét đỏ-tím làm nứt vỡ địa chấn xung quanh!', cooldown: 6.2, energyCost: 18, damage: 165, range: 20, type: 'kaido_bellowing_thunder', color: '#dc2626', icon: 'fist' },
           { slot: 4, key: '4', id: 'conqueror_slam', name: "Conqueror's Haki", shortName: 'Bá Vương', desc: 'Giải phóng áp lực Haki Bá Vương đỏ-đen kèm cột sét giáng vỡ chiến trường!', cooldown: 7.5, energyCost: 20, damage: 155, range: 22, type: 'kaido_conqueror_slam', color: '#e11d48', icon: 'domain' },
           { slot: 5, key: 'M1', id: 'basic_attack', name: 'Hassaikai Smash', shortName: 'Chùy Đinh', desc: 'Chuỗi 4 đòn vung đại chùy Hassaikai bọc Haki Bá Vương uy lực khổng lồ!', cooldown: 0.38, energyCost: 0, damage: 64, range: 9.2, type: 'kaido_kanabo_m1', color: '#a855f7', icon: 'fist' },
-          { slot: 6, key: '5', id: 'ragnarok', name: 'KOSANZE RAGNARAKU!', shortName: 'RAGNAROK', desc: 'Nhảy vọt lên không rồi giáng đại chùy Haki Bá Vương đỏ-tím phá hủy cả mặt đất!', cooldown: 13.5, energyCost: 40, damage: 295, range: 32, type: 'kaido_ragnarok', color: '#dc2626', icon: 'ultimate' }
+          { slot: 6, key: '5', id: 'ragnarok', name: 'KOSANZE RAGNARAKU!', shortName: 'RAGNAROK', desc: 'Nhảy vọt lên không rồi giáng đại chùy Haki Bá Vương đỏ-tím phá hủy cả mặt đất!', cooldown: 13.5, energyCost: 40, damage: 285, range: 32, type: 'kaido_ragnarok', color: '#dc2626', icon: 'ultimate' }
         ]
       },
       {
@@ -209,17 +209,17 @@ window.AnimeArena.CHARACTERS = {
         id: 'hybrid_azure',
         name: 'Thú Nhân Thanh Long (Hybrid)',
         badge: 'HYBRID',
-        powerMult: 1.32,
+        powerMult: 1.24,
         speedMult: 1.18,
         auraColor: '#0ea5e9',
         transformCost: 50,
         skills: [
-          { slot: 1, key: '1', id: 'death_destroyer', name: 'Death Destroyer Bagua', shortName: 'Diệt Thế', desc: 'Siêu tốc độ dạng Hybrid tung cú Lôi Minh Bát Quái Diệt Thế bọc sét đỏ-đen hủy diệt!', cooldown: 5.5, energyCost: 18, damage: 215, range: 34, type: 'kaido_death_destroyer', color: '#dc2626', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'hybrid_boro_breath', name: 'Hybrid Boro Breath', shortName: 'Nhiệt Tức', desc: 'Khạc luồng Nhiệt Tức Hỏa Long rực cháy thiêu rụi mọi thứ trên đường thẳng!', cooldown: 6.2, energyCost: 20, damage: 195, range: 46, type: 'kaido_hybrid_boro_breath', color: '#f97316', icon: 'beam' },
-          { slot: 3, key: '3', id: 'roaring_ragnarok', name: 'Roaring Ragnarok', shortName: 'Cuồng Lôi', desc: 'Xoáy chùy Hassaikai cùng sét tím-đỏ giáng đòn Cuồng Lôi phá giáp toàn diện!', cooldown: 7.0, energyCost: 22, damage: 235, range: 28, type: 'kaido_roaring_ragnarok', color: '#7c3aed', icon: 'fist' },
-          { slot: 4, key: '4', id: 'dragon_twister_demolition', name: 'Dragon Twister', shortName: 'Long Quyển', desc: 'Xoáy thân tạo cơn lốc Thanh Long xanh-trắng cuốn tung đối thủ kèm lưỡi gió sắc!', cooldown: 8.0, energyCost: 22, damage: 205, range: 26, type: 'kaido_dragon_twister_demolition', color: '#0ea5e9', icon: 'wind' },
-          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Hybrid Hassaikai', shortName: 'Chùy Bá Vương', desc: 'Chuỗi 4 đòn Hassaikai dạng Hybrid tầm đánh xa & bùng sét Haki Bá Vương!', cooldown: 0.36, energyCost: 0, damage: 78, range: 11.2, type: 'kaido_kanabo_m1', color: '#0ea5e9', icon: 'fist' },
-          { slot: 6, key: '5', id: 'conqueror_sky_split', name: 'SKY-SPLITTING BAGUA!', shortName: 'XÉ TRỜI', desc: 'Đòn Haki Bá Vương tối thượng chẻ đôi bầu trời với cột sét đỏ-đen khổng lồ!', cooldown: 14.0, energyCost: 42, damage: 345, range: 40, type: 'kaido_conqueror_sky_split', color: '#ef4444', icon: 'ultimate' }
+          { slot: 1, key: '1', id: 'death_destroyer', name: 'Death Destroyer Bagua', shortName: 'Diệt Thế', desc: 'Siêu tốc độ dạng Hybrid tung cú Lôi Minh Bát Quái Diệt Thế bọc sét đỏ-đen hủy diệt!', cooldown: 5.8, energyCost: 18, damage: 205, range: 34, type: 'kaido_death_destroyer', color: '#dc2626', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'hybrid_boro_breath', name: 'Hybrid Boro Breath', shortName: 'Nhiệt Tức', desc: 'Khạc luồng Nhiệt Tức Hỏa Long rực cháy thiêu rụi mọi thứ trên đường thẳng!', cooldown: 6.4, energyCost: 20, damage: 190, range: 46, type: 'kaido_hybrid_boro_breath', color: '#f97316', icon: 'beam' },
+          { slot: 3, key: '3', id: 'roaring_ragnarok', name: 'Roaring Ragnarok', shortName: 'Cuồng Lôi', desc: 'Xoáy chùy Hassaikai cùng sét tím-đỏ giáng đòn Cuồng Lôi phá giáp toàn diện!', cooldown: 7.2, energyCost: 22, damage: 225, range: 28, type: 'kaido_roaring_ragnarok', color: '#7c3aed', icon: 'fist' },
+          { slot: 4, key: '4', id: 'dragon_twister_demolition', name: 'Dragon Twister', shortName: 'Long Quyển', desc: 'Xoáy thân tạo cơn lốc Thanh Long xanh-trắng cuốn tung đối thủ kèm lưỡi gió sắc!', cooldown: 8.2, energyCost: 22, damage: 195, range: 26, type: 'kaido_dragon_twister_demolition', color: '#0ea5e9', icon: 'wind' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Hybrid Hassaikai', shortName: 'Chùy Bá Vương', desc: 'Chuỗi 4 đòn Hassaikai dạng Hybrid tầm đánh xa & bùng sét Haki Bá Vương!', cooldown: 0.36, energyCost: 0, damage: 76, range: 11.2, type: 'kaido_kanabo_m1', color: '#0ea5e9', icon: 'fist' },
+          { slot: 6, key: '5', id: 'conqueror_sky_split', name: 'SKY-SPLITTING BAGUA!', shortName: 'XÉ TRỜI', desc: 'Đòn Haki Bá Vương tối thượng chẻ đôi bầu trời với cột sét đỏ-đen khổng lồ!', cooldown: 14.0, energyCost: 42, damage: 325, range: 40, type: 'kaido_conqueror_sky_split', color: '#ef4444', icon: 'ultimate' }
         ]
       },
       {
@@ -227,16 +227,16 @@ window.AnimeArena.CHARACTERS = {
         id: 'azure_dragon',
         name: 'Thanh Long Khổng Lồ',
         badge: 'THANH LONG',
-        powerMult: 1.65,
+        powerMult: 1.45,
         speedMult: 1.24,
         auraColor: '#38bdf8',
         skills: [
-          { slot: 1, key: '1', id: 'dragon_boro_breath', name: 'BORO BREATH!', shortName: 'Long Tức', desc: 'Thanh Long tụ hỏa cầu rồi phun đại pháo nhiệt tức Boro Breath thiêu cháy cả đấu trường!', cooldown: 5.8, energyCost: 20, damage: 245, range: 58, type: 'kaido_dragon_boro_breath', color: '#f97316', icon: 'beam' },
-          { slot: 2, key: '2', id: 'dragon_twister', name: 'DRAGON TWISTER!', shortName: 'Tam Long Quyển', desc: 'Triệu hồi 3 cơn đại lốc xoáy Thanh Long quét ngang bầu trời hất tung mọi đối thủ!', cooldown: 7.5, energyCost: 24, damage: 240, range: 38, type: 'kaido_dragon_twister', color: '#38bdf8', icon: 'wind' },
-          { slot: 3, key: '3', id: 'kaifu_barrage', name: 'KAIFU — Wind Scythes', shortName: 'Bão Liềm', desc: 'Phóng loạt lưỡi liềm gió Kaifu xanh ngọc cắt xé không khí với tốc độ siêu thanh!', cooldown: 5.2, energyCost: 18, damage: 215, range: 54, type: 'kaido_kaifu_barrage', color: '#10b981', icon: 'slash' },
-          { slot: 4, key: '4', id: 'flame_clouds_crash', name: 'Dragon Meteor Coil', shortName: 'Thiên Long', desc: 'Cưỡi Diễm Vân lao xuống như thiên thạch Thanh Long tạo vụ nổ chấn động cực đại!', cooldown: 7.0, energyCost: 22, damage: 260, range: 38, type: 'kaido_flame_clouds_crash', color: '#fb923c', icon: 'dragon' },
-          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Long Trảo & Cuồng Vĩ', shortName: 'Long Trảo', desc: 'Cào vuốt Thanh Long & quất đuôi rồng khổng lồ càn quét tầm xa 4 đòn liên hoàn!', cooldown: 0.42, energyCost: 0, damage: 92, range: 14.5, type: 'kaido_dragon_bite_m1', color: '#38bdf8', icon: 'dragon' },
-          { slot: 6, key: '5', id: 'flame_bagua', name: 'KAEN DAIKO — FLAME DRAGON!!', shortName: 'HỎA LONG', desc: 'Hóa Hỏa Long Đại Cự khổng lồ bao phủ biển lửa dung nham thiêu rụi toàn bộ chiến trường!', cooldown: 15.0, energyCost: 45, damage: 410, range: 56, type: 'kaido_flame_bagua', color: '#ea580c', icon: 'ultimate' }
+          { slot: 1, key: '1', id: 'dragon_boro_breath', name: 'BORO BREATH!', shortName: 'Long Tức', desc: 'Thanh Long tụ hỏa cầu rồi phun đại pháo nhiệt tức Boro Breath thiêu cháy cả đấu trường!', cooldown: 6.2, energyCost: 20, damage: 230, range: 58, type: 'kaido_dragon_boro_breath', color: '#f97316', icon: 'beam' },
+          { slot: 2, key: '2', id: 'dragon_twister', name: 'DRAGON TWISTER!', shortName: 'Tam Long Quyển', desc: 'Triệu hồi 3 cơn đại lốc xoáy Thanh Long quét ngang bầu trời (không cộng dồn sát thương cùng lúc)!', cooldown: 8.0, energyCost: 24, damage: 225, range: 38, type: 'kaido_dragon_twister', color: '#38bdf8', icon: 'wind' },
+          { slot: 3, key: '3', id: 'kaifu_barrage', name: 'KAIFU — Wind Scythes', shortName: 'Bão Liềm', desc: 'Phóng loạt 7 lưỡi liềm gió Kaifu xanh ngọc cắt xé không khí với tốc độ siêu thanh!', cooldown: 6.8, energyCost: 20, damage: 185, range: 54, type: 'kaido_kaifu_barrage', color: '#10b981', icon: 'slash' },
+          { slot: 4, key: '4', id: 'flame_clouds_crash', name: 'Dragon Meteor Coil', shortName: 'Thiên Long', desc: 'Cưỡi Diễm Vân lao xuống như thiên thạch Thanh Long tạo vụ nổ chấn động cực đại!', cooldown: 7.4, energyCost: 22, damage: 240, range: 38, type: 'kaido_flame_clouds_crash', color: '#fb923c', icon: 'dragon' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Long Trảo & Cuồng Vĩ', shortName: 'Long Trảo', desc: 'Cào vuốt Thanh Long & quất đuôi rồng khổng lồ càn quét tầm xa 4 đòn liên hoàn!', cooldown: 0.42, energyCost: 0, damage: 88, range: 14.5, type: 'kaido_dragon_bite_m1', color: '#38bdf8', icon: 'dragon' },
+          { slot: 6, key: '5', id: 'flame_bagua', name: 'KAEN DAIKO — FLAME DRAGON!!', shortName: 'HỎA LONG', desc: 'Hóa Hỏa Long Đại Cự khổng lồ bao phủ biển lửa dung nham thiêu rụi toàn bộ chiến trường!', cooldown: 15.0, energyCost: 45, damage: 360, range: 56, type: 'kaido_flame_bagua', color: '#ea580c', icon: 'ultimate' }
         ]
       }
     ]
@@ -257,7 +257,7 @@ window.AnimeArena.CHARACTERS = {
     accentColor: '#111827',
     glowColor: '#ef4444',
     stats: {
-      maxHp: 1180,
+      maxHp: 1240,
       maxEnergy: 100,
       speed: 15.6,
       jumpForce: 16.4,
@@ -282,10 +282,10 @@ window.AnimeArena.CHARACTERS = {
         transformCost: 50,
         skills: [
           { slot: 1, key: '1', id: 'bull_thrust', name: 'Bull Thrust', shortName: 'Hắc Ngưu Xung', desc: 'Lao xuyên tốc độ cao bằng đại kiếm Demon-Slayer phá giáp và hất tung địch (-8 EN địch).', cooldown: 4.8, energyCost: 14, damage: 145, range: 26, type: 'asta_bull_thrust', color: '#ef4444', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'black_slash', name: 'Black Slash', shortName: 'Hắc Trảm', desc: 'Vung kiếm Demon-Dweller phóng 3 lưỡi trảm Phản Ma Pháp đỏ-đen xuyên không (-6 EN địch).', cooldown: 4.5, energyCost: 14, damage: 135, count: 3, range: 46, type: 'asta_black_slash', color: '#dc2626', icon: 'slash' },
+          { slot: 2, key: '2', id: 'black_slash', name: 'Black Slash', shortName: 'Hắc Trảm', desc: 'Vung kiếm Demon-Dweller phóng 3 lưỡi trảm Phản Ma Pháp đỏ-đen xuyên không (-4 EN địch/tia).', cooldown: 4.5, energyCost: 14, damage: 135, count: 3, range: 46, type: 'asta_black_slash', color: '#dc2626', icon: 'slash' },
           { slot: 3, key: '3', id: 'causality_counter', name: 'Anti-Magic Counter', shortName: 'Phản Ma Pháp', desc: 'Thế thủ Phản Ma Pháp 1.4s: chặn đòn, hóa giải chiêu và nổ xung kích đỏ-đen đẩy lùi (-12 EN địch).', cooldown: 7.0, energyCost: 16, damage: 155, range: 16, type: 'asta_counter', color: '#991b1b', icon: 'shield' },
           { slot: 4, key: '4', id: 'black_hurricane', name: 'Black Hurricane', shortName: 'Hắc Toàn Phong', desc: 'Xoay cuồng phong Phản Ma Pháp hút đối thủ vào tâm bão và chém liên hoàn (-10 EN địch).', cooldown: 7.2, energyCost: 20, damage: 185, range: 22, type: 'asta_black_hurricane', color: '#b91c1c', icon: 'wind' },
-          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Demon-Slayer Slash', shortName: 'Đại Kiếm', desc: 'Chém liên hoàn 4 đòn bằng đại kiếm Demon-Slayer phủ Phản Ma Pháp (-3 EN địch/đòn)!', cooldown: 0.34, energyCost: 0, damage: 58, range: 8.6, type: 'asta_sword_m1', color: '#dc2626', icon: 'sword' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Demon-Slayer Slash', shortName: 'Đại Kiếm', desc: 'Chém liên hoàn 4 đòn bằng đại kiếm Demon-Slayer phủ Phản Ma Pháp (-3 EN địch/đòn)!', cooldown: 0.34, energyCost: 0, damage: 58, range: 9.6, type: 'asta_sword_m1', color: '#dc2626', icon: 'sword' },
           { slot: 6, key: '5', id: 'fate_release', name: 'DEMON-DESTROYER: FATE RELEASE!', shortName: 'ĐOẠN MỆNH', desc: 'Cắm kiếm Demon-Destroyer xuống đất kích nổ Lãnh Địa Phản Ma Pháp hút cạn 25 EN đối thủ!', cooldown: 13.5, energyCost: 40, damage: 275, range: 30, type: 'asta_fate_release', color: '#dc2626', icon: 'ultimate' }
         ]
       },
@@ -299,7 +299,7 @@ window.AnimeArena.CHARACTERS = {
         auraColor: '#ef4444',
         skills: [
           { slot: 1, key: '1', id: 'black_meteorite', name: 'Black Meteorite', shortName: 'Hắc Thiên Thạch', desc: 'Bung cánh quỷ lao như thiên thạch Phản Ma Pháp truy đuổi và chém nổ tung đối thủ (-12 EN địch)!', cooldown: 5.0, energyCost: 16, damage: 205, range: 38, type: 'asta_black_meteorite', color: '#dc2626', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'black_slash_barrage', name: 'Black Slash Barrage', shortName: 'Liên Hắc Trảm', desc: 'Phóng liên hoàn 5 lưỡi trảm Phản Ma Pháp khổng lồ truy đuổi cắt nát đối thủ!', cooldown: 5.2, energyCost: 18, damage: 195, count: 5, range: 52, type: 'asta_black_slash', color: '#ef4444', icon: 'slash' },
+          { slot: 2, key: '2', id: 'black_slash_barrage', name: 'Black Slash Barrage', shortName: 'Liên Hắc Trảm', desc: 'Phóng liên hoàn 5 lưỡi trảm Phản Ma Pháp truy đuổi nhẹ (-4 EN địch/tia)!', cooldown: 5.6, energyCost: 18, damage: 195, count: 5, range: 52, type: 'asta_black_slash', color: '#ef4444', icon: 'slash' },
           { slot: 3, key: '3', id: 'black_hurricane_ex', name: 'BLACK HURRICANE EX!', shortName: 'Bão Phản Ma', desc: 'Cơn lốc Phản Ma Pháp khổng lồ kèm sét đỏ-đen hút chặt đối thủ và chém xé liên hoàn!', cooldown: 7.5, energyCost: 22, damage: 235, range: 28, type: 'asta_black_hurricane', color: '#dc2626', icon: 'wind' },
           { slot: 4, key: '4', id: 'black_divider', name: 'BLACK DIVIDER!', shortName: 'Hắc Phân Kích', desc: 'Phóng đại đại kiếm Demon-Slayer khổng lồ bổ dọc xẻ toạc mặt đất phá giáp tuyệt đối!', cooldown: 7.8, energyCost: 24, damage: 265, range: 34, type: 'asta_black_divider', color: '#b91c1c', icon: 'sword' },
           { slot: 5, key: 'M1', id: 'basic_attack', name: 'Black Anti-Magic Slash', shortName: 'Hắc Kiếm', desc: 'Vung đại kiếm Black Asta phóng sóng chém đỏ-đen tầm xa (+40% tầm, -5 EN địch/đòn)!', cooldown: 0.32, energyCost: 0, damage: 76, range: 11.4, type: 'asta_sword_m1', color: '#ef4444', icon: 'sword' },
@@ -322,11 +322,11 @@ window.AnimeArena.CHARACTERS = {
     accentColor: '#38bdf8',
     glowColor: '#e2e8f0',
     stats: {
-      maxHp: 1120,
+      maxHp: 1160,
       maxEnergy: 100,
       speed: 16.8,
       jumpForce: 17.6,
-      baseDamage: 40,
+      baseDamage: 42,
       defense: 0.14
     },
     description: 'Chiến binh mạnh nhất nhân loại Levi Ackerman chuẩn tỉ lệ anime & gương mặt 1:1.Trang bị Áo Choàng Đôi Cánh Tự Do, Bộ Cơ Động ODM, Song Kiếm Thép Siêu Cứng cầm ngược & 2 hình thái: Đội Trưởng Trinh Sát → Huyết Thống Ackerman (tốc độ siêu thanh, Beyblade Xoáy Trảm & Mưa Lôi Thương)!',
@@ -346,12 +346,12 @@ window.AnimeArena.CHARACTERS = {
         auraColor: '#94a3b8',
         transformCost: 50,
         skills: [
-          { slot: 1, key: '1', id: 'odm_grapple', name: 'ODM Cyclone Grapple', shortName: 'Móc Xoáy ODM', desc: 'Bắn 2 dây móc thép ODM lao nhanh tới mục tiêu (không dịch chuyển), rồi xoay lốc song kiếm chém liên hoàn!', cooldown: 4.4, energyCost: 14, damage: 145, range: 36, type: 'levi_grapple', color: '#e2e8f0', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'beyblade_spin', name: 'Crimson Beyblade Spin', shortName: 'Xoáy Kiếm', desc: 'Xoay lốc xoáy song kiếm tốc độ cao cắt xé liên hoàn 5 nhát với luồng gió bạc-xanh & hơi khí ODM!', cooldown: 5.2, energyCost: 16, damage: 165, count: 5, range: 16, type: 'levi_beyblade', color: '#38bdf8', icon: 'wind' },
-          { slot: 3, key: '3', id: 'nape_dash', name: 'ODM Double-Orbit Slash', shortName: 'Song Vòng Trảm', desc: 'Bắn dây móc quanh kẻ địch, đu dây bay 2 vòng tốc độ vừa phải và liên tục chém phá giáp (Guard Break)!', cooldown: 6.2, energyCost: 18, damage: 175, range: 28, type: 'levi_nape_dash', color: '#f87171', icon: 'slash' },
-          { slot: 4, key: '4', id: 'thunder_spear', name: 'Thunder Spear Volley', shortName: 'Lôi Thương', desc: 'Phóng 2 ngọn Lôi Thương (Thunder Spear) phun lửa phản lực phát nổ rực lửa kèm tia sét AoE!', cooldown: 7.0, energyCost: 22, damage: 195, count: 2, range: 46, type: 'levi_thunder_spear', color: '#f97316', icon: 'beam' },
-          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Song Kiếm ODM (M1)', shortName: 'Song Kiếm', desc: 'Chém liên hoàn 4 đòn tốc độ cao bằng song kiếm thép siêu cứng cầm ngược!', cooldown: 0.26, energyCost: 0, damage: 46, range: 8.4, type: 'levi_blade_m1', color: '#e2e8f0', icon: 'dagger' },
-          { slot: 6, key: '5', id: 'humanity_strongest', name: 'CHIẾN THẦN TRINH SÁT!', shortName: 'ĐỘC TÔN', desc: 'Đu dây liên hoàn chém nhiều góc rồi phóng vút lên trời, lao xuống bổ dọc kết liễu như cảnh chém Beast Titan!', cooldown: 13.5, energyCost: 40, damage: 285, range: 40, type: 'levi_humanity_strongest', color: '#38bdf8', icon: 'ultimate' }
+          { slot: 1, key: '1', id: 'odm_grapple', name: 'ODM Cyclone Grapple', shortName: 'Móc Xoáy ODM', desc: 'Bắn 2 dây móc thép ODM lao nhanh tới mục tiêu (i-frame 0.35s), xoay lốc song kiếm phá giáp đòn cuối!', cooldown: 4.4, energyCost: 14, damage: 155, range: 36, type: 'levi_grapple', color: '#e2e8f0', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'beyblade_spin', name: 'Crimson Beyblade Spin', shortName: 'Xoáy Kiếm', desc: 'Xoay lốc xoáy song kiếm tốc độ cao cắt xé liên hoàn 5 nhát (i-frame 0.4s) & phá giáp đòn cuối!', cooldown: 5.2, energyCost: 16, damage: 170, count: 5, range: 16, type: 'levi_beyblade', color: '#38bdf8', icon: 'wind' },
+          { slot: 3, key: '3', id: 'nape_dash', name: 'ODM Double-Orbit Slash', shortName: 'Song Vòng Trảm', desc: 'Bắn dây móc quanh kẻ địch, đu dây bay 2 vòng (i-frame 0.5s đầu) và liên tục chém phá giáp!', cooldown: 6.2, energyCost: 18, damage: 180, range: 28, type: 'levi_nape_dash', color: '#f87171', icon: 'slash' },
+          { slot: 4, key: '4', id: 'thunder_spear', name: 'Thunder Spear Volley', shortName: 'Lôi Thương', desc: 'Phóng 2 ngọn Lôi Thương (Thunder Spear) phun lửa phản lực phát nổ sét AoE & phá giáp khi trúng trực diện!', cooldown: 7.0, energyCost: 22, damage: 215, count: 2, range: 46, type: 'levi_thunder_spear', color: '#f97316', icon: 'beam' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Song Kiếm ODM (M1)', shortName: 'Song Kiếm', desc: 'Chém liên hoàn 4 đòn tốc độ cao bằng song kiếm thép siêu cứng cầm ngược (+7 EN/đòn)!', cooldown: 0.26, energyCost: 0, damage: 46, range: 8.4, type: 'levi_blade_m1', color: '#e2e8f0', icon: 'dagger' },
+          { slot: 6, key: '5', id: 'humanity_strongest', name: 'CHIẾN THẦN TRINH SÁT!', shortName: 'ĐỘC TÔN', desc: 'Đu dây liên hoàn chém nhiều góc rồi phóng vút lên trời, lao xuống bổ dọc kết liễu như cảnh chém Beast Titan!', cooldown: 13.5, energyCost: 40, damage: 315, range: 40, type: 'levi_humanity_strongest', color: '#38bdf8', icon: 'ultimate' }
         ]
       },
       {
@@ -359,16 +359,16 @@ window.AnimeArena.CHARACTERS = {
         id: 'ackerman_awakened',
         name: 'Levi — Huyết Thống Ackerman',
         badge: 'ACKERMAN',
-        powerMult: 1.35,
+        powerMult: 1.40,
         speedMult: 1.25,
         auraColor: '#38bdf8',
         skills: [
-          { slot: 1, key: '1', id: 'lightning_grapple', name: 'Lightning Cyclone Grapple', shortName: 'Chớp Xoáy ODM', desc: 'Tăng áp bình khí lao vút bằng 2 dây cáp lam tới mục tiêu và tung cơn lốc song kiếm 5 nhát chí mạng!', cooldown: 4.2, energyCost: 16, damage: 205, range: 46, type: 'levi_grapple', color: '#38bdf8', icon: 'teleport' },
-          { slot: 2, key: '2', id: 'tempest_sawblade', name: 'Tempest Sawblade EX', shortName: 'Cuồng Xoáy EX', desc: 'Cơn lốc lưỡi cưa bạc-lam-đỏ khổng lồ cuốn xoáy và chém xé liên hoàn 7 nhát phá giáp!', cooldown: 5.0, energyCost: 18, damage: 230, count: 7, range: 22, type: 'levi_beyblade', color: '#60a5fa', icon: 'wind' },
-          { slot: 3, key: '3', id: 'ackerman_zero_step', name: 'Ackerman Orbit Execution', shortName: 'Song Vòng EX', desc: 'Móc cáp bay 2 vòng quanh kẻ địch liên tiếp tung 8 nhát trảm thập tự & phá giáp kết liễu!', cooldown: 5.6, energyCost: 20, damage: 245, range: 36, type: 'levi_nape_dash', color: '#ef4444', icon: 'slash' },
-          { slot: 4, key: '4', id: 'apocalypse_spears', name: 'Apocalypse Thunder Spears', shortName: 'Bão Lôi Thương', desc: 'Oanh tạc liên hoàn 4 ngọn Lôi Thương bùng nổ lửa-sét dây chuyền toàn chiến trường!', cooldown: 6.8, energyCost: 24, damage: 265, count: 4, range: 52, type: 'levi_thunder_spear', color: '#fb923c', icon: 'beam' },
-          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Ackerman Reverse-Grip', shortName: 'Phong Kiếm', desc: 'Vung song kiếm siêu tốc phóng lưỡi gió bạc-xanh (+35% tầm đánh)!', cooldown: 0.23, energyCost: 0, damage: 60, range: 11.4, type: 'levi_blade_m1', color: '#38bdf8', icon: 'dagger' },
-          { slot: 6, key: '5', id: 'kennys_nightmare', name: 'ACKERMAN — VÔ SONG TRẢM!', shortName: 'VÔ SONG TRẢM', desc: 'Liên hoàn ODM 8 góc giữa không trung, phóng vút lên đỉnh trời rồi bổ dọc xoáy thiên thạch chém nát mặt đất!', cooldown: 14.0, energyCost: 44, damage: 380, range: 50, type: 'levi_ultimate_eclipse', color: '#38bdf8', icon: 'ultimate' }
+          { slot: 1, key: '1', id: 'lightning_grapple', name: 'Lightning Cyclone Grapple', shortName: 'Chớp Xoáy ODM', desc: 'Tăng áp bình khí lao vút bằng 2 dây cáp lam tới mục tiêu và tung cơn lốc song kiếm 5 nhát chí mạng!', cooldown: 4.2, energyCost: 16, damage: 210, range: 46, type: 'levi_grapple', color: '#38bdf8', icon: 'teleport' },
+          { slot: 2, key: '2', id: 'tempest_sawblade', name: 'Tempest Sawblade EX', shortName: 'Cuồng Xoáy EX', desc: 'Cơn lốc lưỡi cưa bạc-lam-đỏ khổng lồ cuốn xoáy và chém xé liên hoàn 7 nhát phá giáp!', cooldown: 5.0, energyCost: 18, damage: 235, count: 7, range: 22, type: 'levi_beyblade', color: '#60a5fa', icon: 'wind' },
+          { slot: 3, key: '3', id: 'ackerman_zero_step', name: 'Ackerman Orbit Execution', shortName: 'Song Vòng EX', desc: 'Móc cáp bay 2 vòng quanh kẻ địch liên tiếp tung 8 nhát trảm thập tự & phá giáp kết liễu!', cooldown: 5.6, energyCost: 20, damage: 250, range: 36, type: 'levi_nape_dash', color: '#ef4444', icon: 'slash' },
+          { slot: 4, key: '4', id: 'apocalypse_spears', name: 'Apocalypse Thunder Spears', shortName: 'Bão Lôi Thương', desc: 'Oanh tạc liên hoàn 4 ngọn Lôi Thương bùng nổ lửa-sét phá giáp toàn chiến trường!', cooldown: 6.8, energyCost: 24, damage: 290, count: 4, range: 52, type: 'levi_thunder_spear', color: '#fb923c', icon: 'beam' },
+          { slot: 5, key: 'M1', id: 'basic_attack', name: 'Ackerman Reverse-Grip', shortName: 'Phong Kiếm', desc: 'Vung song kiếm siêu tốc phóng lưỡi gió bạc-xanh (+35% tầm đánh, +7 EN/đòn)!', cooldown: 0.23, energyCost: 0, damage: 60, range: 11.4, type: 'levi_blade_m1', color: '#38bdf8', icon: 'dagger' },
+          { slot: 6, key: '5', id: 'kennys_nightmare', name: 'ACKERMAN — VÔ SONG TRẢM!', shortName: 'VÔ SONG TRẢM', desc: 'Liên hoàn ODM 8 góc giữa không trung, phóng vút lên đỉnh trời rồi bổ dọc xoáy thiên thạch chém nát mặt đất!', cooldown: 14.0, energyCost: 44, damage: 400, range: 50, type: 'levi_ultimate_eclipse', color: '#38bdf8', icon: 'ultimate' }
         ]
       }
     ]

@@ -997,8 +997,8 @@ class CombatEngine {
     let healNote = '';
     if (fighter.charId === 'jinwoo') {
       if (fighter.hp < fighter.maxHp) {
-        const gained = Math.min(175, Math.round(fighter.maxHp - fighter.hp));
-        fighter.hp = Math.min(fighter.maxHp, fighter.hp + 175);
+        const gained = Math.min(90, Math.round(fighter.maxHp - fighter.hp));
+        fighter.hp = Math.min(fighter.maxHp, fighter.hp + 90);
         if (gained > 0) {
           this.game.spawnDamagePopup(fighter.pos, `+${gained} HP (LEVEL UP!)`, '#4ade80');
           healNote = ` • +${gained} HP`;
@@ -1008,7 +1008,7 @@ class CombatEngine {
       }
       if (nextIdx >= 1) {
         this.activateAwakening(fighter, nextIdx >= 2 ? 22 : 16);
-        fighter.buffTimer = Math.max(fighter.buffTimer || 0, nextIdx >= 2 ? 12.0 : 8.0);
+        fighter.buffTimer = Math.max(fighter.buffTimer || 0, 6.0);
         if (this.vfxPool) {
           const jFoot = new THREE.Vector3(fighter.pos.x, Math.max(0.18, fighter.pos.y + 0.18), fighter.pos.z);
           this.vfxPool.spawnShockwaveRing(jFoot, 0x6b21a8, nextIdx >= 2 ? 24 : 18, 0.72);
@@ -1399,16 +1399,11 @@ class CombatEngine {
     if (attacker === this.game.localPlayer && !isRemoteReplay && typeof this.game.getCrosshairAimInfo === 'function') {
       const aim = this.game.getCrosshairAimInfo((skill.range || 30) + 12);
       const skillRange = skill.range || 10;
-      const kaidoInRange = attacker.charId === 'kaido' && target && target.hp > 0 && aim.distToTarget <= skillRange + 2.6;
-      const kaidoHitRoll = kaidoInRange ? (aim.onTarget || Math.random() < 0.80) : false;
-
-      if (kaidoInRange && kaidoHitRoll && !aim.onTarget && target && target.hp > 0) {
-        attacker.yaw = Math.atan2(target.pos.x - attacker.pos.x, target.pos.z - attacker.pos.z);
-      } else {
-        const horizLen = Math.hypot(aim.rayDir.x, aim.rayDir.z);
-        if (horizLen > 0.01) {
-          attacker.yaw = Math.atan2(aim.rayDir.x, aim.rayDir.z);
-        }
+      const kaidoInRange = false;
+      const kaidoHitRoll = false;
+      const horizLen = Math.hypot(aim.rayDir.x, aim.rayDir.z);
+      if (horizLen > 0.01) {
+        attacker.yaw = Math.atan2(aim.rayDir.x, aim.rayDir.z);
       }
       attacker._skillAimCtx = {
         isLocalPlayer: true,
@@ -1447,8 +1442,8 @@ class CombatEngine {
     const fwd = new THREE.Vector3(Math.sin(attacker.yaw), 0, Math.cos(attacker.yaw)).normalize();
     // Apply +10% cumulative form multiplier (SSJ1-4, Gear 3-5, Kurama!) + temporary buff
     const baseMult = form.powerMult || 1.0;
-    const domainDmg = this.isInDomain(attacker) ? 1.15 : 1.0;
-    const dmgScale = baseMult * (attacker.buffTimer > 0 ? 1.2 : 1.0) * domainDmg;
+    const domainDmg = this.isInDomain(attacker) ? 1.10 : 1.0;
+    const dmgScale = baseMult * (attacker.buffTimer > 0 ? 1.10 : 1.0) * domainDmg;
     const sfx = window.AnimeArena.sound;
 
     // Broadcast skill to remote peer if local player initiated it
@@ -1742,7 +1737,7 @@ class CombatEngine {
         break;
       case 'sj_monarch_domain':
         sfx.play('arise');
-        this.game.showSkillBanner("MONARCH'S DOMAIN (+15% DMG/DEF/SPEED!)", '#a855f7');
+        this.game.showSkillBanner("MONARCH'S DOMAIN (+10% DMG/DEF/SPEED!)", '#a855f7');
         this.doSjMonarchDomain(attacker, target, skill, dmgScale);
         break;
       case 'sj_shadow_surge':
@@ -4307,7 +4302,7 @@ class CombatEngine {
           vel: dir.multiplyScalar(isWall ? 60 : 55),
           homing: 2.6,
           radius: 1.55,
-          damage: skill.damage * dmgScale,
+          damage: (skill.damage / count) * dmgScale,
           color: isWall ? '#f97316' : '#f59e0b',
           impactAccent: isWall ? '#dc2626' : '#fbbf24',
           ringColor: isWall ? 0xdc2626 : 0xf59e0b,
@@ -4479,7 +4474,7 @@ class CombatEngine {
         if (target && target.hp > 0 && target.pos.distanceTo(center) <= 10.5) {
           target.blocking = false;
           target.vel.y = -22;
-          this.applyDamage(attacker, target, (skill.damage / 5.5) * dmgScale, new THREE.Vector3(0, -14, 0), 0.38, i >= 9);
+          this.applyDamage(attacker, target, (skill.damage / 12) * dmgScale, new THREE.Vector3(0, -14, 0), 0.38, i >= 9);
         }
       }, 100 + i * 72);
     }
@@ -4579,7 +4574,7 @@ class CombatEngine {
       }
     });
 
-    const count = 18;
+    const count = skill.count || 12;
     for (let i = 0; i < count; i++) {
       setTimeout(() => {
         if (attacker.hp <= 0) return;
@@ -4609,7 +4604,7 @@ class CombatEngine {
           vel: dir.multiplyScalar(58),
           homing: 2.3,
           radius: 1.45,
-          damage: (skill.damage * 0.72) * dmgScale,
+          damage: (skill.damage / count) * dmgScale,
           color: '#f59e0b',
           impactAccent: '#dc2626',
           ringColor: 0xf59e0b,
@@ -4627,8 +4622,8 @@ class CombatEngine {
     this.game.showSkillBanner('GILGAMESH: "ZASSHU!!" (TẠP CHỦNG — PHẢN ĐÒN)', '#f59e0b');
     this.game.spawnDamagePopup(attacker.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), '👑 "ZASSHU!!"', '#f59e0b');
     attacker.anim = 'gil_zasshu_turn';
-    attacker.animTimer = 2.4;
-    attacker.zasshuCounterTimer = 2.4;
+    attacker.animTimer = 1.6;
+    attacker.zasshuCounterTimer = 1.6;
     attacker.zasshuSkill = skill;
     attacker.zasshuDmgScale = dmgScale;
 
@@ -5021,6 +5016,7 @@ class CombatEngine {
       this.scene.add(blastGrp);
 
       let hitTick = 0;
+      let beamHits = 0;
       this.effects.push({
         mesh: blastGrp,
         life: 1.4,
@@ -5042,15 +5038,16 @@ class CombatEngine {
           }
 
           hitTick += dt;
-          if (hitTick >= 0.18 && target && target.hp > 0) {
+          if (hitTick >= 0.18 && beamHits < 7 && target && target.hp > 0) {
             hitTick = 0;
             const toT = new THREE.Vector3().subVectors(target.pos, origin);
             const proj = toT.dot(liveFwd);
             if (proj > -2 && proj <= blastLen + 4) {
               const perp = toT.clone().addScaledVector(liveFwd, -proj).length();
               if (perp <= 7.8) {
+                beamHits++;
                 target.blocking = false;
-                this.applyDamage(attacker, target, (skill.damage / 5.5) * dmgScale, liveFwd.clone().multiplyScalar(18).add(new THREE.Vector3(0, 6, 0)), 0.45, true);
+                this.applyDamage(attacker, target, (skill.damage / 7) * dmgScale, liveFwd.clone().multiplyScalar(18).add(new THREE.Vector3(0, 6, 0)), 0.45, true);
               }
             }
           }
@@ -5219,7 +5216,7 @@ class CombatEngine {
         underSeal.rotation.z += dt * 4.5;
 
         bombTick += dt;
-        if (bombTick >= 0.14) {
+        if (bombTick >= 0.14 && swordIdx < 11) {
           bombTick = 0;
           swordIdx++;
           window.AnimeArena.sound.play('slash');
@@ -5256,7 +5253,7 @@ class CombatEngine {
             if (swordIdx % 2 === 0) this.spawnCrater(dropPos, 4.5, 0xea580c);
             if (target && target.hp > 0 && target.pos.distanceTo(dropPos) <= 9.5) {
               target.blocking = false;
-              this.applyDamage(attacker, target, (skill.damage / 5.5) * dmgScale, new THREE.Vector3(0, 5.5, 0), 0.35, true);
+              this.applyDamage(attacker, target, (skill.damage / 11) * dmgScale, new THREE.Vector3(0, 5.5, 0), 0.35, true);
             }
           }, 130);
         }
@@ -5384,7 +5381,7 @@ class CombatEngine {
 
     if (target && target.hp > 0 && attacker.pos.distanceTo(target.pos) <= (skill.range || 44)) {
       target.blocking = false;
-      target.stunTimer = Math.max(target.stunTimer, 2.0);
+      target.stunTimer = Math.max(target.stunTimer, 1.2);
       this.game.spawnDamagePopup(target.pos, '⛓️ ENKIDU TRÓI CHẶT!', '#f59e0b');
 
       for (let i = 0; i < 6; i++) {
@@ -5616,7 +5613,7 @@ class CombatEngine {
         this.spawnRingWave(aimPoint, isAwakened ? 0xdc2626 : 0xf59e0b, 8.2, 0.38);
         this.game.addShake(0.35);
       }
-      attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 9);
+      attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 8);
     }
   }
 
@@ -7504,7 +7501,7 @@ class CombatEngine {
     attacker.anim = 'skill';
     attacker.animTimer = 0.7;
     const radius = skill.range || 20;
-    const duration = 10.0;
+    const duration = 7.5;
     const cx = attacker.pos.x, cz = attacker.pos.z;
 
     const grp = new THREE.Group();
@@ -7816,8 +7813,15 @@ class CombatEngine {
     attacker.animTimer = 0.75;
 
     const pool = ['knight', 'knight', 'mage', 'healer'];
+    const nonHealerPool = ['knight', 'knight', 'mage'];
+    let healerCount = 0;
     for (let i = 0; i < count; i++) {
-      const who = i === 0 ? 'knight' : (i === 1 ? 'mage' : (i === 2 ? 'healer' : pool[Math.floor(Math.random() * pool.length)]));
+      let who;
+      if (i === 0) who = 'knight';
+      else if (i === 1) who = 'mage';
+      else if (i === 2) who = 'healer';
+      else who = (healerCount < 2 ? pool : nonHealerPool)[Math.floor(Math.random() * (healerCount < 2 ? pool.length : nonHealerPool.length))];
+      if (who === 'healer') healerCount++;
       const ang = (i / count) * Math.PI * 2;
       const dist = isBig ? (4.5 + (i % 3) * 2.6) : (3.8 + (i % 2) * 1.4);
       const sx = attacker.pos.x + Math.sin(attacker.yaw + ang) * dist;
@@ -7829,7 +7833,7 @@ class CombatEngine {
         quiet: isBig && i > 4,
         damage: (skill.damage || 60) * dmgScale * (isBig ? 0.52 : 0.85),
         hitsLeft: who === 'mage' ? 3 : (who === 'healer' ? 99 : 2),
-        life: isBig ? 13 : 11
+        life: isBig ? 10 : 9
       });
     }
   }
@@ -8741,8 +8745,10 @@ class CombatEngine {
             target.pos.addScaledVector(toC.normalize(), dt * 12.5);
           }
           tickAcc += dt;
-          if (tickAcc >= 0.32 && dist <= radius * 1.45) {
+          const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+          if (tickAcc >= 0.32 && dist <= radius * 1.45 && nowMs - (target._kaidoCycloneTickAt || 0) >= 300) {
             tickAcc = 0;
+            target._kaidoCycloneTickAt = nowMs;
             const kb = new THREE.Vector3((Math.random() - 0.5) * 6, 6.5, (Math.random() - 0.5) * 6);
             this.applyDamage(attacker, target, tickDmg, kb, 0.28, e.life < 0.45);
           }
@@ -8795,8 +8801,7 @@ class CombatEngine {
       const horiz = new THREE.Vector3(toTarget.x, 0, toTarget.z);
       const dist = horiz.length();
       const facingDot = dist > 0.01 ? horiz.clone().normalize().dot(fwd) : 1;
-      const kaidoGiantHit = !!(attacker._skillAimCtx && attacker._skillAimCtx.kaidoHitRoll);
-      if (dist <= reach + 2.4 && Math.abs(toTarget.y) <= 7.0 && (kaidoGiantHit || dist < 4.0 || facingDot > 0.18)) {
+      if (dist <= reach + 2.4 && Math.abs(toTarget.y) <= 7.0 && (dist < 4.0 || facingDot > 0.18)) {
         const dmg = (skill.damage || 64) * (isFinisher ? 1.52 : 1.0) * dmgScale;
         const kb = fwd.clone().multiplyScalar(isFinisher ? 24 : 9.5);
         kb.y = isFinisher ? 8.5 : 2.6;
@@ -8879,7 +8884,7 @@ class CombatEngine {
       const ang = attacker.yaw + offset;
       const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)).normalize();
       const origin = attacker.pos.clone().addScaledVector(dir, 2.6).add(new THREE.Vector3(0, 2.2, 0));
-      this.spawnKaidoWindCrescent(origin, dir, attacker, target, (skill.damage * 0.52) * dmgScale, {
+      this.spawnKaidoWindCrescent(origin, dir, attacker, target, (skill.damage * 0.38) * dmgScale, {
         scale: idx === 1 ? 3.4 : 2.8,
         speed: 46,
         tiltZ: (idx - 1) * 0.35,
@@ -9559,8 +9564,7 @@ class CombatEngine {
       const horiz = new THREE.Vector3(toT.x, 0, toT.z);
       const dist = horiz.length();
       const dot = dist > 0.01 ? horiz.clone().normalize().dot(fwd) : 1;
-      const kaidoGiantHit = !!(attacker._skillAimCtx && attacker._skillAimCtx.kaidoHitRoll);
-      if (dist <= reach + 2.6 && (kaidoGiantHit || dist < 6.0 || dot > 0.15)) {
+      if (dist <= reach + 2.6 && (dist < 6.0 || dot > 0.15)) {
         const dmg = (skill.damage || 92) * (isFinisher ? 1.5 : 1.0) * dmgScale;
         const kb = fwd.clone().multiplyScalar(isFinisher ? 28 : 12).setY(isFinisher ? 10 : 3.5);
         this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.55 : 0.22, isFinisher);
@@ -9589,7 +9593,7 @@ class CombatEngine {
             origin
           ).normalize();
         }
-        this.spawnKaidoWindCrescent(origin, dir, attacker, target, (skill.damage / 4.2) * dmgScale, {
+        this.spawnKaidoWindCrescent(origin, dir, attacker, target, (skill.damage / count) * dmgScale, {
           scale: 2.9,
           speed: 58,
           tiltZ: (i % 2 === 0 ? 0.45 : -0.45) + (Math.random() - 0.5) * 0.4,
@@ -10279,15 +10283,15 @@ class CombatEngine {
           owner: attacker,
           target,
           vel: dir.multiplyScalar(isBlackAsta ? 56 : 48),
-          homing: isBlackAsta ? 2.8 : 0.9,
+          homing: isBlackAsta ? 1.4 : 0.9,
           radius: scale * 0.85,
-          damage: (skill.damage / (isBlackAsta ? 3.2 : 2.1)) * dmgScale,
+          damage: (skill.damage / (isBlackAsta ? 4.2 : 2.5)) * dmgScale,
           color: '#dc2626',
           life: 1.5,
           kbForce: 11,
           sjTrail: '#dc2626',
           sjDaggerImpact: true,
-          astaDrainEn: 6
+          astaDrainEn: 4
         });
       }, i * 88);
     }
@@ -11312,7 +11316,7 @@ class CombatEngine {
             const kbDir = new THREE.Vector3().subVectors(m.target.pos, fighter.pos).setY(0);
             if (kbDir.lengthSq() < 0.01) kbDir.set(Math.sin(fighter.yaw), 0, Math.cos(fighter.yaw));
             kbDir.normalize();
-            if (isLast && isF1) m.target.blocking = false;
+            if (isLast) m.target.blocking = false;
             const partDmg = m.totalDmg * (isLast ? 0.37 : (0.63 / (m.cycloneHits - 1)));
             this.applyDamage(
               fighter,
@@ -11696,6 +11700,7 @@ class CombatEngine {
         const dmg = skill.damage * dmgScale * (isFinisher ? 1.35 : 1.0);
         const kb = fwd.clone().multiplyScalar(isFinisher ? 18 : 6).setY(isFinisher ? 5.5 : 1.2);
         this.applyDamage(attacker, target, dmg, kb, isFinisher ? 0.34 : 0.11, isFinisher);
+        attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 7);
         const hitPt = target.pos.clone().add(new THREE.Vector3(0, 1.75, 0));
         this.spawnLeviXSlash(hitPt, isF1 ? 0x7dd3fc : 0xf8fafc, isFinisher ? 1.18 : 0.74, { accentHex: 0xffffff, duration: isFinisher ? 0.30 : 0.22 });
         if (this.vfxPool) {
@@ -11735,6 +11740,7 @@ class CombatEngine {
 
     attacker.anim = 'dash';
     attacker.animTimer = zipDur + cycloneDur;
+    attacker.invulnerable = Math.max(attacker.invulnerable || 0, 0.35);
     attacker.yaw = Math.atan2(dir.x, dir.z);
 
     // Live twin dark-brown steel wires pulling Levi smoothly toward the target
@@ -11777,6 +11783,7 @@ class CombatEngine {
     const totalDur = (hits - 1) * 0.115 + 0.22;
     attacker.anim = 'skill';
     attacker.animTimer = totalDur + 0.1;
+    attacker.invulnerable = Math.max(attacker.invulnerable || 0, 0.40);
     attacker.leviSpinTimer = totalDur + 0.12;
 
     // Initial upward ground steam swirl
@@ -11866,6 +11873,7 @@ class CombatEngine {
 
     attacker.anim = 'dash';
     attacker.animTimer = duration + 0.15;
+    attacker.invulnerable = Math.max(attacker.invulnerable || 0, 0.50);
 
     const motion = {
       kind: 'orbit_slash',
@@ -12422,9 +12430,8 @@ class CombatEngine {
       const ctx = attacker._skillAimCtx;
       const recentAim = (performance.now() - ctx.timestamp) < 1600;
       const inHitboxRange = ctx.distToTarget <= ctx.skillRange + (attacker.charId === 'kaido' ? 2.6 : 2.4);
-      const kaidoPasses = attacker.charId === 'kaido' && inHitboxRange && !!ctx.kaidoHitRoll;
       const normalPasses = ctx.onTarget && inHitboxRange;
-      if (recentAim && !normalPasses && !kaidoPasses) {
+      if (recentAim && !normalPasses) {
         if (!ctx._missShown) {
           ctx._missShown = true;
           this.game.spawnDamagePopup(
@@ -12437,9 +12444,10 @@ class CombatEngine {
       }
     }
 
-    // Check Gilgamesh One-Shot Kill (Tất Sát) when his 10s Immortal Passive is active!
-    const isOneShot = !!(attacker && (attacker.gilgameshImmortalTimer || 0) > 0);
-    const effectiveRaw = isOneShot ? 9999 : rawDamage;
+    // Gilgamesh Passive: +35% DMG boost while 3s Immortal state is active (no 9999 one-shot)
+    const isOneShot = false;
+    const gilPassiveBoost = (attacker && (attacker.gilgameshImmortalTimer || 0) > 0) ? 1.35 : 1.0;
+    const effectiveRaw = rawDamage * gilPassiveBoost;
 
     // In Online Mode, attacker's client is authoritative for its own hits to prevent HP desync
     if (this.game.mode === 'online' && !fromNetwork) {
@@ -12472,7 +12480,7 @@ class CombatEngine {
       return;
     }
 
-    // Gilgamesh 10-Second Complete Immortality check!
+    // Gilgamesh 3-Second Complete Immortality check!
     if ((target.gilgameshImmortalTimer || 0) > 0) {
       this.game.spawnDamagePopup(target.pos, '👑 BẤT TỬ!', '#fde047');
       window.AnimeArena.sound.play('block');
@@ -12500,9 +12508,9 @@ class CombatEngine {
       return;
     }
 
-    let finalDmg = isOneShot ? 9999 : effectiveRaw * (1 - (target.config.stats.defense || 0));
+    let finalDmg = effectiveRaw * (1 - (target.config.stats.defense || 0));
     if (!isOneShot && this.isInDomain(target)) {
-      finalDmg *= 0.85; // Monarch's Domain +15% DEF!
+      finalDmg *= 0.90; // Monarch's Domain +10% DEF!
     }
     let blocked = false;
     if (target.blocking && !isOneShot) {
@@ -12517,16 +12525,16 @@ class CombatEngine {
     target.hp = Math.max(0, target.hp - finalDmg);
     target.energy = Math.min(target.maxEnergy, target.energy + 7);
 
-    // TRIGGER GILGAMESH PASSIVE AT <= 30% HP: 10s IMMORTALITY + ONE-SHOT KILL!
+    // TRIGGER GILGAMESH PASSIVE AT <= 30% HP: 3s IMMORTALITY + 35% DMG!
     if (target.config.passive === 'gilgamesh_immortal_oneshot' && !target.gilgameshPassiveUsed && target.hp <= target.maxHp * 0.30) {
       target.gilgameshPassiveUsed = true;
       target.hp = Math.max(Math.ceil(target.maxHp * 0.15), target.hp); // Survives lethal blow & stands immortal!
-      target.gilgameshImmortalTimer = 10.0;
+      target.gilgameshImmortalTimer = 3.0;
       window.AnimeArena.sound.play('excalibur');
       this.spawnRingWave(target.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xfacc15, 22, 0.9);
       this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), '#ef4444', 36);
       this.game.addShake(0.95);
-      this.game.showSkillBanner('👑 GILGAMESH: BẤT TỬ 10 GIÂY — CHIÊU THỨC TẤT SÁT!', '#fde047');
+      this.game.showSkillBanner('👑 GILGAMESH: BẤT TỬ 3 GIÂY & +35% SÁT THƯƠNG!', '#fde047');
     }
 
     // Compute visceral impact point & directional hit vector (biased along strike knockback)
@@ -12625,7 +12633,7 @@ class CombatEngine {
 
     this.game.spawnDamagePopup(
       target.pos,
-      isOneShot ? '⚡ TẤT SÁT -9999!!' : (blocked ? `CHẶN -${finalDmg}` : (isHeavy ? `-${finalDmg}!` : `-${finalDmg}`)),
+      blocked ? `CHẶN -${finalDmg}` : (isHeavy ? `-${finalDmg}!` : `-${finalDmg}`),
       isOneShot ? '#ef4444' : (blocked ? '#93c5fd' : (isHeavy ? '#fde047' : '#f87171'))
     );
 
@@ -12740,6 +12748,7 @@ class CombatEngine {
           kb.y = p.giantExplosion ? 10 : (p.thunderSpear ? 11 : 4);
           this._inProjectileHit = true;
           try {
+            if (p.thunderSpear) p.target.blocking = false;
             this.applyDamage(p.owner, p.target, p.damage, kb, p.giantExplosion ? 0.8 : (p.thunderSpear ? 0.65 : 0.25), !!(p.giantExplosion || p.thunderSpear));
           } finally {
             this._inProjectileHit = false;
@@ -12847,7 +12856,7 @@ class CombatEngine {
         if (distO <= 9.5 && s.healTimer <= 0 && (!s.spawnRise || s.spawnRise <= 0.1)) {
           s.healTimer = 1.0;
           if (s.owner.hp < s.owner.maxHp) {
-            const hAmt = 14;
+            const hAmt = 10;
             s.owner.hp = Math.min(s.owner.maxHp, s.owner.hp + hAmt);
             this.spawnBurst(s.owner.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '#4ade80', 6);
             this.game.spawnDamagePopup(s.owner.pos, `+${hAmt} HP`, '#4ade80');

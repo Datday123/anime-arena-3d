@@ -1669,7 +1669,7 @@ class AnimeArenaGame {
     fighter.energy = Math.max(0, fighter.energy - DASH_COST);
     fighter.charging = false;
     fighter.blocking = false;
-    fighter.dashCooldown = 0.04;
+    fighter.dashCooldown = 0.65;
     fighter.dashTimer = dashDur;
     fighter.invulnerable = Math.max(fighter.invulnerable || 0, isLevi ? 0.18 : 0.14);
     if (!fighter.dashDir) fighter.dashDir = new THREE.Vector3(0, 0, 1);
@@ -2572,18 +2572,18 @@ class AnimeArenaGame {
     const p1Series = document.getElementById('p1-series');
     const p2Series = document.getElementById('p2-series');
     if (p1.gilgameshImmortalTimer > 0) {
-      p1Series.textContent = `BẤT TỬ & TẤT SÁT: ${p1.gilgameshImmortalTimer.toFixed(1)}s`;
+      p1Series.textContent = `BẤT TỬ +35% DMG: ${p1.gilgameshImmortalTimer.toFixed(1)}s`;
       p1Series.style.background = 'rgba(239,68,68,0.85)';
       p1Series.style.color = '#fef08a';
     } else {
       p1Series.style.background = '';
       p1Series.style.color = '';
       if (p1.charId === 'gilgamesh') {
-        p1Series.textContent = p1.gilgameshPassiveUsed ? 'FATE/GRAND ORDER' : 'HP≤30%: BẤT TỬ 10s';
+        p1Series.textContent = p1.gilgameshPassiveUsed ? 'FATE/GRAND ORDER' : 'HP≤30%: BẤT TỬ 3s (+35%)';
       }
     }
     if (p2.gilgameshImmortalTimer > 0) {
-      p2Series.textContent = `BẤT TỬ & TẤT SÁT: ${p2.gilgameshImmortalTimer.toFixed(1)}s`;
+      p2Series.textContent = `BẤT TỬ +35% DMG: ${p2.gilgameshImmortalTimer.toFixed(1)}s`;
       p2Series.style.background = 'rgba(239,68,68,0.85)';
       p2Series.style.color = '#fef08a';
     } else {
