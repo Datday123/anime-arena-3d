@@ -4308,7 +4308,7 @@ class CharacterModelFactory {
 
     // STANDARDIZED FLUSH ROBLOX R6 PROPORTIONS FOR ALL 6 FIGHTERS
     // Torso: 2:2:1 (1.04 x 1.06 x 0.52) | Limbs: 1:2:1 (0.52 x 1.06 x 0.52) | Head: R6 domed cylinder (r=0.36, h=0.60)
-    rigRoot.scale.setScalar(charId === 'gilgamesh' ? 0.93 : (charId === 'levi' ? 0.80 : 0.92));
+    if (charId === 'levi') rigRoot.scale.set(0.86, 0.78, 0.86); else rigRoot.scale.setScalar(charId === 'gilgamesh' ? 0.93 : 0.92);
 
     if (charId === 'goku') {
       this.dressGokuR6ASTD(torso, headGroup, leftArm, rightArm, leftLeg, rightLeg, extra);
